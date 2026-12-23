@@ -1,0 +1,29 @@
+// Gradle init script that signs the Android release APK with the debug key.
+// Used by CI and local builds to produce an installable release APK without modifying
+// `app/build.gradle.kts` (which keeps the `release` build type unsigned by default).
+//
+// Normally, Android builds sign the `debug` APK automatically with a local debug key,
+// while the `release` APK comes out unsigned unless you configure a real signing key.
+// Keeping debug-key signing in this init script lets CI and local builds verify release
+// APKs without risking accidentally shipping a debug-signed release from the release workflow.
+//
+// How to use it:
+// Pass this file to Gradle with `--init-script`, for example:
+//   ./gradlew \
+//     --init-script "$PWD/scripts/sign_release_with_debug.gradle" \
+//     assembleRelease
+//
+// Why it works:
+// A Gradle init script runs before Gradle loads the project's own build files.
+// We hook into the `app` module right after it finishes configuring itself (`afterEvaluate`),
+// look up its Android configuration block (`android`), and tell the `release` build type
+// to reuse the `debug` signing config (`signingConfigs.debug`).
+
+gradle.beforeProject { project ->
+  if (project.name == 'app') {
+    project.afterEvaluate {
+      def androidExt = project.extensions.getByName('android')
+      androidExt.buildTypes.release.signingConfig = androidExt.signingConfigs.debug
+    }
+  }
+}

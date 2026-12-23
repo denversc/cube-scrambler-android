@@ -27,8 +27,8 @@ defaults:
     shell: bash
 
 env:
-  ASSET_PREFIX: "cube-scrambler"
-  JDK_VERSION: "25"
+  XNWBYZ_ASSET_PREFIX: "cube-scrambler"
+  XNWBYZ_JDK_VERSION: "25"
 
 jobs:
   android-build:
@@ -41,8 +41,8 @@ jobs:
       version: ${{ steps.app_info.outputs.version }}
       version-code: ${{ steps.app_info.outputs.version-code }}
       tag: v${{ steps.app_info.outputs.version }}
-      release-apk-name: ${{ env.ASSET_PREFIX }}-v${{ steps.app_info.outputs.version }}-release.apk
-      debug-apk-name: ${{ env.ASSET_PREFIX }}-v${{ steps.app_info.outputs.version }}-debug.apk
+      release-apk-name: ${{ env.XNWBYZ_ASSET_PREFIX }}-v${{ steps.app_info.outputs.version }}-release.apk
+      debug-apk-name: ${{ env.XNWBYZ_ASSET_PREFIX }}-v${{ steps.app_info.outputs.version }}-debug.apk
     steps:
       - name: verify dispatch ref is main
         env:
@@ -89,37 +89,25 @@ jobs:
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # ratchet:actions/setup-java@v6.1.0
         with:
           distribution: "temurin"
-          java-version: ${{ env.JDK_VERSION }}
-
-      - name: restore gradle cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # ratchet:actions/cache/restore@v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches
-            !~/.gradle/**/*.lock
-            !~/.gradle/**/gc.properties
-            ~/.gradle/wrapper
-            ~/.m2/repository
-          key: android-gradle-${{ github.ref_name }}-${{ github.run_id }}
-          restore-keys: android-gradle-
+          java-version: ${{ env.XNWBYZ_JDK_VERSION }}
 
       - name: read app version from gradle
         id: app_info
         run: |
-          ./android/gradlew -p android --no-daemon :app:exportReleaseMetadata \
+          ./gradlew --no-daemon :app:exportReleaseMetadata \
             --forbid-dev \
             --output-file="$GITHUB_OUTPUT"
 
       - name: check and assemble debug and release apks
-        run: ./android/gradlew -p android --no-daemon check assembleDebug assembleRelease
+        run: ./gradlew --no-daemon check assembleDebug assembleRelease
 
       - name: stage built apks
         env:
           VERSION: ${{ steps.app_info.outputs.version }}
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release-unsigned.apk "dist/${ASSET_PREFIX}-v${VERSION}-unsigned.apk"
-          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/${ASSET_PREFIX}-v${VERSION}-debug.apk"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "dist/${XNWBYZ_ASSET_PREFIX}-v${VERSION}-unsigned.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/${XNWBYZ_ASSET_PREFIX}-v${VERSION}-debug.apk"
 
       - name: upload unsigned release and debug apks
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # ratchet:actions/upload-artifact@v7
@@ -161,7 +149,7 @@ jobs:
 
       - name: verify zip alignment
         run: |
-          "$ANDROID_BUILD_TOOLS_DIR/zipalign" -c -P 16 4 "dist/${ASSET_PREFIX}-v${VERSION}-unsigned.apk"
+          "$ANDROID_BUILD_TOOLS_DIR/zipalign" -c -P 16 4 "dist/${XNWBYZ_ASSET_PREFIX}-v${VERSION}-unsigned.apk"
 
       - name: decode keystore
         env:
@@ -186,8 +174,8 @@ jobs:
             --ks-pass env:RELEASE_KEYSTORE_PASSWORD \
             --key-pass env:RELEASE_KEY_PASSWORD \
             --out "dist/$RELEASE_APK_NAME" \
-            "dist/${ASSET_PREFIX}-v${VERSION}-unsigned.apk"
-          rm -f "dist/${ASSET_PREFIX}-v${VERSION}-unsigned.apk"
+            "dist/${XNWBYZ_ASSET_PREFIX}-v${VERSION}-unsigned.apk"
+          rm -f "dist/${XNWBYZ_ASSET_PREFIX}-v${VERSION}-unsigned.apk"
 
       - name: delete keystore
         if: always()
@@ -231,14 +219,9 @@ jobs:
       id-token: write
     env:
       COMMIT: ${{ inputs.commit }}
-      VERSION: ${{ needs.android-build.outputs.version }}
-      VERSION_CODE: ${{ needs.android-build.outputs.version-code }}
       TAG: ${{ needs.android-build.outputs.tag }}
       RELEASE_APK_NAME: ${{ needs.android-build.outputs.release-apk-name }}
       DEBUG_APK_NAME: ${{ needs.android-build.outputs.debug-apk-name }}
-      RELEASE_APK_SHA256: ${{ needs.android-sign.outputs.release-apk-sha256 }}
-      DEBUG_APK_SHA256: ${{ needs.android-sign.outputs.debug-apk-sha256 }}
-      CERT_SHA256: ${{ needs.android-sign.outputs.cert-sha256 }}
     steps:
       - name: download signed artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # ratchet:actions/download-artifact@v8.0.2
@@ -262,16 +245,6 @@ jobs:
         with:
           subject-path: dist/${{ needs.android-build.outputs.debug-apk-name }}
 
-      - name: render release notes
-        run: |
-          cat <<EOF > "$RUNNER_TEMP/release-notes.md"
-          - **Commit**: \`$COMMIT\`
-          - **Version**: \`$VERSION\` (versionCode \`$VERSION_CODE\`)
-          - **Release APK**: \`$RELEASE_APK_NAME\` (SHA-256: \`$RELEASE_APK_SHA256\`)
-          - **Debug APK**: \`$DEBUG_APK_NAME\` (SHA-256: \`$DEBUG_APK_SHA256\`)
-          - **Release Signing Cert SHA-256**: \`$CERT_SHA256\`
-          EOF
-
       - name: create draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -280,8 +253,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --draft \
             --target "$COMMIT" \
-            --title "${ASSET_PREFIX} ${TAG}" \
-            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --title "${TAG}" \
             --generate-notes \
             "dist/$RELEASE_APK_NAME" \
             "dist/$RELEASE_APK_NAME.sha256" \

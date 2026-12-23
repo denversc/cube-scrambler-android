@@ -38,14 +38,15 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build:
     name: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    defaults:
-      run:
-        shell: bash
     outputs:
       version: ${{ steps.build.outputs.version }}
       version-code: ${{ steps.build.outputs.version-code }}

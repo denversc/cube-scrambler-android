@@ -20,7 +20,7 @@ on:
     - cron: "0 11 * * *" # Run nightly at 11am UTC (3am Pacific, 6am Eastern)
 
 env:
-  JDK_VERSION: ${{ inputs.jdk-version || '25' }}
+  XNWBYZ_JDK_VERSION: ${{ inputs.jdk-version || '25' }}
 
 permissions:
   contents: read
@@ -50,7 +50,7 @@ jobs:
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # ratchet:actions/setup-java@v6.1.0
         with:
           distribution: "temurin"
-          java-version: ${{ env.JDK_VERSION }}
+          java-version: ${{ env.XNWBYZ_JDK_VERSION }}
 
       - name: restore gradle cache
         if:

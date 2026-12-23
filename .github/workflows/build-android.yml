@@ -8,11 +8,6 @@ on:
         type: string
         required: false
         default: ""
-      jdk-version:
-        description: "JDK version to use"
-        type: string
-        required: false
-        default: "25"
       cache-mode:
         description: "Gradle cache mode: restore, save, or none"
         type: string
@@ -74,7 +69,7 @@ jobs:
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # ratchet:actions/setup-java@v6.1.0
         with:
           distribution: "temurin"
-          java-version: ${{ inputs.jdk-version }}
+          java-version: "25"
 
       - name: restore gradle cache
         if: inputs.cache-mode == 'restore'

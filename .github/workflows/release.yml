@@ -86,7 +86,6 @@ jobs:
     uses: ./.github/workflows/build-android.yml # zizmor: ignore[self-repository]
     with:
       ref: ${{ inputs.commit }}
-      jdk-version: "25"
       cache-mode: "none"
       sign-with-debug: false
       forbid-dev: true

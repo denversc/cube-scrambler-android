@@ -268,7 +268,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --draft \
             --target "$COMMIT" \
-            --title "${XNWBYZ_ASSET_PREFIX} ${TAG}" \
+            --title "${TAG}" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             --generate-notes \
             "dist/$RELEASE_APK_NAME" \

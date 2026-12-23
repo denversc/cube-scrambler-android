@@ -83,7 +83,7 @@ jobs:
     needs: validate
     permissions:
       contents: read
-    uses: $/.github/workflows/build-android.yml
+    uses: ./.github/workflows/build-android.yml # zizmor: ignore[self-repository]
     with:
       ref: ${{ inputs.commit }}
       jdk-version: "25"

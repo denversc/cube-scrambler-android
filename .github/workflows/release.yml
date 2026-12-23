@@ -89,7 +89,6 @@ jobs:
       jdk-version: "25"
       cache-mode: "none"
       sign-with-debug: false
-      export-metadata: true
       forbid-dev: true
 
   android-sign:

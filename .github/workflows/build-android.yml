@@ -22,13 +22,8 @@ on:
         type: boolean
         required: false
         default: false
-      export-metadata:
-        description: "Run :app:exportReleaseMetadata and export version, version-code, and tag outputs"
-        type: boolean
-        required: false
-        default: false
       forbid-dev:
-        description: "Pass --forbid-dev to :app:exportReleaseMetadata (requires export-metadata: true)"
+        description: "Pass --release-metadata-forbid-dev to :app:exportReleaseMetadata"
         type: boolean
         required: false
         default: false
@@ -57,9 +52,9 @@ jobs:
       run:
         shell: bash
     outputs:
-      version: ${{ steps.app_info.outputs.version }}
-      version-code: ${{ steps.app_info.outputs.version-code }}
-      tag: ${{ steps.app_info.outputs.tag }}
+      version: ${{ steps.build.outputs.version }}
+      version-code: ${{ steps.build.outputs.version-code }}
+      tag: ${{ steps.build.outputs.tag }}
     steps:
       - name: validate cache-mode input
         env:
@@ -99,29 +94,24 @@ jobs:
           key: ${{ github.workflow }}-gradle-${{ github.ref_name }}-${{ github.run_id }}
           restore-keys: ${{ github.workflow }}-gradle-
 
-      - name: read app version from gradle
-        id: app_info
-        if: inputs.export-metadata
+      - name: export metadata, check, and assemble debug and release apks
+        id: build
         env:
           FORBID_DEV: ${{ inputs.forbid-dev }}
-        run: |
-          args=(--no-daemon :app:exportReleaseMetadata --output-file="$GITHUB_OUTPUT")
-          if [[ "$FORBID_DEV" == "true" ]]; then
-            args+=(--forbid-dev)
-          fi
-          ./gradlew "${args[@]}"
-          version="$(awk -F= '/^version=/ { print $2; exit }' "$GITHUB_OUTPUT")"
-          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
-
-      - name: check and assemble debug and release apks
-        env:
           SIGN_WITH_DEBUG: ${{ inputs.sign-with-debug }}
         run: |
           args=(--no-daemon)
           if [[ "$SIGN_WITH_DEBUG" == "true" ]]; then
             args+=(--init-script "${PWD}/scripts/sign_release_with_debug.gradle")
           fi
-          ./gradlew "${args[@]}" check assembleDebug assembleRelease
+          args+=(:app:exportReleaseMetadata --release-metadata-output-file="$GITHUB_OUTPUT")
+          if [[ "$FORBID_DEV" == "true" ]]; then
+            args+=(--release-metadata-forbid-dev)
+          fi
+          args+=(check assembleDebug assembleRelease)
+          ./gradlew "${args[@]}"
+          version="$(awk -F= '/^version=/ { print $2; exit }' "$GITHUB_OUTPUT")"
+          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
 
       - name: verify 16 kb apk alignment
         env:

@@ -3,10 +3,6 @@ name: ci
 on:
   workflow_dispatch:
     inputs:
-      jdk-version:
-        description: "JDK version to use"
-        required: false
-        type: string
       gradle-cache-mode:
         description: "Gradle cache mode"
         type: choice
@@ -32,6 +28,5 @@ jobs:
     name: android
     uses: ./.github/workflows/build-android.yml # zizmor: ignore[self-repository]
     with:
-      jdk-version: ${{ inputs.jdk-version || '25' }}
       cache-mode: ${{ github.event_name == 'schedule' && 'save' || github.event_name == 'workflow_dispatch' && inputs['gradle-cache-mode'] || 'restore' }}
       sign-with-debug: true

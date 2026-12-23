@@ -91,18 +91,6 @@ jobs:
           distribution: "temurin"
           java-version: ${{ env.XNWBYZ_JDK_VERSION }}
 
-      - name: restore gradle cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # ratchet:actions/cache/restore@v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches
-            !~/.gradle/**/*.lock
-            !~/.gradle/**/gc.properties
-            ~/.gradle/wrapper
-            ~/.m2/repository
-          key: android-gradle-${{ github.ref_name }}-${{ github.run_id }}
-          restore-keys: android-gradle-
-
       - name: read app version from gradle
         id: app_info
         run: |

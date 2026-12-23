@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       ref:
-        description: "Optional git ref or commit SHA to check out (defaults to caller ref)"
+        description: "Git ref or commit SHA to check out (defaults to caller ref)"
         type: string
         required: false
         default: ""

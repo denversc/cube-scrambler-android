@@ -19,14 +19,13 @@ sync via PRs, dispatching `release.yml`, and coordinating draft release publicat
   `major * 1_000_000 + minor * 1_000 + patch` (written with underscore separators in Kotlin, e.g.
   `2.0.1-dev` and `2.0.1` both use `2_000_001`). Both `minor` and `patch` must be `< 1000`.
   `:app:exportReleaseMetadata` enforces this formula and fails if they diverge.
-- **Commit Format**: Follow `.agents/rules/git_commit_format.md` (e.g.,
-  `build.gradle.kts: strip -dev suffix for vX.Y.Z release`).
 - **Merge Policy**: This repository uses squash-merge only and auto-deletes head branches.
 - **Polling Cadence**: Poll both PR checks and workflow runs every **2 minutes** until completion.
-- **Version-Bump PR Lifecycle**: For PR steps, create a fresh branch from `origin/main`, update
-  `versionName` and `versionCode` in `app/build.gradle.kts`, verify locally with
-  `:app:exportReleaseMetadata`, commit per `git_commit_format.md`, open a PR against `main`, poll
-  checks every 2 minutes until all pass, squash-merge, and record the outcome in the checklist
+- **Version-Bump PR Lifecycle**: Always create a dedicated git worktree branched from
+  `origin/main` for PR creation. In that worktree, update `versionName` and `versionCode` in
+  `app/build.gradle.kts`, verify locally with `:app:exportReleaseMetadata`, commit and open a PR
+  against `main`, poll checks every 2 minutes until all pass, squash-merge, delete the worktree and
+  the local branch after the PR is successfully merged, and record the outcome in the checklist
   artifact.
 - **Workflow Failure Policy (`StopAndReport`)**: If `release.yml` fails
   (`conclusion != "success"`), update the checklist artifact with the failure status and run URL,
@@ -60,8 +59,16 @@ Before creating any branch, editing any file, opening any PR, or dispatching any
 ### 2. Strip `-dev` Suffix from `app/build.gradle.kts` via PR
 
 Follow the **Version-Bump PR Lifecycle** to set `versionName` to `"<X.Y.Z>"` and matching
-`versionCode`, verifying locally with `:app:exportReleaseMetadata --release-metadata-forbid-dev`.
-After squash-merging, capture the full 40-character merge commit SHA on `origin/main`.
+`versionCode`, verifying locally with `:app:exportReleaseMetadata --release-metadata-forbid-dev`:
+
+- **Branch**: `build_gradle_kts_version_<newVersion>` (replacing `.` and `-` with `_`, e.g.,
+  `build_gradle_kts_version_2_0_1`)
+- **Commit message & PR title**:
+  `build.gradle.kts: change version to <newVersion> (was <previousVersion>)`
+- **PR body**: empty (`""`)
+
+After squash-merging (and deleting the worktree and local branch), capture the full 40-character
+merge commit SHA on `origin/main`.
 
 *(If `origin/main` already has the exact target strict `X.Y.Z` with a matching `versionCode`, skip
 the PR, capture the current 40-character `origin/main` commit SHA, and mark Step 2 skipped in the
@@ -88,4 +95,10 @@ Leave GitHub's `--generate-notes` draft release body as-is.
 ### 5. Bump `app/build.gradle.kts` to Next `-dev` Version via PR
 
 Follow the **Version-Bump PR Lifecycle** to set `versionName` to `"<X.Y.(Z+1)>-dev"` and
-`versionCode` to `major * 1_000_000 + minor * 1_000 + (patch + 1)`.
+`versionCode` to `major * 1_000_000 + minor * 1_000 + (patch + 1)`:
+
+- **Branch**: `build_gradle_kts_version_<newVersion>` (replacing `.` and `-` with `_`, e.g.,
+  `build_gradle_kts_version_2_0_2_dev`)
+- **Commit message & PR title**:
+  `build.gradle.kts: change version to <newVersion> (was <previousVersion>)`
+- **PR body**: empty (`""`)

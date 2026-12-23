@@ -95,16 +95,17 @@ jobs:
           FORBID_DEV: ${{ inputs.forbid-dev }}
           SIGN_WITH_DEBUG: ${{ inputs.sign-with-debug }}
         run: |
-          args=(--no-daemon)
+          gradle_args=(./gradlew --no-daemon)
           if [[ "$SIGN_WITH_DEBUG" == "true" ]]; then
-            args+=(--init-script "${PWD}/scripts/sign_release_with_debug.gradle")
+            gradle_args+=(--init-script "${PWD}/scripts/sign_release_with_debug.gradle")
           fi
-          args+=(:app:exportReleaseMetadata --release-metadata-output-file="$GITHUB_OUTPUT")
+          gradle_args+=(:app:exportReleaseMetadata --release-metadata-output-file="$GITHUB_OUTPUT")
           if [[ "$FORBID_DEV" == "true" ]]; then
-            args+=(--release-metadata-forbid-dev)
+            gradle_args+=(--release-metadata-forbid-dev)
           fi
-          args+=(check assembleDebug assembleRelease)
-          ./gradlew "${args[@]}"
+          gradle_args+=(check assembleDebug assembleRelease)
+          echo "${gradle_args[*]}"
+          "${gradle_args[@]}"
 
       - name: verify 16 kb apk alignment
         env:

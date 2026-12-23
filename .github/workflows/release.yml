@@ -196,7 +196,7 @@ jobs:
       id-token: write
     env:
       COMMIT: ${{ inputs.commit }}
-      TAG: ${{ needs.android-build.outputs.tag }}
+      TAG: v${{ needs.android-build.outputs.version }}
       VERSION: ${{ needs.android-build.outputs.version }}
     steps:
       - name: set asset filenames

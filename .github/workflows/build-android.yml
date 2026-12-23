@@ -34,9 +34,6 @@ on:
       version-code:
         description: "App versionCode from :app:exportReleaseMetadata"
         value: ${{ jobs.build.outputs.version-code }}
-      tag:
-        description: "Git tag derived from versionName (v<version>)"
-        value: ${{ jobs.build.outputs.tag }}
 
 permissions:
   contents: read
@@ -54,7 +51,6 @@ jobs:
     outputs:
       version: ${{ steps.build.outputs.version }}
       version-code: ${{ steps.build.outputs.version-code }}
-      tag: ${{ steps.build.outputs.tag }}
     steps:
       - name: validate cache-mode input
         env:
@@ -110,8 +106,6 @@ jobs:
           fi
           args+=(check assembleDebug assembleRelease)
           ./gradlew "${args[@]}"
-          version="$(awk -F= '/^version=/ { print $2; exit }' "$GITHUB_OUTPUT")"
-          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
 
       - name: verify 16 kb apk alignment
         env:

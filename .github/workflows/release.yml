@@ -28,21 +28,14 @@ defaults:
 
 env:
   XNWBYZ_ASSET_PREFIX: "cube-scrambler"
-  XNWBYZ_JDK_VERSION: "25"
 
 jobs:
-  android-build:
-    name: android-build
+  validate:
+    name: validate
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     permissions:
       contents: read
-    outputs:
-      version: ${{ steps.app_info.outputs.version }}
-      version-code: ${{ steps.app_info.outputs.version-code }}
-      tag: v${{ steps.app_info.outputs.version }}
-      release-apk-name: ${{ env.XNWBYZ_ASSET_PREFIX }}-v${{ steps.app_info.outputs.version }}-release.apk
-      debug-apk-name: ${{ env.XNWBYZ_ASSET_PREFIX }}-v${{ steps.app_info.outputs.version }}-debug.apk
     steps:
       - name: verify dispatch ref is main
         env:
@@ -85,36 +78,17 @@ jobs:
           fi
           echo "Commit $COMMIT is on main."
 
-      - name: set up jdk
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # ratchet:actions/setup-java@v6.1.0
-        with:
-          distribution: "temurin"
-          java-version: ${{ env.XNWBYZ_JDK_VERSION }}
-
-      - name: read app version from gradle
-        id: app_info
-        run: |
-          ./gradlew --no-daemon :app:exportReleaseMetadata \
-            --forbid-dev \
-            --output-file="$GITHUB_OUTPUT"
-
-      - name: check and assemble debug and release apks
-        run: ./gradlew --no-daemon check assembleDebug assembleRelease
-
-      - name: stage built apks
-        env:
-          VERSION: ${{ steps.app_info.outputs.version }}
-        run: |
-          mkdir -p dist
-          cp app/build/outputs/apk/release/app-release-unsigned.apk "dist/${XNWBYZ_ASSET_PREFIX}-v${VERSION}-unsigned.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/${XNWBYZ_ASSET_PREFIX}-v${VERSION}-debug.apk"
-
-      - name: upload unsigned release and debug apks
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # ratchet:actions/upload-artifact@v7
-        with:
-          name: android-unsigned
-          path: dist/
-          if-no-files-found: error
+  android-build:
+    name: android-build
+    needs: validate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build-android.yml # zizmor: ignore[self-repository]
+    with:
+      ref: ${{ inputs.commit }}
+      cache-mode: "none"
+      sign-with-debug: false
+      forbid-dev: true
 
   android-sign:
     name: android-sign
@@ -125,13 +99,18 @@ jobs:
     permissions: {}
     env:
       VERSION: ${{ needs.android-build.outputs.version }}
-      RELEASE_APK_NAME: ${{ needs.android-build.outputs.release-apk-name }}
-      DEBUG_APK_NAME: ${{ needs.android-build.outputs.debug-apk-name }}
     outputs:
       release-apk-sha256: ${{ steps.checksums.outputs.release-apk-sha256 }}
       debug-apk-sha256: ${{ steps.checksums.outputs.debug-apk-sha256 }}
       cert-sha256: ${{ steps.cert.outputs.cert-sha256 }}
     steps:
+      - name: set asset filenames
+        run: |
+          {
+            echo "RELEASE_APK_NAME=${XNWBYZ_ASSET_PREFIX}-v${VERSION}-release.apk"
+            echo "DEBUG_APK_NAME=${XNWBYZ_ASSET_PREFIX}-v${VERSION}-debug.apk"
+          } >> "$GITHUB_ENV"
+
       - name: locate android build-tools
         run: |
           build_tools_dir="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
@@ -141,15 +120,11 @@ jobs:
           fi
           echo "ANDROID_BUILD_TOOLS_DIR=$build_tools_dir" >> "$GITHUB_ENV"
 
-      - name: download unsigned artifacts
+      - name: download built artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # ratchet:actions/download-artifact@v8.0.2
         with:
-          name: android-unsigned
+          name: android-apks
           path: dist
-
-      - name: verify zip alignment
-        run: |
-          "$ANDROID_BUILD_TOOLS_DIR/zipalign" -c -P 16 4 "dist/${XNWBYZ_ASSET_PREFIX}-v${VERSION}-unsigned.apk"
 
       - name: decode keystore
         env:
@@ -162,7 +137,7 @@ jobs:
           umask 077
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
 
-      - name: sign release apk
+      - name: sign release apk and rename debug apk
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
@@ -174,8 +149,9 @@ jobs:
             --ks-pass env:RELEASE_KEYSTORE_PASSWORD \
             --key-pass env:RELEASE_KEY_PASSWORD \
             --out "dist/$RELEASE_APK_NAME" \
-            "dist/${XNWBYZ_ASSET_PREFIX}-v${VERSION}-unsigned.apk"
-          rm -f "dist/${XNWBYZ_ASSET_PREFIX}-v${VERSION}-unsigned.apk"
+            dist/app-release-unsigned.apk
+          rm -f dist/app-release-unsigned.apk
+          mv dist/app-debug.apk "dist/$DEBUG_APK_NAME"
 
       - name: delete keystore
         if: always()
@@ -219,10 +195,16 @@ jobs:
       id-token: write
     env:
       COMMIT: ${{ inputs.commit }}
-      TAG: ${{ needs.android-build.outputs.tag }}
-      RELEASE_APK_NAME: ${{ needs.android-build.outputs.release-apk-name }}
-      DEBUG_APK_NAME: ${{ needs.android-build.outputs.debug-apk-name }}
+      TAG: v${{ needs.android-build.outputs.version }}
+      VERSION: ${{ needs.android-build.outputs.version }}
     steps:
+      - name: set asset filenames
+        run: |
+          {
+            echo "RELEASE_APK_NAME=${XNWBYZ_ASSET_PREFIX}-v${VERSION}-release.apk"
+            echo "DEBUG_APK_NAME=${XNWBYZ_ASSET_PREFIX}-v${VERSION}-debug.apk"
+          } >> "$GITHUB_ENV"
+
       - name: download signed artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # ratchet:actions/download-artifact@v8.0.2
         with:
@@ -238,12 +220,12 @@ jobs:
       - name: attest release apk provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # ratchet:actions/attest@v4.2.2
         with:
-          subject-path: dist/${{ needs.android-build.outputs.release-apk-name }}
+          subject-path: dist/${{ env.XNWBYZ_ASSET_PREFIX }}-v${{ needs.android-build.outputs.version }}-release.apk
 
       - name: attest debug apk provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # ratchet:actions/attest@v4.2.2
         with:
-          subject-path: dist/${{ needs.android-build.outputs.debug-apk-name }}
+          subject-path: dist/${{ env.XNWBYZ_ASSET_PREFIX }}-v${{ needs.android-build.outputs.version }}-debug.apk
 
       - name: create draft release
         env:

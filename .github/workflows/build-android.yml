@@ -1,0 +1,153 @@
+name: build-android
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref or commit SHA to check out (defaults to caller ref)"
+        type: string
+        required: false
+        default: ""
+      cache-mode:
+        description: "Gradle cache mode: restore, save, or none"
+        type: string
+        required: true
+      sign-with-debug:
+        description: "Sign the release APK with the debug key"
+        type: boolean
+        required: false
+        default: false
+      forbid-dev:
+        description: "Pass --release-metadata-forbid-dev to :app:exportReleaseMetadata"
+        type: boolean
+        required: false
+        default: false
+    outputs:
+      version:
+        description: "App versionName from :app:exportReleaseMetadata"
+        value: ${{ jobs.build.outputs.version }}
+      version-code:
+        description: "App versionCode from :app:exportReleaseMetadata"
+        value: ${{ jobs.build.outputs.version-code }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+      version-code: ${{ steps.build.outputs.version-code }}
+    steps:
+      - name: validate cache-mode input
+        env:
+          CACHE_MODE: ${{ inputs.cache-mode }}
+        run: |
+          case "$CACHE_MODE" in
+            restore | save | none) ;;
+            *)
+              echo "::error::cache-mode must be one of 'restore', 'save', or 'none'; got: $CACHE_MODE"
+              exit 1
+              ;;
+          esac
+          echo "Using cache-mode: $CACHE_MODE"
+
+      - name: git checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
+        with:
+          show-progress: false
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+
+      - name: jdk setup
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # ratchet:actions/setup-java@v6.1.0
+        with:
+          distribution: "temurin"
+          java-version: "25"
+
+      - name: restore gradle cache
+        if: inputs.cache-mode == 'restore'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # ratchet:actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            !~/.gradle/**/*.lock
+            !~/.gradle/**/gc.properties
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: ${{ github.workflow }}-gradle-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: ${{ github.workflow }}-gradle-
+
+      - name: build apks
+        id: build
+        env:
+          FORBID_DEV: ${{ inputs.forbid-dev }}
+          SIGN_WITH_DEBUG: ${{ inputs.sign-with-debug }}
+        run: |
+          gradle_args=(./gradlew --no-daemon)
+          if [[ "$SIGN_WITH_DEBUG" == "true" ]]; then
+            gradle_args+=(--init-script "${PWD}/scripts/sign_release_with_debug.gradle")
+          fi
+          gradle_args+=(:app:exportReleaseMetadata --release-metadata-output-file="$GITHUB_OUTPUT")
+          if [[ "$FORBID_DEV" == "true" ]]; then
+            gradle_args+=(--release-metadata-forbid-dev)
+          fi
+          gradle_args+=(check assembleDebug assembleRelease)
+          echo "${gradle_args[*]}"
+          "${gradle_args[@]}"
+          if [[ "$SIGN_WITH_DEBUG" == "true" ]]; then
+            release_apk_path="app/build/outputs/apk/release/app-release.apk"
+          else
+            release_apk_path="app/build/outputs/apk/release/app-release-unsigned.apk"
+          fi
+          {
+            echo "RELEASE_APK_PATH=$release_apk_path"
+            echo "DEBUG_APK_PATH=app/build/outputs/apk/debug/app-debug.apk"
+          } >> "$GITHUB_ENV"
+
+      - name: verify 16 kb apk alignment
+        run: |
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -z "$sdk_root" ]]; then
+            echo "::error::Neither ANDROID_HOME nor ANDROID_SDK_ROOT is set"
+            exit 1
+          fi
+          zipalign_bin="$(find "${sdk_root}/build-tools" -mindepth 2 -maxdepth 2 -type f -name zipalign | sort -V | tail -n 1)"
+          if [[ -z "$zipalign_bin" ]]; then
+            echo "::error::No zipalign binary found under ${sdk_root}/build-tools"
+            exit 1
+          fi
+          "$zipalign_bin" -c -P 16 4 "$RELEASE_APK_PATH"
+
+      - name: save gradle cache
+        if: inputs.cache-mode == 'save'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # ratchet:actions/cache/save@v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            !~/.gradle/**/*.lock
+            !~/.gradle/**/gc.properties
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: ${{ github.workflow }}-gradle-${{ github.ref_name }}-${{ github.run_id }}
+
+      - name: stage built apks
+        run: |
+          mkdir -p dist
+          cp "$DEBUG_APK_PATH" dist/
+          cp "$RELEASE_APK_PATH" dist/
+
+      - name: upload apk artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # ratchet:actions/upload-artifact@v7
+        with:
+          name: android-apks
+          retention-days: 7
+          path: dist/
+          if-no-files-found: error

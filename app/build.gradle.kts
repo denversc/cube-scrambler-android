@@ -112,14 +112,14 @@ abstract class ExportReleaseMetadataTask : DefaultTask() {
 
   @get:Input
   @get:Option(
-    option = "forbid-dev",
+    option = "release-metadata-forbid-dev",
     description = "Require versionName to match strict X.Y.Z semver with no pre-release suffix.",
   )
   abstract val forbidDev: Property<Boolean>
 
   @get:Internal
   @get:Option(
-    option = "output-file",
+    option = "release-metadata-output-file",
     description = "Append key=value metadata to this file instead of printing to stdout.",
   )
   abstract val outputFile: Property<String>

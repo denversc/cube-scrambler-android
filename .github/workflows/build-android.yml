@@ -18,7 +18,7 @@ on:
         type: string
         required: true
       sign-with-debug:
-        description: "Sign the release APK with the debug key using scripts/sign_release_with_debug.gradle"
+        description: "Sign the release APK with the debug key"
         type: boolean
         required: false
         default: false

@@ -20,7 +20,7 @@ on:
     - cron: "0 11 * * *" # Run nightly at 11am UTC (3am Pacific, 6am Eastern)
 
 env:
-  E5VFCV_JDK_VERSION: ${{ inputs.jdk-version || '25' }}
+  JDK_VERSION: ${{ inputs.jdk-version || '25' }}
 
 permissions:
   contents: read
@@ -50,7 +50,7 @@ jobs:
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # ratchet:actions/setup-java@v6.1.0
         with:
           distribution: "temurin"
-          java-version: ${{ env.E5VFCV_JDK_VERSION }}
+          java-version: ${{ env.JDK_VERSION }}
 
       - name: restore gradle cache
         if:
@@ -64,15 +64,15 @@ jobs:
             !~/.gradle/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository
-          key: ${{ github.workflow }}-gradle-${{ github.ref_name }}-${{ github.run_id }}
-          restore-keys: ${{ github.workflow }}-gradle-
+          key: android-gradle-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: android-gradle-
 
       - name: run gradle checks
-        run: ./android/gradlew -p android --no-daemon check
+        run: ./gradlew --no-daemon check
 
       - name: assemble debug and release apks
         run: |
-          ./android/gradlew -p android \
+          ./gradlew \
             --no-daemon \
             --init-script "${PWD}/scripts/sign_release_with_debug.gradle" \
             assembleDebug assembleRelease
@@ -89,7 +89,7 @@ jobs:
             echo "::error::No zipalign binary found under ${sdk_root}/build-tools"
             exit 1
           fi
-          "$zipalign_bin" -c -P 16 4 android/app/build/outputs/apk/release/app-release.apk
+          "$zipalign_bin" -c -P 16 4 app/build/outputs/apk/release/app-release.apk
 
       - name: save gradle cache
         if:
@@ -103,7 +103,7 @@ jobs:
             !~/.gradle/**/gc.properties
             ~/.gradle/wrapper
             ~/.m2/repository
-          key: ${{ github.workflow }}-gradle-${{ github.ref_name }}-${{ github.run_id }}
+          key: android-gradle-${{ github.ref_name }}-${{ github.run_id }}
 
       - name: upload debug and release apks
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # ratchet:actions/upload-artifact@v7
@@ -111,6 +111,6 @@ jobs:
           name: android-apks
           retention-days: 7
           path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error

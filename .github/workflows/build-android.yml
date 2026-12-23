@@ -106,10 +106,17 @@ jobs:
           gradle_args+=(check assembleDebug assembleRelease)
           echo "${gradle_args[*]}"
           "${gradle_args[@]}"
+          if [[ "$SIGN_WITH_DEBUG" == "true" ]]; then
+            release_apk_path="app/build/outputs/apk/release/app-release.apk"
+          else
+            release_apk_path="app/build/outputs/apk/release/app-release-unsigned.apk"
+          fi
+          {
+            echo "RELEASE_APK_PATH=$release_apk_path"
+            echo "DEBUG_APK_PATH=app/build/outputs/apk/debug/app-debug.apk"
+          } >> "$GITHUB_ENV"
 
       - name: verify 16 kb apk alignment
-        env:
-          SIGN_WITH_DEBUG: ${{ inputs.sign-with-debug }}
         run: |
           sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           if [[ -z "$sdk_root" ]]; then
@@ -121,24 +128,13 @@ jobs:
             echo "::error::No zipalign binary found under ${sdk_root}/build-tools"
             exit 1
           fi
-          if [[ "$SIGN_WITH_DEBUG" == "true" ]]; then
-            release_apk="app/build/outputs/apk/release/app-release.apk"
-          else
-            release_apk="app/build/outputs/apk/release/app-release-unsigned.apk"
-          fi
-          "$zipalign_bin" -c -P 16 4 "$release_apk"
+          "$zipalign_bin" -c -P 16 4 "$RELEASE_APK_PATH"
 
       - name: stage built apks
-        env:
-          SIGN_WITH_DEBUG: ${{ inputs.sign-with-debug }}
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/app-debug.apk
-          if [[ "$SIGN_WITH_DEBUG" == "true" ]]; then
-            cp app/build/outputs/apk/release/app-release.apk dist/app-release.apk
-          else
-            cp app/build/outputs/apk/release/app-release-unsigned.apk dist/app-release-unsigned.apk
-          fi
+          cp "$DEBUG_APK_PATH" dist/
+          cp "$RELEASE_APK_PATH" dist/
 
       - name: save gradle cache
         if: inputs.cache-mode == 'save'

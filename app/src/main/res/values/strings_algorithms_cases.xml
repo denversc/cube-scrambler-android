@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GENERATED FILE — DO NOT EDIT DIRECTLY. Run "bun run codegen:algorithms" to regenerate. -->
+<resources>
+    <string name="algorithms_case_oll_dot" formatted="false">Dot</string>
+    <string name="algorithms_case_oll_line" formatted="false">Line</string>
+    <string name="algorithms_case_oll_l_shape" formatted="false">L-Shape</string>
+    <string name="algorithms_case_oll_sune" formatted="false">Sune</string>
+    <string name="algorithms_case_oll_antisune" formatted="false">Antisune</string>
+    <string name="algorithms_case_oll_h" formatted="false">H</string>
+    <string name="algorithms_case_oll_pi" formatted="false">Pi</string>
+    <string name="algorithms_case_oll_l" formatted="false">L</string>
+    <string name="algorithms_case_oll_t" formatted="false">T</string>
+    <string name="algorithms_case_oll_u" formatted="false">U</string>
+    <string name="algorithms_case_pll_t" formatted="false">T Perm</string>
+    <string name="algorithms_case_pll_y" formatted="false">Y Perm</string>
+    <string name="algorithms_case_pll_ua" formatted="false">Ua Perm</string>
+    <string name="algorithms_case_pll_ub" formatted="false">Ub Perm</string>
+    <string name="algorithms_case_pll_h" formatted="false">H Perm</string>
+    <string name="algorithms_case_pll_z" formatted="false">Z Perm</string>
+</resources>

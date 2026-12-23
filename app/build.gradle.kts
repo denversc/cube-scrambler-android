@@ -1,0 +1,172 @@
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardOpenOption
+import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.options.Option
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+  alias(libs.plugins.android.application)
+  alias(libs.plugins.kotlin.compose)
+}
+
+android {
+  namespace = "com.cubescrambler.app"
+  compileSdk {
+    version =
+      release(37) {
+        minorApiLevel = 1
+      }
+  }
+
+  defaultConfig {
+    applicationId = "com.cubescrambler.app"
+    minSdk = 37
+    targetSdk = 37
+    versionCode = 2_000_000
+    versionName = "2.0.0"
+
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+  }
+
+  buildTypes {
+    release {
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(
+        getDefaultProguardFile("proguard-android-optimize.txt"),
+        "proguard-rules.pro",
+      )
+    }
+  }
+
+  compileOptions {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+  }
+
+  buildFeatures {
+    compose = true
+    buildConfig = true
+  }
+
+  lint {
+    warningsAsErrors = true
+  }
+
+  packaging {
+    resources {
+      excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+  }
+}
+
+kotlin {
+  compilerOptions {
+    jvmTarget.set(JvmTarget.JVM_25)
+  }
+}
+
+dependencies {
+  implementation(project(":cube"))
+
+  implementation(libs.androidx.core.ktx)
+  implementation(libs.androidx.activity.compose)
+  implementation(libs.androidx.lifecycle.runtime.ktx)
+  implementation(libs.androidx.lifecycle.runtime.compose)
+  implementation(libs.androidx.lifecycle.viewmodel.compose)
+  implementation(libs.androidx.navigation.compose)
+  implementation(libs.androidx.datastore.preferences)
+
+  implementation(platform(libs.androidx.compose.bom))
+  implementation(libs.androidx.compose.ui)
+  implementation(libs.androidx.compose.ui.graphics)
+  implementation(libs.androidx.compose.ui.tooling.preview)
+  implementation(libs.androidx.compose.material3)
+  implementation(libs.androidx.compose.material.icons.extended)
+
+  testImplementation(libs.junit)
+  testImplementation(libs.kotest.assertions.core)
+  testImplementation(libs.kotlinx.coroutines.test)
+
+  androidTestImplementation(libs.androidx.test.ext.junit)
+  androidTestImplementation(libs.androidx.espresso.core)
+  androidTestImplementation(libs.kotest.assertions.core)
+  androidTestImplementation(platform(libs.androidx.compose.bom))
+  androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+
+  debugImplementation(libs.androidx.compose.ui.tooling)
+  debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+abstract class ExportReleaseMetadataTask : DefaultTask() {
+  @get:Input abstract val appVersionName: Property<String>
+
+  @get:Input abstract val appVersionCode: Property<Int>
+
+  @get:Input
+  @get:Option(
+    option = "forbid-dev",
+    description = "Require versionName to match strict X.Y.Z semver with no pre-release suffix.",
+  )
+  abstract val forbidDev: Property<Boolean>
+
+  @get:Internal
+  @get:Option(
+    option = "output-file",
+    description = "Append key=value metadata to this file instead of printing to stdout.",
+  )
+  abstract val outputFile: Property<String>
+
+  init {
+    forbidDev.convention(false)
+  }
+
+  @TaskAction
+  fun exportMetadata() {
+    val versionName = appVersionName.get()
+    val versionCode = appVersionCode.get()
+
+    if (versionName.isBlank() || versionName.contains('\r') || versionName.contains('\n')) {
+      throw GradleException("versionName must be non-blank and single-line; got: $versionName")
+    }
+    if (forbidDev.get() && !Regex("""^\d+\.\d+\.\d+$""").matches(versionName)) {
+      throw GradleException(
+        "versionName must match X.Y.Z (no -dev or pre-release suffix); got: $versionName",
+      )
+    }
+    if (versionCode <= 0) {
+      throw GradleException("versionCode must be a positive integer; got: $versionCode")
+    }
+
+    val payload = "version=$versionName\nversion-code=$versionCode\n"
+    val rawPath = outputFile.orNull
+    if (!rawPath.isNullOrBlank()) {
+      val path = Path.of(rawPath)
+      path.parent?.let { Files.createDirectories(it) }
+      Files.writeString(
+        path,
+        payload,
+        StandardCharsets.UTF_8,
+        StandardOpenOption.CREATE,
+        StandardOpenOption.APPEND,
+      )
+    } else {
+      print(payload)
+    }
+  }
+}
+
+tasks.register<ExportReleaseMetadataTask>("exportReleaseMetadata") {
+  group = "help"
+  description = "Exports release versionName and versionCode for CI."
+  outputs.upToDateWhen { false }
+  appVersionName.set(requireNotNull(android.defaultConfig.versionName))
+  appVersionCode.set(requireNotNull(android.defaultConfig.versionCode))
+}

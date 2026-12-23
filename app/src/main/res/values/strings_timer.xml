@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timer_clip_label">Solve time</string>
+    <string name="timer_copy_cd">Copy solve time</string>
+    <string name="timer_copied_cd">Solve time copied</string>
+    <string name="timer_pad_left_label">LEFT</string>
+    <string name="timer_pad_right_label">RIGHT</string>
+    <string name="timer_pad_left_cd">Left timer pad</string>
+    <string name="timer_pad_right_cd">Right timer pad</string>
+    <string name="timer_pad_state_pressed">Pressed</string>
+    <string name="timer_pad_state_released">Released</string>
+    <string name="timer_hint_hold">Hold anywhere to start</string>
+    <string name="timer_hint_tap">Tap anywhere to start</string>
+    <string name="timer_exit_fullscreen_cd">Exit fullscreen</string>
+    <string name="timer_leds_cd">Timer status</string>
+    <string name="timer_status_idle">Timer ready</string>
+    <string name="timer_status_holding">Holding to arm timer</string>
+    <string name="timer_status_armed">Timer armed, release to start</string>
+    <string name="timer_status_running">Timer running</string>
+    <string name="timer_status_stopped">Timer stopped</string>
+    <string name="timer_minimal_surface_cd">Timer touch area</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="algorithms_tab_oll">2-Look OLL</string>
+    <string name="algorithms_tab_pll">2-Look PLL</string>
+    <string name="algorithms_section_oll_edges">Step 1: Edges</string>
+    <string name="algorithms_section_oll_corners">Step 2: Corners</string>
+    <string name="algorithms_section_pll_corners">Step 1: Corners</string>
+    <string name="algorithms_section_pll_edges">Step 2: Edges</string>
+    <string name="algorithms_state_expanded">Expanded</string>
+    <string name="algorithms_state_collapsed">Collapsed</string>
+</resources>

@@ -1,0 +1,8 @@
+.DS_Store
+/.agents/rules/local-*
+/.gradle/
+/.idea/
+/captures/
+/local.properties
+/worktrees/
+build/

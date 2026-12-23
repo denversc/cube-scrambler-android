@@ -30,7 +30,7 @@ concurrency:
 jobs:
   android:
     name: android
-    uses: ./.github/workflows/build-android.yml
+    uses: $/.github/workflows/build-android.yml
     with:
       jdk-version: ${{ inputs.jdk-version || '25' }}
       cache-mode: ${{ github.event_name == 'schedule' && 'save' || github.event_name == 'workflow_dispatch' && inputs['gradle-cache-mode'] || 'restore' }}

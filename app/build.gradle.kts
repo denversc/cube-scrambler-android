@@ -136,6 +136,11 @@ abstract class ExportReleaseMetadataTask : DefaultTask() {
     if (versionName.isBlank() || versionName.contains('\r') || versionName.contains('\n')) {
       throw GradleException("versionName must be non-blank and single-line; got: $versionName")
     }
+    val semverMatch =
+      Regex("""^(\d+)\.(\d+)\.(\d+)(?:-.+)?$""").matchEntire(versionName)
+        ?: throw GradleException(
+          "versionName must match X.Y.Z or X.Y.Z-<suffix>; got: $versionName",
+        )
     if (forbidDev.get() && !Regex("""^\d+\.\d+\.\d+$""").matches(versionName)) {
       throw GradleException(
         "versionName must match X.Y.Z (no -dev or pre-release suffix); got: $versionName",
@@ -143,6 +148,21 @@ abstract class ExportReleaseMetadataTask : DefaultTask() {
     }
     if (versionCode <= 0) {
       throw GradleException("versionCode must be a positive integer; got: $versionCode")
+    }
+    val major = semverMatch.groupValues[1].toLong()
+    val minor = semverMatch.groupValues[2].toLong()
+    val patch = semverMatch.groupValues[3].toLong()
+    if (minor >= 1_000L || patch >= 1_000L) {
+      throw GradleException(
+        "versionName minor and patch components must be < 1000 for versionCode formula; got: $versionName",
+      )
+    }
+    val expectedVersionCode = major * 1_000_000L + minor * 1_000L + patch
+    if (versionCode.toLong() != expectedVersionCode) {
+      throw GradleException(
+        "versionCode ($versionCode) does not match versionName ($versionName); " +
+          "expected $expectedVersionCode (major * 1_000_000 + minor * 1_000 + patch)",
+      )
     }
 
     val payload = "version=$versionName\nversion-code=$versionCode\n"

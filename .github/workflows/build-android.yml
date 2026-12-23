@@ -57,6 +57,7 @@ jobs:
               exit 1
               ;;
           esac
+          echo "Using cache-mode: $CACHE_MODE"
 
       - name: git checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
@@ -65,7 +66,7 @@ jobs:
           persist-credentials: false
           ref: ${{ inputs.ref }}
 
-      - name: set up jdk
+      - name: jdk setup
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # ratchet:actions/setup-java@v6.1.0
         with:
           distribution: "temurin"
@@ -84,7 +85,7 @@ jobs:
           key: ${{ github.workflow }}-gradle-${{ github.ref_name }}-${{ github.run_id }}
           restore-keys: ${{ github.workflow }}-gradle-
 
-      - name: export metadata, check, and assemble debug and release apks
+      - name: build apks
         id: build
         env:
           FORBID_DEV: ${{ inputs.forbid-dev }}
@@ -125,12 +126,6 @@ jobs:
           fi
           "$zipalign_bin" -c -P 16 4 "$RELEASE_APK_PATH"
 
-      - name: stage built apks
-        run: |
-          mkdir -p dist
-          cp "$DEBUG_APK_PATH" dist/
-          cp "$RELEASE_APK_PATH" dist/
-
       - name: save gradle cache
         if: inputs.cache-mode == 'save'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # ratchet:actions/cache/save@v6.1.0
@@ -143,7 +138,13 @@ jobs:
             ~/.m2/repository
           key: ${{ github.workflow }}-gradle-${{ github.ref_name }}-${{ github.run_id }}
 
-      - name: upload debug and release apks
+      - name: stage built apks
+        run: |
+          mkdir -p dist
+          cp "$DEBUG_APK_PATH" dist/
+          cp "$RELEASE_APK_PATH" dist/
+
+      - name: upload apk artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # ratchet:actions/upload-artifact@v7
         with:
           name: android-apks

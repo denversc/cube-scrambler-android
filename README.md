@@ -11,7 +11,7 @@ Web version (app): [https://denversc.github.io/cube-scrambler](https://denversc.
 
 Download the latest release APK from the [GitHub Releases](https://github.com/denversc/cube-scrambler-android/releases) page, or add it to [Obtainium](https://obtainium.imranr.dev/) for automatic updates:
 
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.cubescrambler.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fdenversc%2Fcube-scrambler-android%22%2C%22author%22%3A%22denversc%22%2C%22name%22%3A%22Cube%20Scrambler%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22-release%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D"><img src="docs/assets/badge_obtainium.png" alt="Get it on Obtainium" height="64"></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.cubescrambler.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fdenversc%2Fcube-scrambler-android%22%2C%22author%22%3A%22denversc%22%2C%22name%22%3A%22Cube%20Scrambler%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22-release%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22allowedSigningCertHashes%5C%22%3A%5C%220C%3A3D%3AF2%3A8F%3A1D%3A0D%3A31%3AC6%3A70%3A57%3AAD%3A50%3A01%3A53%3A30%3AC5%3A17%3A01%3A5E%3A93%3A7E%3ADA%3AD7%3A6D%3AE1%3A46%3ACB%3A27%3A19%3A50%3A5F%3AA2%5C%22%7D%22%7D"><img src="docs/assets/badge_obtainium.png" alt="Get it on Obtainium" height="64"></a>
 
 ### Release Signing Certificate
 

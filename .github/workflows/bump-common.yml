@@ -1,0 +1,165 @@
+name: bump-common
+
+on:
+  workflow_dispatch:
+    inputs:
+      common-ref:
+        description: "Branch, tag, or SHA in cube-scrambler-common to bump to"
+        required: false
+        default: "main"
+        type: string
+      bun-version:
+        description: "Bun version to use"
+        required: false
+        default: "1.5.0"
+        type: string
+
+env:
+  E5VFCV_BUN_VERSION: ${{ inputs.bun-version || '1.5.0' }}
+  E5VFCV_JDK_VERSION: "25"
+  COMMON_REPO: "denversc/cube-scrambler-common"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  bump-common:
+    name: bump-common
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: git checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
+        with:
+          show-progress: false
+          submodules: true
+          persist-credentials: true
+
+      - name: bump common submodule
+        id: bump
+        env:
+          COMMON_REF: ${{ inputs.common-ref || 'main' }}
+        run: |
+          old_sha="$(git -C common rev-parse HEAD)"
+          old_short="$(git -C common rev-parse --short HEAD)"
+
+          git -C common fetch origin "$COMMON_REF"
+          git -C common checkout --detach FETCH_HEAD
+
+          new_sha="$(git -C common rev-parse HEAD)"
+          new_short="$(git -C common rev-parse --short HEAD)"
+
+          {
+            echo "old_sha=$old_sha"
+            echo "old_short=$old_short"
+            echo "new_sha=$new_sha"
+            echo "new_short=$new_short"
+          } >> "$GITHUB_OUTPUT"
+
+          if [[ "$old_sha" == "$new_sha" ]]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "common/ is already at $old_short; nothing to bump." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "Bumping common/ from $old_short to $new_short."
+          fi
+
+      - name: setup bun
+        if: steps.bump.outputs.changed == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # ratchet:oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: ${{ env.E5VFCV_BUN_VERSION }}
+
+      - name: set up jdk
+        if: steps.bump.outputs.changed == 'true'
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # ratchet:actions/setup-java@v6.1.0
+        with:
+          distribution: "temurin"
+          java-version: ${{ env.E5VFCV_JDK_VERSION }}
+
+      - name: install common dependencies
+        if: steps.bump.outputs.changed == 'true'
+        working-directory: common
+        run: bun install --frozen-lockfile
+
+      - name: regenerate android files
+        if: steps.bump.outputs.changed == 'true'
+        working-directory: common
+        run: |
+          bun run codegen:algorithms -- --android-dir "${GITHUB_WORKSPACE}"
+          bun run codegen:parity -- --android-dir "${GITHUB_WORKSPACE}"
+
+      - name: format generated code
+        if: steps.bump.outputs.changed == 'true'
+        run: ./gradlew --no-daemon spotlessApply
+
+      - name: render pr body
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          OLD_SHA: ${{ steps.bump.outputs.old_sha }}
+          OLD_SHORT: ${{ steps.bump.outputs.old_short }}
+          NEW_SHA: ${{ steps.bump.outputs.new_sha }}
+          NEW_SHORT: ${{ steps.bump.outputs.new_short }}
+        run: |
+          bun -e '
+            const oldSha = process.env.OLD_SHA!;
+            const newSha = process.env.NEW_SHA!;
+            const oldShort = process.env.OLD_SHORT!;
+            const newShort = process.env.NEW_SHORT!;
+            const repo = process.env.COMMON_REPO!;
+            const proc = Bun.spawnSync(
+              ["git", "-C", "common", "log", "--format=%h%x1f%s", `${oldSha}..${newSha}`],
+            );
+            const raw = proc.stdout.toString().trim();
+            const bullets = raw
+              .split("\n")
+              .filter(line => line.length > 0)
+              .map(line => {
+                const [hash, subject] = line.split("\x1f");
+                const linkedSubject = subject!.replace(
+                  /\(#(\d+)\)/gu,
+                  `([#$1](https://github.com/${repo}/pull/$1))`,
+                );
+                return `- \`${hash}\` ${linkedSubject}`;
+              });
+            const body = [
+              `Bumps the \`common/\` submodule from \`${oldShort}\` to \`${newShort}\` and regenerates Android files.`,
+              "",
+              `Compare: https://github.com/${repo}/compare/${oldSha}...${newSha}`,
+              "",
+              "### Commits picked up",
+              "",
+              ...bullets,
+              "",
+            ].join("\n");
+            await Bun.write(`${process.env.RUNNER_TEMP}/pr-body.md`, body);
+          '
+
+      - name: commit, push, and open pr
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD_SHORT: ${{ steps.bump.outputs.old_short }}
+          NEW_SHORT: ${{ steps.bump.outputs.new_short }}
+        run: |
+          branch="bump-common-${NEW_SHORT}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -A
+          git commit -m "Bump common submodule from ${OLD_SHORT} to ${NEW_SHORT}"
+          git push -u origin "$branch"
+          gh pr create \
+            --base main \
+            --head "$branch" \
+            --title "Bump common submodule to ${NEW_SHORT}" \
+            --body-file "${RUNNER_TEMP}/pr-body.md"

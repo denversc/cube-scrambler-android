@@ -10,13 +10,13 @@ internal const val CUBE_3D_CUBIE_COUNT: Int = 27
 internal const val CUBE_3D_STICKER_COUNT: Int = 54
 internal const val CUBE_3D_FLOATS_PER_VERTEX: Int = 8
 
-internal const val CUBE_3D_CUBIE_GAP: Float = 0.036f
+internal const val CUBE_3D_CUBIE_GAP: Float = 0.016f
 internal const val CUBE_3D_CUBIE_SIZE: Float =
   (2f - CUBE_3D_CUBIE_GAP * (CUBE_3D_GRID_SIZE - 1)) / CUBE_3D_GRID_SIZE
 internal const val CUBE_3D_CUBIE_HALF: Float = CUBE_3D_CUBIE_SIZE / 2f
 internal const val CUBE_3D_CUBIE_PITCH: Float = CUBE_3D_CUBIE_SIZE + CUBE_3D_CUBIE_GAP
-internal const val CUBE_3D_BEVEL_SIZE: Float = CUBE_3D_CUBIE_HALF * 0.14f
-internal const val CUBE_3D_CORE_HALF: Float = 0.86f
+internal const val CUBE_3D_BEVEL_SIZE: Float = CUBE_3D_CUBIE_HALF * 0.10f
+internal const val CUBE_3D_CORE_HALF: Float = 0.88f
 
 internal const val CUBE_3D_STICKER_HEIGHT: Float = 0.014f
 internal const val CUBE_3D_STICKER_BASE_LIFT: Float = 0.001f

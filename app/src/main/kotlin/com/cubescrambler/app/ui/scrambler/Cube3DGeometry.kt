@@ -18,7 +18,9 @@ internal const val CUBE_3D_CUBIE_SIZE: Float =
 internal const val CUBE_3D_CUBIE_HALF: Float = CUBE_3D_CUBIE_SIZE / 2f
 internal const val CUBE_3D_CUBIE_PITCH: Float = CUBE_3D_CUBIE_SIZE + CUBE_3D_CUBIE_GAP
 internal const val CUBE_3D_BEVEL_SIZE: Float = CUBE_3D_CUBIE_HALF * 0.10f
-internal const val CUBE_3D_CORE_HALF: Float = 0.88f
+internal const val CUBE_3D_CORE_RADIUS: Float = 0.92f
+private const val CUBE_3D_CORE_STACKS: Int = 18
+private const val CUBE_3D_CORE_SECTORS: Int = 24
 
 internal const val CUBE_3D_STICKER_HEIGHT: Float = 0.014f
 internal const val CUBE_3D_STICKER_BASE_LIFT: Float = 0.001f
@@ -501,13 +503,82 @@ private fun appendExteriorStickers(verts: FloatBufferList, idxs: IntBufferList):
   return stickerCount
 }
 
+private fun appendSphereCore(
+  verts: FloatBufferList,
+  idxs: IntBufferList,
+  radius: Float,
+  stacks: Int,
+  sectors: Int,
+  materialId: Float,
+) {
+  fun spherePoint(stack: Int, sector: Int): Vec3 {
+    val phi = PI * stack.toDouble() / stacks.toDouble()
+    val theta = 2.0 * PI * sector.toDouble() / sectors.toDouble()
+    val sinPhi = sin(phi)
+    return Vec3(
+      x = (radius * sinPhi * cos(theta)).toFloat(),
+      y = (radius * cos(phi)).toFloat(),
+      z = (radius * sinPhi * sin(theta)).toFloat(),
+    )
+  }
+
+  for (stack in 0 until stacks) {
+    for (sector in 0 until sectors) {
+      val nextSector = (sector + 1) % sectors
+      val p00 = spherePoint(stack, sector)
+      val p01 = spherePoint(stack, nextSector)
+      val p10 = spherePoint(stack + 1, sector)
+      val p11 = spherePoint(stack + 1, nextSector)
+      when (stack) {
+        0 -> {
+          addOrientedTriangle(
+            verts = verts,
+            idxs = idxs,
+            p0 = p00,
+            p1 = p11,
+            p2 = p10,
+            normal = ((p00 + p11 + p10) * (1f / 3f)).normalized(),
+            materialId = materialId,
+            cubieGrid = CORE_GRID,
+          )
+        }
+        stacks - 1 -> {
+          addOrientedTriangle(
+            verts = verts,
+            idxs = idxs,
+            p0 = p00,
+            p1 = p01,
+            p2 = p10,
+            normal = ((p00 + p01 + p10) * (1f / 3f)).normalized(),
+            materialId = materialId,
+            cubieGrid = CORE_GRID,
+          )
+        }
+        else -> {
+          addOrientedQuad(
+            verts = verts,
+            idxs = idxs,
+            p0 = p00,
+            p1 = p01,
+            p2 = p11,
+            p3 = p10,
+            normal = ((p00 + p01 + p11 + p10) * 0.25f).normalized(),
+            materialId = materialId,
+            cubieGrid = CORE_GRID,
+          )
+        }
+      }
+    }
+  }
+}
+
 /**
  * Builds the procedural mesh for the requested [style]:
- * - [ScramblerCubeStyle.STICKERED]: 27 beveled dark plastic cubies, solid inner core, and 54
+ * - [ScramblerCubeStyle.STICKERED]: 27 beveled dark plastic cubies, spherical inner core, and 54
  *   slightly raised rounded vinyl stickers.
  * - [ScramblerCubeStyle.STICKERLESS]: 27 beveled cubies whose exterior faces and bevels carry
  *   canonical sticker colors (blending smoothly across shared edge/corner chamfers), with dark
- *   internal seam walls and inner core.
+ *   internal seam walls and spherical inner core.
  * - [ScramblerCubeStyle.GHOST]: Outer-shell translucent frosted acrylic (no internal cubie walls or
  *   inner core) so back-face stickers read cleanly through two-pass alpha blending.
  */
@@ -541,14 +612,14 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
           }
         }
       }
-      appendBeveledBox(
+      // Spherical core stays rotation-invariant inside radius 1.0 so rotating slices never clip.
+      appendSphereCore(
         verts = verts,
         idxs = idxs,
-        center = Vec3(0f, 0f, 0f),
-        halfExtent = CUBE_3D_CORE_HALF,
-        bevelSize = 0f,
+        radius = CUBE_3D_CORE_RADIUS,
+        stacks = CUBE_3D_CORE_STACKS,
+        sectors = CUBE_3D_CORE_SECTORS,
         materialId = CUBE_3D_MATERIAL_CORE,
-        cubieGrid = CORE_GRID,
       )
       val stickerCount = appendExteriorStickers(verts, idxs)
       Cube3DMesh(
@@ -586,14 +657,13 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
           }
         }
       }
-      appendBeveledBox(
+      appendSphereCore(
         verts = verts,
         idxs = idxs,
-        center = Vec3(0f, 0f, 0f),
-        halfExtent = CUBE_3D_CORE_HALF,
-        bevelSize = 0f,
+        radius = CUBE_3D_CORE_RADIUS,
+        stacks = CUBE_3D_CORE_STACKS,
+        sectors = CUBE_3D_CORE_SECTORS,
         materialId = CUBE_3D_MATERIAL_CORE,
-        cubieGrid = CORE_GRID,
       )
       Cube3DMesh(
         vertices = verts.toFloatArray(),

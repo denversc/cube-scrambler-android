@@ -50,8 +50,28 @@ class Cube3DGeometryTest {
     (CUBE_3D_CUBIE_PITCH + CUBE_3D_CUBIE_HALF) shouldBe (1f plusOrMinus 1e-5f)
     CUBE_3D_BEVEL_SIZE shouldBeGreaterThan 0f
     CUBE_3D_BEVEL_SIZE shouldBeLessThan CUBE_3D_CUBIE_HALF
-    CUBE_3D_CORE_HALF shouldBeGreaterThan 0f
-    CUBE_3D_CORE_HALF shouldBeLessThan (1f - CUBE_3D_BEVEL_SIZE)
+    CUBE_3D_CORE_RADIUS shouldBeGreaterThan 0f
+    CUBE_3D_CORE_RADIUS shouldBeLessThan (1f - CUBE_3D_BEVEL_SIZE)
+  }
+
+  @Test
+  fun innerCoreStaysStrictlyInsideUnitSphereSoItNeverClipsRotatingSlices() {
+    for (mesh in listOf(stickeredMesh, stickerlessMesh)) {
+      var coreVertexCount = 0
+      for (v in 0 until mesh.vertexCount) {
+        val base = v * CUBE_3D_FLOATS_PER_VERTEX
+        val materialId = (mesh.vertices[base + 6] + 0.5f).toInt()
+        if (materialId != 2) continue
+        val x = mesh.vertices[base]
+        val y = mesh.vertices[base + 1]
+        val z = mesh.vertices[base + 2]
+        val radius = sqrt(x * x + y * y + z * z)
+        radius shouldBeLessThanOrEqual (CUBE_3D_CORE_RADIUS + 1e-4f)
+        radius shouldBeLessThan 1f
+        coreVertexCount++
+      }
+      coreVertexCount shouldBeGreaterThan 0
+    }
   }
 
   @Test

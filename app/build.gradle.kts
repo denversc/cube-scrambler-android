@@ -29,8 +29,8 @@ android {
     applicationId = "com.cubescrambler.app"
     minSdk = 37
     targetSdk = 37
-    versionCode = 2_000_001
-    versionName = "2.0.1"
+    versionCode = 2_000_002
+    versionName = "2.0.2-dev"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

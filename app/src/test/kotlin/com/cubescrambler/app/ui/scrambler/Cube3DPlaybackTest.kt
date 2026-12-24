@@ -93,6 +93,58 @@ class Cube3DPlaybackTest {
     states[2] shouldBe CubeState.solved().apply(listOf(Move.R, Move.U))
   }
 
+  @Test
+  fun playbackSpeedCyclesHalfNormalDouble() {
+    ScramblePlaybackSpeed.NORMAL.next() shouldBe ScramblePlaybackSpeed.DOUBLE
+    ScramblePlaybackSpeed.DOUBLE.next() shouldBe ScramblePlaybackSpeed.HALF
+    ScramblePlaybackSpeed.HALF.next() shouldBe ScramblePlaybackSpeed.NORMAL
+    ScramblePlaybackSpeed.HALF.label shouldBe "0.5×"
+    ScramblePlaybackSpeed.NORMAL.label shouldBe "1×"
+    ScramblePlaybackSpeed.DOUBLE.label shouldBe "2×"
+  }
+
+  @Test
+  fun stepBackAndForwardHandleHoldMidTurnAndBoundaries() {
+    val moves = requireNotNull(Move.parseMovesOrNull("R U F'"))
+    val states = precomputeScrambleStates(moves)
+    val finalState = states.last()
+
+    // In solved hold: cannot step back, stepping forward enters move 0.
+    val hold = ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 120f, inSolvedHold = true)
+    canStepPlaybackBack(hold) shouldBe false
+    canStepPlaybackForward(hold, moves.size) shouldBe true
+    val atStart = stepPlaybackForward(hold, moves.size)
+    atStart shouldBe ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 0f, inSolvedHold = false)
+    playbackFrameForCursor(atStart, moves, states, finalState).activeMoveIndex shouldBe 0
+    playbackFrameForCursor(atStart, moves, states, finalState).displayCubeState shouldBe states[0]
+
+    // At move 0 start: stepping back stays at 0.
+    canStepPlaybackBack(atStart) shouldBe false
+    stepPlaybackBack(atStart) shouldBe atStart
+
+    // Mid-turn on move 1: stepping back snaps to start of move 1 first.
+    val midMove1 = ScramblePlaybackCursor(moveIndex = 1, elapsedMs = 180f, inSolvedHold = false)
+    canStepPlaybackBack(midMove1) shouldBe true
+    val startMove1 = stepPlaybackBack(midMove1)
+    startMove1 shouldBe ScramblePlaybackCursor(moveIndex = 1, elapsedMs = 0f, inSolvedHold = false)
+    // Stepping back again jumps to start of move 0.
+    stepPlaybackBack(startMove1) shouldBe atStart
+
+    // Stepping forward through last move reaches final scrambled state (moveIndex == moves.size).
+    val atMove2 = ScramblePlaybackCursor(moveIndex = 2, elapsedMs = 0f, inSolvedHold = false)
+    val atEnd = stepPlaybackForward(atMove2, moves.size)
+    atEnd shouldBe ScramblePlaybackCursor(moveIndex = 3, elapsedMs = 0f, inSolvedHold = false)
+    canStepPlaybackForward(atEnd, moves.size) shouldBe false
+    canStepPlaybackBack(atEnd) shouldBe true
+    val endFrame = playbackFrameForCursor(atEnd, moves, states, finalState)
+    endFrame.displayCubeState shouldBe finalState
+    endFrame.activeMoveIndex.shouldBeNull()
+    endFrame.activeMove.shouldBeNull()
+    // Stepping forward at end clamps safely; stepping back returns to move 2.
+    stepPlaybackForward(atEnd, moves.size) shouldBe atEnd
+    stepPlaybackBack(atEnd) shouldBe atMove2
+  }
+
   private fun rotateVec(v: Vec3, axis: Vec3, angleDegrees: Float): Vec3 {
     val rad = angleDegrees * PI / 180.0
     val c = cos(rad).toFloat()

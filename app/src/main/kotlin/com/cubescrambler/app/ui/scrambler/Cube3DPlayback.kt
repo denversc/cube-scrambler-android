@@ -16,19 +16,32 @@ internal enum class ScramblePlaybackStatus {
   PAUSED,
 }
 
-/** Selectable playback speeds cycling `0.5×` -> `1×` -> `2×` -> `0.5×`. */
+/** Selectable playback speeds cycling `0.01×` -> `0.1×` -> `0.25×` -> `0.5×` -> `1×` -> `2×`. */
 internal enum class ScramblePlaybackSpeed(val multiplier: Float, val label: String) {
+  HUNDREDTH(0.01f, "0.01×"),
+  TENTH(0.1f, "0.1×"),
+  QUARTER(0.25f, "0.25×"),
   HALF(0.5f, "0.5×"),
   NORMAL(1.0f, "1×"),
   DOUBLE(2.0f, "2×");
 
-  fun next(): ScramblePlaybackSpeed =
-    when (this) {
-      HALF -> NORMAL
-      NORMAL -> DOUBLE
-      DOUBLE -> HALF
-    }
+  fun next(): ScramblePlaybackSpeed {
+    val all = entries
+    return all[(ordinal + 1) % all.size]
+  }
 }
+
+/** Direction of an in-progress single-move step animation. */
+internal enum class ScramblePlaybackStepDirection {
+  BACKWARD,
+  FORWARD,
+}
+
+/** Resulting cursor and active step direction for a step-control action or animation tick. */
+internal data class ScramblePlaybackStepResult(
+  val cursor: ScramblePlaybackCursor,
+  val stepDirection: ScramblePlaybackStepDirection? = null,
+)
 
 /**
  * Pure position state for scramble playback.
@@ -142,49 +155,231 @@ internal fun precomputeScrambleStates(moves: List<Move>): List<CubeState> {
   return states
 }
 
-/** Returns `true` when stepping backward from [cursor] can move to an earlier state. */
-internal fun canStepPlaybackBack(cursor: ScramblePlaybackCursor): Boolean =
-  cursor.moveIndex > 0 || (cursor.elapsedMs > 0f && !cursor.inSolvedHold)
-
-/** Returns `true` when stepping forward from [cursor] can advance toward the final scramble. */
-internal fun canStepPlaybackForward(cursor: ScramblePlaybackCursor, moveCount: Int): Boolean =
-  moveCount > 0 && (cursor.inSolvedHold || cursor.moveIndex < moveCount)
-
-/**
- * Computes the cursor after stepping backward once:
- * - Mid-turn (`elapsedMs > 0` outside solved hold): snaps to the start of the current move.
- * - Between moves (`moveIndex > 0`): jumps to the start of the previous move.
- * - At solved start: stays at index `0`.
- */
-internal fun stepPlaybackBack(cursor: ScramblePlaybackCursor): ScramblePlaybackCursor =
-  when {
-    cursor.inSolvedHold ->
-      ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 0f, inSolvedHold = false)
-    cursor.elapsedMs > 0f ->
-      ScramblePlaybackCursor(moveIndex = cursor.moveIndex, elapsedMs = 0f, inSolvedHold = false)
-    cursor.moveIndex > 0 ->
-      ScramblePlaybackCursor(moveIndex = cursor.moveIndex - 1, elapsedMs = 0f, inSolvedHold = false)
-    else -> ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 0f, inSolvedHold = false)
+private fun findPreviousOuterMoveIndex(moves: List<Move>, beforeIndex: Int): Int? {
+  var idx = (beforeIndex - 1).coerceAtMost(moves.lastIndex)
+  while (idx >= 0) {
+    if (sliceSpecForMove(moves[idx]) != null) return idx
+    idx--
   }
+  return null
+}
+
+private fun findNextOuterMoveIndex(moves: List<Move>, fromIndex: Int): Int? {
+  var idx = fromIndex.coerceAtLeast(0)
+  while (idx < moves.size) {
+    if (sliceSpecForMove(moves[idx]) != null) return idx
+    idx++
+  }
+  return null
+}
+
+/** Returns `true` when stepping backward from [cursor] can animate to an earlier state. */
+internal fun canStepPlaybackBack(
+  cursor: ScramblePlaybackCursor,
+  moves: List<Move>,
+  currentStep: ScramblePlaybackStepDirection? = null,
+): Boolean {
+  if (moves.isEmpty() || cursor.inSolvedHold) return false
+  val hasPrevious = findPreviousOuterMoveIndex(moves, cursor.moveIndex) != null
+  return if (currentStep == ScramblePlaybackStepDirection.BACKWARD) {
+    hasPrevious
+  } else {
+    cursor.elapsedMs > 0f || hasPrevious
+  }
+}
+
+/** Returns `true` when stepping forward from [cursor] can animate toward the final scramble. */
+internal fun canStepPlaybackForward(
+  cursor: ScramblePlaybackCursor,
+  moves: List<Move>,
+  currentStep: ScramblePlaybackStepDirection? = null,
+): Boolean {
+  if (moves.isEmpty()) return false
+  if (cursor.inSolvedHold) return findNextOuterMoveIndex(moves, 0) != null
+  return if (currentStep == ScramblePlaybackStepDirection.FORWARD) {
+    findNextOuterMoveIndex(moves, cursor.moveIndex + 1) != null
+  } else {
+    cursor.moveIndex < moves.size
+  }
+}
 
 /**
- * Computes the cursor after stepping forward once:
- * - During solved hold: jumps cleanly to the start of move `0`.
- * - Before final move: advances to the start of `moveIndex + 1` (up to `moveCount`, representing
- *   the completed scrambled state).
+ * Initiates or retargets an animated step backward:
+ * - Mid-turn (paused, playing, or stepping forward): smoothly rewinds the current move to `0`.
+ * - Already stepping backward: snaps the current rewind done and starts rewinding the previous
+ *   outer-face move.
+ * - Between moves (`elapsedMs == 0`): starts rewinding the previous outer-face move from its full
+ *   duration back to `0`.
  */
-internal fun stepPlaybackForward(
+internal fun startStepBack(
   cursor: ScramblePlaybackCursor,
-  moveCount: Int,
-): ScramblePlaybackCursor {
-  if (moveCount <= 0)
-    return ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 0f, inSolvedHold = false)
-  return when {
-    cursor.inSolvedHold ->
-      ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 0f, inSolvedHold = false)
-    cursor.moveIndex < moveCount ->
-      ScramblePlaybackCursor(moveIndex = cursor.moveIndex + 1, elapsedMs = 0f, inSolvedHold = false)
-    else -> ScramblePlaybackCursor(moveIndex = moveCount, elapsedMs = 0f, inSolvedHold = false)
+  moves: List<Move>,
+  currentStep: ScramblePlaybackStepDirection? = null,
+): ScramblePlaybackStepResult {
+  if (moves.isEmpty()) return ScramblePlaybackStepResult(ScramblePlaybackCursor())
+  if (cursor.inSolvedHold) {
+    return ScramblePlaybackStepResult(
+      ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 0f, inSolvedHold = false),
+    )
+  }
+  if (currentStep != ScramblePlaybackStepDirection.BACKWARD && cursor.elapsedMs > 0f) {
+    val idx = cursor.moveIndex.coerceIn(0, moves.lastIndex)
+    val spec = sliceSpecForMove(moves[idx])
+    if (spec != null) {
+      val clampedElapsed = cursor.elapsedMs.coerceIn(0f, spec.durationMillis.toFloat())
+      return ScramblePlaybackStepResult(
+        cursor = ScramblePlaybackCursor(moveIndex = idx, elapsedMs = clampedElapsed),
+        stepDirection = ScramblePlaybackStepDirection.BACKWARD,
+      )
+    }
+  }
+  val prevIdx = findPreviousOuterMoveIndex(moves, cursor.moveIndex)
+  if (prevIdx == null) {
+    return ScramblePlaybackStepResult(
+      ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 0f, inSolvedHold = false),
+    )
+  }
+  val spec = requireNotNull(sliceSpecForMove(moves[prevIdx]))
+  return ScramblePlaybackStepResult(
+    cursor =
+      ScramblePlaybackCursor(
+        moveIndex = prevIdx,
+        elapsedMs = spec.durationMillis.toFloat(),
+        inSolvedHold = false,
+      ),
+    stepDirection = ScramblePlaybackStepDirection.BACKWARD,
+  )
+}
+
+/**
+ * Initiates or retargets an animated step forward:
+ * - During solved hold: starts animating the first outer-face move from `0`.
+ * - Already stepping forward: snaps the current move complete and starts animating the next
+ *   outer-face move from `0`.
+ * - Stepping backward, paused mid-turn, or between moves: animates the current (or next outer-face)
+ *   move forward to completion.
+ */
+internal fun startStepForward(
+  cursor: ScramblePlaybackCursor,
+  moves: List<Move>,
+  currentStep: ScramblePlaybackStepDirection? = null,
+): ScramblePlaybackStepResult {
+  if (moves.isEmpty()) return ScramblePlaybackStepResult(ScramblePlaybackCursor())
+  if (cursor.inSolvedHold) {
+    val firstIdx = findNextOuterMoveIndex(moves, 0) ?: moves.size
+    return if (firstIdx < moves.size) {
+      ScramblePlaybackStepResult(
+        cursor = ScramblePlaybackCursor(moveIndex = firstIdx, elapsedMs = 0f, inSolvedHold = false),
+        stepDirection = ScramblePlaybackStepDirection.FORWARD,
+      )
+    } else {
+      ScramblePlaybackStepResult(
+        ScramblePlaybackCursor(moveIndex = moves.size, elapsedMs = 0f, inSolvedHold = false),
+      )
+    }
+  }
+  val searchFrom =
+    if (currentStep == ScramblePlaybackStepDirection.FORWARD) {
+      cursor.moveIndex + 1
+    } else {
+      cursor.moveIndex
+    }
+  val nextIdx = findNextOuterMoveIndex(moves, searchFrom)
+  if (nextIdx == null) {
+    return ScramblePlaybackStepResult(
+      ScramblePlaybackCursor(moveIndex = moves.size, elapsedMs = 0f, inSolvedHold = false),
+    )
+  }
+  val resumeElapsed =
+    if (currentStep != ScramblePlaybackStepDirection.FORWARD && nextIdx == cursor.moveIndex) {
+      val spec = requireNotNull(sliceSpecForMove(moves[nextIdx]))
+      cursor.elapsedMs.coerceIn(0f, spec.durationMillis.toFloat())
+    } else {
+      0f
+    }
+  return ScramblePlaybackStepResult(
+    cursor =
+      ScramblePlaybackCursor(
+        moveIndex = nextIdx,
+        elapsedMs = resumeElapsed,
+        inSolvedHold = false,
+      ),
+    stepDirection = ScramblePlaybackStepDirection.FORWARD,
+  )
+}
+
+/**
+ * Advances an active single-move step animation by [scaledDtMs] nominal (`1×`) milliseconds and
+ * returns `stepDirection = null` once the move settles cleanly at its boundary.
+ */
+internal fun advanceStepAnimation(
+  cursor: ScramblePlaybackCursor,
+  moves: List<Move>,
+  direction: ScramblePlaybackStepDirection,
+  scaledDtMs: Float,
+): ScramblePlaybackStepResult {
+  if (moves.isEmpty() || cursor.moveIndex !in moves.indices) {
+    return ScramblePlaybackStepResult(
+      ScramblePlaybackCursor(moveIndex = moves.size, elapsedMs = 0f, inSolvedHold = false),
+    )
+  }
+  val spec = sliceSpecForMove(moves[cursor.moveIndex])
+  if (spec == null) {
+    val settledIndex =
+      if (direction == ScramblePlaybackStepDirection.FORWARD) {
+        cursor.moveIndex + 1
+      } else {
+        cursor.moveIndex
+      }
+    return ScramblePlaybackStepResult(
+      ScramblePlaybackCursor(moveIndex = settledIndex, elapsedMs = 0f, inSolvedHold = false),
+    )
+  }
+  return when (direction) {
+    ScramblePlaybackStepDirection.FORWARD -> {
+      val nextElapsed = cursor.elapsedMs + scaledDtMs
+      if (nextElapsed >= spec.durationMillis) {
+        ScramblePlaybackStepResult(
+          ScramblePlaybackCursor(
+            moveIndex = cursor.moveIndex + 1,
+            elapsedMs = 0f,
+            inSolvedHold = false,
+          ),
+        )
+      } else {
+        ScramblePlaybackStepResult(
+          cursor =
+            ScramblePlaybackCursor(
+              moveIndex = cursor.moveIndex,
+              elapsedMs = nextElapsed,
+              inSolvedHold = false,
+            ),
+          stepDirection = direction,
+        )
+      }
+    }
+    ScramblePlaybackStepDirection.BACKWARD -> {
+      val nextElapsed = cursor.elapsedMs - scaledDtMs
+      if (nextElapsed <= 0f) {
+        ScramblePlaybackStepResult(
+          ScramblePlaybackCursor(
+            moveIndex = cursor.moveIndex,
+            elapsedMs = 0f,
+            inSolvedHold = false,
+          ),
+        )
+      } else {
+        ScramblePlaybackStepResult(
+          cursor =
+            ScramblePlaybackCursor(
+              moveIndex = cursor.moveIndex,
+              elapsedMs = nextElapsed,
+              inSolvedHold = false,
+            ),
+          stepDirection = direction,
+        )
+      }
+    }
   }
 }
 

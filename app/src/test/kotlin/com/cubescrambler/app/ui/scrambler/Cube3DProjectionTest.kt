@@ -1,5 +1,7 @@
 package com.cubescrambler.app.ui.scrambler
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.cubescrambler.cube.CubeColor
 import com.cubescrambler.cube.CubeState
 import com.cubescrambler.cube.Face
@@ -113,8 +115,8 @@ class Cube3DProjectionTest {
           )
         faces.size shouldBe faces.size.coerceIn(1, 3)
         // Sorted back-to-front by centerZ.
-        faces.zipWithNext { back, front ->
-          back.centerZ shouldBeLessThanOrEqual front.centerZ + 1e-5f
+        for (i in 0 until faces.lastIndex) {
+          faces[i].centerZ shouldBeLessThanOrEqual faces[i + 1].centerZ + 1e-5f
         }
         for (face in faces) {
           face.brightness shouldBeGreaterThanOrEqual 0.84f
@@ -204,5 +206,34 @@ class Cube3DProjectionTest {
   @Test
   fun zeroCanvasSizeReturnsEmptyList() {
     projectVisibleCubeFaces(CubeState.solved(), 0f, 0f, canvasSizePx = 0f) shouldHaveSize 0
+  }
+
+  @Test
+  fun calculateCube3DCanvasSizeMatchesBaseAndClampsToBounds() {
+    calculateCube3DCanvasSize(availableWidth = 300.dp, availableHeight = Dp.Unspecified, cubeScale = 100) shouldBe
+      260.dp
+    calculateCube3DCanvasSize(availableWidth = 300.dp, availableHeight = Dp.Unspecified, cubeScale = 150) shouldBe
+      300.dp
+    calculateCube3DCanvasSize(availableWidth = 300.dp, availableHeight = Dp.Unspecified, cubeScale = 50) shouldBe
+      130.dp
+    calculateCube3DCanvasSize(availableWidth = 300.dp, availableHeight = 200.dp, cubeScale = 100) shouldBe
+      160.dp
+    calculateCube3DCanvasSize(availableWidth = 60.dp, availableHeight = Dp.Unspecified, cubeScale = 100) shouldBe
+      60.dp
+  }
+
+  @Test
+  fun angleStateNormalizesYawClampsPitchAndResets() {
+    val state = Cube3DAngleState(initialYawDegrees = 370f, initialPitchDegrees = 120f)
+    state.yawDegrees shouldBe (10f plusOrMinus 1e-4f)
+    state.pitchDegrees shouldBe 90f
+
+    state.update(yawDegrees = -190f, pitchDegrees = -105f)
+    state.yawDegrees shouldBe (170f plusOrMinus 1e-4f)
+    state.pitchDegrees shouldBe -90f
+
+    state.reset()
+    state.yawDegrees shouldBe 0f
+    state.pitchDegrees shouldBe 0f
   }
 }

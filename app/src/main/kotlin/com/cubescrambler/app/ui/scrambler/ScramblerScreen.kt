@@ -86,6 +86,8 @@ object ScramblerTestTags {
   const val CUBE_NET: String = "scrambler_cube_net"
   const val CUBE_SINGLE_FACE: String = "scrambler_cube_single_face"
   const val CUBE_SINGLE_FACE_RESET: String = "scrambler_cube_single_face_reset"
+  const val CUBE_3D: String = "scrambler_cube_3d"
+  const val CUBE_3D_RESET: String = "scrambler_cube_3d_reset"
   const val GENERATE_BUTTON: String = "scrambler_generate_button"
 }
 

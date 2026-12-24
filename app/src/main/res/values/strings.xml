@@ -14,7 +14,9 @@
     <string name="scrambler_generate_button">Generate New Scramble</string>
     <string name="scrambler_cube_net_cd">Scrambled cube 2D net</string>
     <string name="scrambler_cube_single_face_cd">Scrambled cube single face view</string>
+    <string name="scrambler_cube_3d_cd">Scrambled cube 3D view</string>
     <string name="scrambler_cube_swipe_hint">Swipe to rotate</string>
+    <string name="scrambler_cube_drag_hint">Drag to rotate</string>
     <string name="scrambler_cube_reset_orientation_cd">Reset cube orientation</string>
     <string name="scrambler_cube_rotate_left_action">Rotate left</string>
     <string name="scrambler_cube_rotate_right_action">Rotate right</string>

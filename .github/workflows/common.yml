@@ -1,0 +1,62 @@
+name: common
+
+on:
+  workflow_dispatch:
+    inputs:
+      bun-version:
+        description: "Bun version to use"
+        required: false
+        type: string
+  pull_request:
+    paths:
+      - ".github/workflows/common.yml"
+      - "common"
+      - "app/src/main/kotlin/com/cubescrambler/app/ui/algorithms/AlgorithmsCatalogGenerated.kt"
+      - "app/src/main/res/values/strings_algorithms_cases.xml"
+      - "cube/src/test/kotlin/com/cubescrambler/cube/ParityVectorsGeneratedTest.kt"
+  schedule:
+    - cron: "0 11 * * *" # Run nightly at 11am UTC (3am Pacific, 6am Eastern)
+
+env:
+  E5VFCV_BUN_VERSION: ${{ inputs.bun-version || '1.5.0' }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  codegen-check:
+    name: codegen-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: git checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
+        with:
+          show-progress: false
+          persist-credentials: false
+          submodules: true
+
+      - name: setup bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # ratchet:oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: ${{ env.E5VFCV_BUN_VERSION }}
+
+      - name: install dependencies
+        working-directory: common
+        run: bun install --frozen-lockfile
+
+      - name: codegen algorithms check
+        working-directory: common
+        run: bun run codegen:algorithms:check -- --android-dir "${GITHUB_WORKSPACE}"
+
+      - name: codegen parity check
+        working-directory: common
+        run: bun run codegen:parity:check -- --android-dir "${GITHUB_WORKSPACE}"

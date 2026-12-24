@@ -63,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cubescrambler.app.BuildConfig
 import com.cubescrambler.app.R
 import com.cubescrambler.app.data.AppSettings
+import com.cubescrambler.app.data.ScramblerCubeViewMode
 import com.cubescrambler.app.data.TimerLayout
 import com.cubescrambler.app.data.TimerRotation
 import com.cubescrambler.app.data.TimerStartMode
@@ -79,6 +80,8 @@ internal object SettingsTestTags {
   const val THEME_AUTO: String = "settings_theme_auto"
   const val SCRAMBLER_MOVES_SCALE_PREFIX: String = "settings_scrambler_moves_scale"
   const val SCRAMBLER_CUBE_SCALE_PREFIX: String = "settings_scrambler_cube_scale"
+  const val SCRAMBLER_CUBE_VIEW_NET: String = "settings_scrambler_cube_view_net"
+  const val SCRAMBLER_CUBE_VIEW_SINGLE_FACE: String = "settings_scrambler_cube_view_single_face"
   const val ALGORITHM_CUBE_SCALE_PREFIX: String = "settings_algorithm_cube_scale"
   const val ALGORITHM_TEXT_SCALE_PREFIX: String = "settings_algorithm_text_scale"
   const val TIMER_START_MODE_HOLD: String = "settings_timer_start_mode_hold"
@@ -102,6 +105,12 @@ internal object SettingsTestTags {
       ThemeMode.LIGHT -> THEME_LIGHT
       ThemeMode.DARK -> THEME_DARK
       ThemeMode.SYSTEM -> THEME_AUTO
+    }
+
+  fun scramblerCubeViewModeTag(mode: ScramblerCubeViewMode): String =
+    when (mode) {
+      ScramblerCubeViewMode.NET -> SCRAMBLER_CUBE_VIEW_NET
+      ScramblerCubeViewMode.SINGLE_FACE -> SCRAMBLER_CUBE_VIEW_SINGLE_FACE
     }
 
   fun timerStartModeTag(mode: TimerStartMode): String =
@@ -128,6 +137,13 @@ internal object SettingsTestTags {
 }
 
 private val COMPACT_SEGMENTED_CONTENT_PADDING: PaddingValues = PaddingValues(horizontal = 4.dp)
+
+@StringRes
+private fun scramblerCubeViewModeLabelRes(mode: ScramblerCubeViewMode): Int =
+  when (mode) {
+    ScramblerCubeViewMode.NET -> R.string.settings_scrambler_cube_view_net
+    ScramblerCubeViewMode.SINGLE_FACE -> R.string.settings_scrambler_cube_view_single_face
+  }
 
 @StringRes
 private fun timerStartModeLabelRes(mode: TimerStartMode): Int =
@@ -206,6 +222,7 @@ fun SettingsScreen(
     onThemeModeSelected = viewModel::setThemeMode,
     onScramblerTextScaleChanged = viewModel::setScramblerTextScale,
     onScramblerCubeScaleChanged = viewModel::setScramblerCubeScale,
+    onScramblerCubeViewModeSelected = viewModel::setScramblerCubeViewMode,
     onAlgorithmCubeScaleChanged = viewModel::setAlgorithmCubeScale,
     onAlgorithmTextScaleChanged = viewModel::setAlgorithmTextScale,
     onTimerStartModeSelected = viewModel::setTimerStartMode,
@@ -230,6 +247,7 @@ fun SettingsScreenContent(
   onThemeModeSelected: (ThemeMode) -> Unit,
   onScramblerTextScaleChanged: (Int) -> Unit,
   onScramblerCubeScaleChanged: (Int) -> Unit,
+  onScramblerCubeViewModeSelected: (ScramblerCubeViewMode) -> Unit,
   onAlgorithmCubeScaleChanged: (Int) -> Unit,
   onAlgorithmTextScaleChanged: (Int) -> Unit,
   onTimerStartModeSelected: (TimerStartMode) -> Unit,
@@ -335,6 +353,14 @@ fun SettingsScreenContent(
           value = settings.scramblerCubeScale,
           onValueChange = onScramblerCubeScaleChanged,
           testTagPrefix = SettingsTestTags.SCRAMBLER_CUBE_SCALE_PREFIX,
+        )
+        SegmentedSettingRow(
+          label = stringResource(R.string.settings_scrambler_cube_view_label),
+          options = ScramblerCubeViewMode.entries,
+          selectedOption = settings.scramblerCubeViewMode,
+          onOptionSelected = onScramblerCubeViewModeSelected,
+          optionLabel = { mode -> stringResource(scramblerCubeViewModeLabelRes(mode)) },
+          optionTestTag = SettingsTestTags::scramblerCubeViewModeTag,
         )
       }
 

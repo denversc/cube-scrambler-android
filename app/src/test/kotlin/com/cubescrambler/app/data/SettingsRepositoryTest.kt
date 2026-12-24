@@ -43,6 +43,7 @@ class SettingsRepositoryTest {
     settings.lastScramble.shouldBeNull()
     settings.scramblerTextScale shouldBe 100
     settings.scramblerCubeScale shouldBe 100
+    settings.scramblerCubeViewMode shouldBe ScramblerCubeViewMode.NET
     settings.algorithmCubeScale shouldBe 100
     settings.algorithmTextScale shouldBe 100
     settings.algOllEdgesCollapsed.shouldBeFalse()
@@ -60,7 +61,7 @@ class SettingsRepositoryTest {
   }
 
   @Test
-  fun roundTripsAllEighteenFields() = runTest {
+  fun roundTripsAllNineteenFields() = runTest {
     val dataStore = createDataStore()
     val repository = SettingsRepository(dataStore)
     val scramble =
@@ -70,6 +71,7 @@ class SettingsRepositoryTest {
     repository.setLastScramble(scramble)
     repository.setScramblerTextScale(75)
     repository.setScramblerCubeScale(125)
+    repository.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
     repository.setAlgorithmCubeScale(150)
     repository.setAlgorithmTextScale(175)
     repository.setAlgOllEdgesCollapsed(true)
@@ -92,6 +94,7 @@ class SettingsRepositoryTest {
         lastScramble = scramble,
         scramblerTextScale = 75,
         scramblerCubeScale = 125,
+        scramblerCubeViewMode = ScramblerCubeViewMode.SINGLE_FACE,
         algorithmCubeScale = 150,
         algorithmTextScale = 175,
         algOllEdgesCollapsed = true,
@@ -179,6 +182,7 @@ class SettingsRepositoryTest {
     val dataStore = createDataStore()
     dataStore.edit { prefs ->
       prefs[SettingsRepository.Keys.THEME_MODE] = "SEPIA"
+      prefs[SettingsRepository.Keys.SCRAMBLER_CUBE_VIEW_MODE] = "CUBE_3D"
       prefs[SettingsRepository.Keys.TIMER_START_MODE] = "VOICE"
       prefs[SettingsRepository.Keys.TIMER_LAYOUT] = "COMPACT"
       prefs[SettingsRepository.Keys.TIMER_ROTATION] = 45
@@ -188,6 +192,7 @@ class SettingsRepositoryTest {
     val repository = SettingsRepository(dataStore)
     val invalid = repository.settings.first()
     invalid.themeMode shouldBe ThemeMode.SYSTEM
+    invalid.scramblerCubeViewMode shouldBe ScramblerCubeViewMode.NET
     invalid.timerStartMode shouldBe TimerStartMode.HOLD
     invalid.timerLayout shouldBe TimerLayout.PADS
     invalid.timerRotation shouldBe TimerRotation.DEG_0
@@ -241,6 +246,7 @@ class SettingsRepositoryTest {
         lastScramble = scramble,
         scramblerTextScale = 60,
         scramblerCubeScale = 180,
+        scramblerCubeViewMode = ScramblerCubeViewMode.SINGLE_FACE,
         algorithmCubeScale = 70,
         algorithmTextScale = 190,
         algOllEdgesCollapsed = true,
@@ -261,6 +267,7 @@ class SettingsRepositoryTest {
     repository.setLastScramble(scramble)
     repository.setScramblerTextScale(60)
     repository.setScramblerCubeScale(180)
+    repository.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
     repository.setAlgorithmCubeScale(70)
     repository.setAlgorithmTextScale(190)
     repository.setAlgOllEdgesCollapsed(true)
@@ -308,6 +315,7 @@ class SettingsRepositoryTest {
         lastScramble = snapshotScramble,
         scramblerTextScale = 75,
         scramblerCubeScale = 125,
+        scramblerCubeViewMode = ScramblerCubeViewMode.SINGLE_FACE,
         algorithmCubeScale = 150,
         algorithmTextScale = 175,
         algOllEdgesCollapsed = true,

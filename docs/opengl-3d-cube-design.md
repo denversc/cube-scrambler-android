@@ -49,7 +49,7 @@ Replace the Jetpack Compose `Canvas` painter's-algorithm renderer in the Scrambl
 
 | Area | Decision | Details |
 | :--- | :--- | :--- |
-| **Cubie spacing** | Tighter gap & bevel | `CUBE_3D_CUBIE_GAP = 0.016f`, `CUBE_3D_BEVEL_SIZE = 0.10 * CUBE_3D_CUBIE_HALF`, `CUBE_3D_CORE_HALF = 0.88f`. |
+| **Cubie spacing** | Tighter gap & bevel + spherical core | `CUBE_3D_CUBIE_GAP = 0.016f`, `CUBE_3D_BEVEL_SIZE = 0.10 * CUBE_3D_CUBIE_HALF`, spherical inner core `CUBE_3D_CORE_RADIUS = 0.92f` (replaces cubic core whose `1.52f` corners poked through rotating outer slices). |
 | **Default pose** | Slight tilt to peek at top | `CUBE_3D_DEFAULT_YAW_DEGREES = -14f`, `CUBE_3D_DEFAULT_PITCH_DEGREES = 24f` (reveals `UP` peek and subtle `RIGHT` sliver). |
 | **Pinch-to-zoom** | `0.6x`–`4.0x` direct gesture | Unified `awaitEachGesture` handles single-finger orbit drag + inertia and two-finger pinch-to-zoom without stealing double-taps; zoom persists with orientation in `rememberSaveable` and resets when leaving 3D mode. |
 | **Double-tap & reset** | Keep double-tap for reset | Both double-tap and the reset button smoothly spring orientation back to `(-14°, 24°)` and zoom back to `1.0x`. |

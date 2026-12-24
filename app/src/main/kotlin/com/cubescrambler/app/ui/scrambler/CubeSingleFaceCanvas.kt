@@ -89,7 +89,8 @@ private fun calculateSingleFaceGeometry(
   cubeScale: Int,
   reservedHeaderHeight: Dp,
 ): SingleFaceGeometry {
-  val userScale = cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
+  val userScale =
+    cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCRAMBLER_CUBE_SCALE) / 100f
   val baseTotal = BASE_MAX_FACE_SIZE_DP.dp + (BASE_PEEK_THICKNESS_DP.dp + BASE_PEEK_GAP_DP.dp) * 2
   val widthBound = if (availableWidth > 0.dp) availableWidth else baseTotal
   val heightBound =

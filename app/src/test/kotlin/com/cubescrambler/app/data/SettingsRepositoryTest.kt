@@ -139,7 +139,8 @@ class SettingsRepositoryTest {
 
     val lowRaw = dataStore.data.first()
     lowRaw[SettingsRepository.Keys.SCRAMBLER_TEXT_SCALE] shouldBe AppSettings.MIN_SCALE
-    lowRaw[SettingsRepository.Keys.SCRAMBLER_CUBE_SCALE] shouldBe AppSettings.MAX_SCALE
+    lowRaw[SettingsRepository.Keys.SCRAMBLER_CUBE_SCALE] shouldBe
+      AppSettings.MAX_SCRAMBLER_CUBE_SCALE
     lowRaw[SettingsRepository.Keys.ALGORITHM_CUBE_SCALE] shouldBe AppSettings.MIN_SCALE
     lowRaw[SettingsRepository.Keys.ALGORITHM_TEXT_SCALE] shouldBe AppSettings.MAX_SCALE
     lowRaw[SettingsRepository.Keys.TIMER_HOLD_TIME_MILLIS] shouldBe
@@ -160,7 +161,7 @@ class SettingsRepositoryTest {
     val dataStore = createDataStore()
     dataStore.edit { prefs ->
       prefs[SettingsRepository.Keys.SCRAMBLER_TEXT_SCALE] = -10
-      prefs[SettingsRepository.Keys.SCRAMBLER_CUBE_SCALE] = 500
+      prefs[SettingsRepository.Keys.SCRAMBLER_CUBE_SCALE] = 950
       prefs[SettingsRepository.Keys.ALGORITHM_CUBE_SCALE] = 0
       prefs[SettingsRepository.Keys.ALGORITHM_TEXT_SCALE] = 250
       prefs[SettingsRepository.Keys.TIMER_HOLD_TIME_MILLIS] = 99_999
@@ -170,7 +171,7 @@ class SettingsRepositoryTest {
     val repository = SettingsRepository(dataStore)
     val high = repository.settings.first()
     high.scramblerTextScale shouldBe AppSettings.MIN_SCALE
-    high.scramblerCubeScale shouldBe AppSettings.MAX_SCALE
+    high.scramblerCubeScale shouldBe AppSettings.MAX_SCRAMBLER_CUBE_SCALE
     high.algorithmCubeScale shouldBe AppSettings.MIN_SCALE
     high.algorithmTextScale shouldBe AppSettings.MAX_SCALE
     high.timerHoldTimeMillis shouldBe AppSettings.MAX_TIMER_HOLD_TIME_MILLIS
@@ -383,7 +384,8 @@ class SettingsRepositoryTest {
 
     val lowRaw = dataStore.data.first()
     lowRaw[SettingsRepository.Keys.SCRAMBLER_TEXT_SCALE] shouldBe AppSettings.MIN_SCALE
-    lowRaw[SettingsRepository.Keys.SCRAMBLER_CUBE_SCALE] shouldBe AppSettings.MAX_SCALE
+    lowRaw[SettingsRepository.Keys.SCRAMBLER_CUBE_SCALE] shouldBe
+      AppSettings.MAX_SCRAMBLER_CUBE_SCALE
     lowRaw[SettingsRepository.Keys.ALGORITHM_CUBE_SCALE] shouldBe AppSettings.MIN_SCALE
     lowRaw[SettingsRepository.Keys.ALGORITHM_TEXT_SCALE] shouldBe AppSettings.MAX_SCALE
     lowRaw[SettingsRepository.Keys.TIMER_HOLD_TIME_MILLIS] shouldBe

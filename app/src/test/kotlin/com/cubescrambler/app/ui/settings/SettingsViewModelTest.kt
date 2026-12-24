@@ -164,6 +164,14 @@ class SettingsViewModelTest {
 
     stepUpScale(60) shouldBe 75
     stepUpScale(110) shouldBe 125
+
+    snapScaleToStep(500f, AppSettings.MAX_SCRAMBLER_CUBE_SCALE) shouldBe 500
+    snapScaleToStep(950f, AppSettings.MAX_SCRAMBLER_CUBE_SCALE) shouldBe 900
+    stepUpScale(200, AppSettings.MAX_SCRAMBLER_CUBE_SCALE) shouldBe 225
+    stepUpScale(875, AppSettings.MAX_SCRAMBLER_CUBE_SCALE) shouldBe 900
+    stepUpScale(900, AppSettings.MAX_SCRAMBLER_CUBE_SCALE) shouldBe 900
+    stepDownScale(900, AppSettings.MAX_SCRAMBLER_CUBE_SCALE) shouldBe 875
+    stepDownScale(950, AppSettings.MAX_SCRAMBLER_CUBE_SCALE) shouldBe 875
   }
 
   @Test

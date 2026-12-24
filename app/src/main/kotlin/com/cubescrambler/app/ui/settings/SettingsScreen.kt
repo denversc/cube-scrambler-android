@@ -356,6 +356,7 @@ fun SettingsScreenContent(
           value = settings.scramblerCubeScale,
           onValueChange = onScramblerCubeScaleChanged,
           testTagPrefix = SettingsTestTags.SCRAMBLER_CUBE_SCALE_PREFIX,
+          maxScale = AppSettings.MAX_SCRAMBLER_CUBE_SCALE,
         )
         SegmentedSettingRow(
           label = stringResource(R.string.settings_scrambler_cube_view_label),

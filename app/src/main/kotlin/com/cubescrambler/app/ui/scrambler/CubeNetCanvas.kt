@@ -100,7 +100,8 @@ private fun calculateGeometry(
     } else {
       1f
     }
-  val userScale = cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
+  val userScale =
+    cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCRAMBLER_CUBE_SCALE) / 100f
   val scale = minOf(widthFit, heightFit) * userScale
   return CubeNetGeometry(
     stickerSize = base.stickerSize * scale,

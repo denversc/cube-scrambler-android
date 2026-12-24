@@ -54,7 +54,7 @@ class SettingsRepository(
   }
 
   suspend fun setScramblerCubeScale(scale: Int) {
-    dataStore.edit { prefs -> prefs[Keys.SCRAMBLER_CUBE_SCALE] = clampScale(scale) }
+    dataStore.edit { prefs -> prefs[Keys.SCRAMBLER_CUBE_SCALE] = clampScramblerCubeScale(scale) }
   }
 
   suspend fun setScramblerCubeViewMode(mode: ScramblerCubeViewMode) {
@@ -157,7 +157,7 @@ class SettingsRepository(
     dataStore.edit { prefs ->
       prefs[Keys.THEME_MODE] = snapshot.themeMode.name
       prefs[Keys.SCRAMBLER_TEXT_SCALE] = clampScale(snapshot.scramblerTextScale)
-      prefs[Keys.SCRAMBLER_CUBE_SCALE] = clampScale(snapshot.scramblerCubeScale)
+      prefs[Keys.SCRAMBLER_CUBE_SCALE] = clampScramblerCubeScale(snapshot.scramblerCubeScale)
       prefs[Keys.SCRAMBLER_CUBE_VIEW_MODE] = snapshot.scramblerCubeViewMode.name
       prefs[Keys.ALGORITHM_CUBE_SCALE] = clampScale(snapshot.algorithmCubeScale)
       prefs[Keys.ALGORITHM_TEXT_SCALE] = clampScale(snapshot.algorithmTextScale)
@@ -183,7 +183,7 @@ class SettingsRepository(
       scramblerTextScale =
         clampScale(prefs[Keys.SCRAMBLER_TEXT_SCALE] ?: AppSettings.DEFAULT_SCALE),
       scramblerCubeScale =
-        clampScale(prefs[Keys.SCRAMBLER_CUBE_SCALE] ?: AppSettings.DEFAULT_SCALE),
+        clampScramblerCubeScale(prefs[Keys.SCRAMBLER_CUBE_SCALE] ?: AppSettings.DEFAULT_SCALE),
       scramblerCubeViewMode =
         parseEnumOrDefault(
           prefs[Keys.SCRAMBLER_CUBE_VIEW_MODE],
@@ -223,6 +223,9 @@ class SettingsRepository(
 
   private fun clampScale(scale: Int): Int =
     scale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE)
+
+  private fun clampScramblerCubeScale(scale: Int): Int =
+    scale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCRAMBLER_CUBE_SCALE)
 
   private fun clampTimerHoldTimeMillis(millis: Int): Int =
     millis.coerceIn(AppSettings.MIN_TIMER_HOLD_TIME_MILLIS, AppSettings.MAX_TIMER_HOLD_TIME_MILLIS)

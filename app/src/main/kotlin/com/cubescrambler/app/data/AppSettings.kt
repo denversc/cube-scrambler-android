@@ -10,6 +10,13 @@ enum class ScramblerCubeViewMode {
   CUBE_3D,
 }
 
+/** Visual surface style for the 3D cube preview on the Scrambler screen. */
+enum class ScramblerCubeStyle {
+  STICKERED,
+  STICKERLESS,
+  GHOST,
+}
+
 /** How the solve timer transitions from idle to running. */
 enum class TimerStartMode {
   HOLD,
@@ -43,6 +50,7 @@ data class AppSettings(
   val scramblerTextScale: Int = DEFAULT_SCALE,
   val scramblerCubeScale: Int = DEFAULT_SCALE,
   val scramblerCubeViewMode: ScramblerCubeViewMode = ScramblerCubeViewMode.NET,
+  val scramblerCubeStyle: ScramblerCubeStyle = ScramblerCubeStyle.STICKERED,
   val algorithmCubeScale: Int = DEFAULT_SCALE,
   val algorithmTextScale: Int = DEFAULT_SCALE,
   val algOllEdgesCollapsed: Boolean = false,

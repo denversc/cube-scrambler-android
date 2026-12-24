@@ -63,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cubescrambler.app.BuildConfig
 import com.cubescrambler.app.R
 import com.cubescrambler.app.data.AppSettings
+import com.cubescrambler.app.data.ScramblerCubeStyle
 import com.cubescrambler.app.data.ScramblerCubeViewMode
 import com.cubescrambler.app.data.TimerLayout
 import com.cubescrambler.app.data.TimerRotation
@@ -83,6 +84,9 @@ internal object SettingsTestTags {
   const val SCRAMBLER_CUBE_VIEW_NET: String = "settings_scrambler_cube_view_net"
   const val SCRAMBLER_CUBE_VIEW_SINGLE_FACE: String = "settings_scrambler_cube_view_single_face"
   const val SCRAMBLER_CUBE_VIEW_3D: String = "settings_scrambler_cube_view_3d"
+  const val SCRAMBLER_CUBE_STYLE_STICKERED: String = "settings_scrambler_cube_style_stickered"
+  const val SCRAMBLER_CUBE_STYLE_STICKERLESS: String = "settings_scrambler_cube_style_stickerless"
+  const val SCRAMBLER_CUBE_STYLE_GHOST: String = "settings_scrambler_cube_style_ghost"
   const val ALGORITHM_CUBE_SCALE_PREFIX: String = "settings_algorithm_cube_scale"
   const val ALGORITHM_TEXT_SCALE_PREFIX: String = "settings_algorithm_text_scale"
   const val TIMER_START_MODE_HOLD: String = "settings_timer_start_mode_hold"
@@ -113,6 +117,13 @@ internal object SettingsTestTags {
       ScramblerCubeViewMode.NET -> SCRAMBLER_CUBE_VIEW_NET
       ScramblerCubeViewMode.SINGLE_FACE -> SCRAMBLER_CUBE_VIEW_SINGLE_FACE
       ScramblerCubeViewMode.CUBE_3D -> SCRAMBLER_CUBE_VIEW_3D
+    }
+
+  fun scramblerCubeStyleTag(style: ScramblerCubeStyle): String =
+    when (style) {
+      ScramblerCubeStyle.STICKERED -> SCRAMBLER_CUBE_STYLE_STICKERED
+      ScramblerCubeStyle.STICKERLESS -> SCRAMBLER_CUBE_STYLE_STICKERLESS
+      ScramblerCubeStyle.GHOST -> SCRAMBLER_CUBE_STYLE_GHOST
     }
 
   fun timerStartModeTag(mode: TimerStartMode): String =
@@ -146,6 +157,14 @@ private fun scramblerCubeViewModeLabelRes(mode: ScramblerCubeViewMode): Int =
     ScramblerCubeViewMode.NET -> R.string.settings_scrambler_cube_view_net
     ScramblerCubeViewMode.SINGLE_FACE -> R.string.settings_scrambler_cube_view_single_face
     ScramblerCubeViewMode.CUBE_3D -> R.string.settings_scrambler_cube_view_3d
+  }
+
+@StringRes
+private fun scramblerCubeStyleLabelRes(style: ScramblerCubeStyle): Int =
+  when (style) {
+    ScramblerCubeStyle.STICKERED -> R.string.settings_scrambler_cube_style_stickered
+    ScramblerCubeStyle.STICKERLESS -> R.string.settings_scrambler_cube_style_stickerless
+    ScramblerCubeStyle.GHOST -> R.string.settings_scrambler_cube_style_ghost
   }
 
 @StringRes
@@ -226,6 +245,7 @@ fun SettingsScreen(
     onScramblerTextScaleChanged = viewModel::setScramblerTextScale,
     onScramblerCubeScaleChanged = viewModel::setScramblerCubeScale,
     onScramblerCubeViewModeSelected = viewModel::setScramblerCubeViewMode,
+    onScramblerCubeStyleSelected = viewModel::setScramblerCubeStyle,
     onAlgorithmCubeScaleChanged = viewModel::setAlgorithmCubeScale,
     onAlgorithmTextScaleChanged = viewModel::setAlgorithmTextScale,
     onTimerStartModeSelected = viewModel::setTimerStartMode,
@@ -251,6 +271,7 @@ fun SettingsScreenContent(
   onScramblerTextScaleChanged: (Int) -> Unit,
   onScramblerCubeScaleChanged: (Int) -> Unit,
   onScramblerCubeViewModeSelected: (ScramblerCubeViewMode) -> Unit,
+  onScramblerCubeStyleSelected: (ScramblerCubeStyle) -> Unit,
   onAlgorithmCubeScaleChanged: (Int) -> Unit,
   onAlgorithmTextScaleChanged: (Int) -> Unit,
   onTimerStartModeSelected: (TimerStartMode) -> Unit,
@@ -364,6 +385,14 @@ fun SettingsScreenContent(
           onOptionSelected = onScramblerCubeViewModeSelected,
           optionLabel = { mode -> stringResource(scramblerCubeViewModeLabelRes(mode)) },
           optionTestTag = SettingsTestTags::scramblerCubeViewModeTag,
+        )
+        SegmentedSettingRow(
+          label = stringResource(R.string.settings_scrambler_cube_style_label),
+          options = ScramblerCubeStyle.entries,
+          selectedOption = settings.scramblerCubeStyle,
+          onOptionSelected = onScramblerCubeStyleSelected,
+          optionLabel = { style -> stringResource(scramblerCubeStyleLabelRes(style)) },
+          optionTestTag = SettingsTestTags::scramblerCubeStyleTag,
         )
       }
 

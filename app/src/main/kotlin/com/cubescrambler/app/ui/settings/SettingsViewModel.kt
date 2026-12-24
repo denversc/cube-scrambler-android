@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.cubescrambler.app.data.AppSettings
+import com.cubescrambler.app.data.ScramblerCubeStyle
 import com.cubescrambler.app.data.ScramblerCubeViewMode
 import com.cubescrambler.app.data.SettingsRepository
 import com.cubescrambler.app.data.TimerLayout
@@ -73,6 +74,12 @@ class SettingsViewModel(
   fun setScramblerCubeViewMode(mode: ScramblerCubeViewMode) {
     enqueueWrite("Failed to persist scrambler cube view mode") {
       settingsRepository.setScramblerCubeViewMode(mode)
+    }
+  }
+
+  fun setScramblerCubeStyle(style: ScramblerCubeStyle) {
+    enqueueWrite("Failed to persist scrambler cube style") {
+      settingsRepository.setScramblerCubeStyle(style)
     }
   }
 

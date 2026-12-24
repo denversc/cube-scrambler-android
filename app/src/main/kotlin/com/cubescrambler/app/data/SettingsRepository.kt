@@ -61,6 +61,10 @@ class SettingsRepository(
     dataStore.edit { prefs -> prefs[Keys.SCRAMBLER_CUBE_VIEW_MODE] = mode.name }
   }
 
+  suspend fun setScramblerCubeStyle(style: ScramblerCubeStyle) {
+    dataStore.edit { prefs -> prefs[Keys.SCRAMBLER_CUBE_STYLE] = style.name }
+  }
+
   suspend fun setAlgorithmCubeScale(scale: Int) {
     dataStore.edit { prefs -> prefs[Keys.ALGORITHM_CUBE_SCALE] = clampScale(scale) }
   }
@@ -120,7 +124,7 @@ class SettingsRepository(
   }
 
   /**
-   * Resets all 18 user settings to their defaults while keeping the last scramble untouched,
+   * Resets all 19 user settings to their defaults while keeping the last scramble untouched,
    * returning the pre-reset [AppSettings] snapshot captured atomically inside the transaction.
    */
   suspend fun resetToDefaults(): AppSettings {
@@ -131,6 +135,7 @@ class SettingsRepository(
       prefs.remove(Keys.SCRAMBLER_TEXT_SCALE)
       prefs.remove(Keys.SCRAMBLER_CUBE_SCALE)
       prefs.remove(Keys.SCRAMBLER_CUBE_VIEW_MODE)
+      prefs.remove(Keys.SCRAMBLER_CUBE_STYLE)
       prefs.remove(Keys.ALGORITHM_CUBE_SCALE)
       prefs.remove(Keys.ALGORITHM_TEXT_SCALE)
       prefs.remove(Keys.ALG_OLL_EDGES_COLLAPSED)
@@ -150,7 +155,7 @@ class SettingsRepository(
   }
 
   /**
-   * Atomically restores all 18 user settings from [snapshot] (clamping bounded numeric values)
+   * Atomically restores all 19 user settings from [snapshot] (clamping bounded numeric values)
    * while leaving the stored last scramble untouched.
    */
   suspend fun restoreSettings(snapshot: AppSettings) {
@@ -159,6 +164,7 @@ class SettingsRepository(
       prefs[Keys.SCRAMBLER_TEXT_SCALE] = clampScale(snapshot.scramblerTextScale)
       prefs[Keys.SCRAMBLER_CUBE_SCALE] = clampScale(snapshot.scramblerCubeScale)
       prefs[Keys.SCRAMBLER_CUBE_VIEW_MODE] = snapshot.scramblerCubeViewMode.name
+      prefs[Keys.SCRAMBLER_CUBE_STYLE] = snapshot.scramblerCubeStyle.name
       prefs[Keys.ALGORITHM_CUBE_SCALE] = clampScale(snapshot.algorithmCubeScale)
       prefs[Keys.ALGORITHM_TEXT_SCALE] = clampScale(snapshot.algorithmTextScale)
       prefs[Keys.ALG_OLL_EDGES_COLLAPSED] = snapshot.algOllEdgesCollapsed
@@ -189,6 +195,12 @@ class SettingsRepository(
           prefs[Keys.SCRAMBLER_CUBE_VIEW_MODE],
           ScramblerCubeViewMode.entries,
           ScramblerCubeViewMode.NET,
+        ),
+      scramblerCubeStyle =
+        parseEnumOrDefault(
+          prefs[Keys.SCRAMBLER_CUBE_STYLE],
+          ScramblerCubeStyle.entries,
+          ScramblerCubeStyle.STICKERED,
         ),
       algorithmCubeScale =
         clampScale(prefs[Keys.ALGORITHM_CUBE_SCALE] ?: AppSettings.DEFAULT_SCALE),
@@ -240,6 +252,8 @@ class SettingsRepository(
     val SCRAMBLER_CUBE_SCALE: Preferences.Key<Int> = intPreferencesKey("scrambler_cube_scale")
     val SCRAMBLER_CUBE_VIEW_MODE: Preferences.Key<String> =
       stringPreferencesKey("scrambler_cube_view_mode")
+    val SCRAMBLER_CUBE_STYLE: Preferences.Key<String> =
+      stringPreferencesKey("scrambler_cube_style")
     val ALGORITHM_CUBE_SCALE: Preferences.Key<Int> = intPreferencesKey("algorithm_cube_scale")
     val ALGORITHM_TEXT_SCALE: Preferences.Key<Int> = intPreferencesKey("algorithm_text_scale")
     val ALG_OLL_EDGES_COLLAPSED: Preferences.Key<Boolean> =

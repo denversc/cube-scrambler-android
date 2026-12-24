@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.cubescrambler.app.data.AppSettings
+import com.cubescrambler.app.data.ScramblerCubeStyle
 import com.cubescrambler.app.data.ScramblerCubeViewMode
 import com.cubescrambler.app.data.SettingsRepository
 import com.cubescrambler.app.data.TimerLayout
@@ -221,9 +222,12 @@ class SettingsViewModelTest {
       viewModel.settings.value shouldBe persisted
 
       viewModel.setScramblerCubeViewMode(ScramblerCubeViewMode.CUBE_3D)
+      viewModel.setScramblerCubeStyle(ScramblerCubeStyle.STICKERLESS)
       advanceUntilIdle()
       repository.settings.first().scramblerCubeViewMode shouldBe ScramblerCubeViewMode.CUBE_3D
       viewModel.settings.value.scramblerCubeViewMode shouldBe ScramblerCubeViewMode.CUBE_3D
+      repository.settings.first().scramblerCubeStyle shouldBe ScramblerCubeStyle.STICKERLESS
+      viewModel.settings.value.scramblerCubeStyle shouldBe ScramblerCubeStyle.STICKERLESS
       errors.shouldBeEmpty()
       collectJob.cancel()
     }

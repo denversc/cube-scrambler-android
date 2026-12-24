@@ -36,6 +36,10 @@
     <string name="settings_scrambler_cube_view_net">Net</string>
     <string name="settings_scrambler_cube_view_single_face">Face</string>
     <string name="settings_scrambler_cube_view_3d">3D</string>
+    <string name="settings_scrambler_cube_style_label">Cube Style</string>
+    <string name="settings_scrambler_cube_style_stickered">Stickered</string>
+    <string name="settings_scrambler_cube_style_stickerless">Stickerless</string>
+    <string name="settings_scrambler_cube_style_ghost">Ghost</string>
     <string name="settings_algorithm_cube_scale">Cubes</string>
     <string name="settings_algorithm_text_scale">Text</string>
     <string name="settings_scale_decrease_description">Decrease %1$s scale</string>

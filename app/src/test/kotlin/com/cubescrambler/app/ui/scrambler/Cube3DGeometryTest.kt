@@ -1,0 +1,162 @@
+package com.cubescrambler.app.ui.scrambler
+
+import com.cubescrambler.cube.Face
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.floats.plusOrMinus
+import io.kotest.matchers.floats.shouldBeGreaterThan
+import io.kotest.matchers.floats.shouldBeLessThan
+import io.kotest.matchers.floats.shouldBeLessThanOrEqual
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.shouldBe
+import kotlin.math.sqrt
+import org.junit.Test
+
+class Cube3DGeometryTest {
+  private val mesh = buildCube3DMesh()
+
+  @Test
+  fun meshContains27Cubies54StickersAndInnerCore() {
+    mesh.cubieCount shouldBe 27
+    mesh.stickerCount shouldBe 54
+    mesh.hasInnerCore.shouldBeTrue()
+    mesh.vertexCount shouldBeGreaterThan 0
+    mesh.triangleCount shouldBeGreaterThan 0
+    (mesh.indices.size % 3) shouldBe 0
+    (mesh.vertices.size % CUBE_3D_FLOATS_PER_VERTEX) shouldBe 0
+  }
+
+  @Test
+  fun cubieGridHasVisibleGapsAndFitsUnitCube() {
+    CUBE_3D_CUBIE_GAP shouldBeGreaterThan 0f
+    CUBE_3D_CUBIE_PITCH shouldBeGreaterThan (CUBE_3D_CUBIE_HALF * 2f)
+    (CUBE_3D_CUBIE_PITCH + CUBE_3D_CUBIE_HALF) shouldBe (1f plusOrMinus 1e-5f)
+    CUBE_3D_BEVEL_SIZE shouldBeGreaterThan 0f
+    CUBE_3D_BEVEL_SIZE shouldBeLessThan CUBE_3D_CUBIE_HALF
+    CUBE_3D_CORE_HALF shouldBeGreaterThan 0f
+    CUBE_3D_CORE_HALF shouldBeLessThan (1f - CUBE_3D_BEVEL_SIZE)
+  }
+
+  @Test
+  fun allVerticesStayWithinCircumscribedSphereAndHaveUnitNormals() {
+    val maxRadius = sqrt(3f)
+    val seenMaterials = mutableSetOf<Int>()
+    val seenStickerSlots = mutableSetOf<Int>()
+
+    for (v in 0 until mesh.vertexCount) {
+      val base = v * CUBE_3D_FLOATS_PER_VERTEX
+      val x = mesh.vertices[base]
+      val y = mesh.vertices[base + 1]
+      val z = mesh.vertices[base + 2]
+      val nx = mesh.vertices[base + 3]
+      val ny = mesh.vertices[base + 4]
+      val nz = mesh.vertices[base + 5]
+      val materialId = (mesh.vertices[base + 6] + 0.5f).toInt()
+      val stickerSlot =
+        if (mesh.vertices[base + 7] >= 0f) (mesh.vertices[base + 7] + 0.5f).toInt() else -1
+
+      x.isFinite().shouldBeTrue()
+      y.isFinite().shouldBeTrue()
+      z.isFinite().shouldBeTrue()
+      val radius = sqrt(x * x + y * y + z * z)
+      radius shouldBeLessThanOrEqual maxRadius
+
+      val normalLen = sqrt(nx * nx + ny * ny + nz * nz)
+      normalLen shouldBe (1f plusOrMinus 1e-3f)
+
+      seenMaterials.add(materialId)
+      if (materialId == 1) {
+        (stickerSlot in 0 until CUBE_3D_STICKER_COUNT).shouldBeTrue()
+        seenStickerSlots.add(stickerSlot)
+      } else {
+        stickerSlot shouldBe -1
+      }
+    }
+
+    seenMaterials shouldBe setOf(0, 1, 2)
+    seenStickerSlots shouldBe (0 until CUBE_3D_STICKER_COUNT).toSet()
+  }
+
+  @Test
+  fun allTrianglesHaveValidIndicesAndOutwardWinding() {
+    for (t in 0 until mesh.triangleCount) {
+      val i0 = mesh.indices[t * 3]
+      val i1 = mesh.indices[t * 3 + 1]
+      val i2 = mesh.indices[t * 3 + 2]
+
+      (i0 in 0 until mesh.vertexCount).shouldBeTrue()
+      (i1 in 0 until mesh.vertexCount).shouldBeTrue()
+      (i2 in 0 until mesh.vertexCount).shouldBeTrue()
+
+      val b0 = i0 * CUBE_3D_FLOATS_PER_VERTEX
+      val b1 = i1 * CUBE_3D_FLOATS_PER_VERTEX
+      val b2 = i2 * CUBE_3D_FLOATS_PER_VERTEX
+
+      val e1x = mesh.vertices[b1] - mesh.vertices[b0]
+      val e1y = mesh.vertices[b1 + 1] - mesh.vertices[b0 + 1]
+      val e1z = mesh.vertices[b1 + 2] - mesh.vertices[b0 + 2]
+      val e2x = mesh.vertices[b2] - mesh.vertices[b0]
+      val e2y = mesh.vertices[b2 + 1] - mesh.vertices[b0 + 1]
+      val e2z = mesh.vertices[b2 + 2] - mesh.vertices[b0 + 2]
+
+      val cx = e1y * e2z - e1z * e2y
+      val cy = e1z * e2x - e1x * e2z
+      val cz = e1x * e2y - e1y * e2x
+      val area2 = sqrt(cx * cx + cy * cy + cz * cz)
+      area2 shouldBeGreaterThan 1e-8f
+
+      val dot = cx * mesh.vertices[b0 + 3] + cy * mesh.vertices[b0 + 4] + cz * mesh.vertices[b0 + 5]
+      dot shouldBeGreaterThan 0f
+    }
+  }
+
+  @Test
+  fun stickerCentersMatchCanonicalFaceOrdering() {
+    for (basis in CUBE_FACE_BASES) {
+      val centerSlot = basis.face.startIndex + 4 // row = 1, col = 1
+      val expectedX = basis.normal.x * (1f + CUBE_3D_STICKER_HEIGHT)
+      val expectedY = basis.normal.y * (1f + CUBE_3D_STICKER_HEIGHT)
+      val expectedZ = basis.normal.z * (1f + CUBE_3D_STICKER_HEIGHT)
+
+      var foundTopCapCenter = false
+      for (v in 0 until mesh.vertexCount) {
+        val base = v * CUBE_3D_FLOATS_PER_VERTEX
+        val slot =
+          if (mesh.vertices[base + 7] >= 0f) (mesh.vertices[base + 7] + 0.5f).toInt() else -1
+        if (slot != centerSlot) continue
+        val dx = mesh.vertices[base] - expectedX
+        val dy = mesh.vertices[base + 1] - expectedY
+        val dz = mesh.vertices[base + 2] - expectedZ
+        if (sqrt(dx * dx + dy * dy + dz * dz) < 1e-4f) {
+          foundTopCapCenter = true
+          break
+        }
+      }
+      foundTopCapCenter.shouldBeTrue()
+    }
+
+    // Verify top-left sticker (index 0) on FRONT sits at (-u, -v) relative to bottom-right (index
+    // 8).
+    val frontTopLeft = averageStickerPos(Face.FRONT.startIndex)
+    val frontBottomRight = averageStickerPos(Face.FRONT.startIndex + 8)
+    frontTopLeft.x shouldBeLessThan frontBottomRight.x
+    frontTopLeft.y shouldBeGreaterThan frontBottomRight.y
+  }
+
+  private fun averageStickerPos(slot: Int): Vec3 {
+    var sx = 0f
+    var sy = 0f
+    var sz = 0f
+    var count = 0
+    for (v in 0 until mesh.vertexCount) {
+      val base = v * CUBE_3D_FLOATS_PER_VERTEX
+      val s = if (mesh.vertices[base + 7] >= 0f) (mesh.vertices[base + 7] + 0.5f).toInt() else -1
+      if (s == slot) {
+        sx += mesh.vertices[base]
+        sy += mesh.vertices[base + 1]
+        sz += mesh.vertices[base + 2]
+        count++
+      }
+    }
+    return Vec3(sx / count, sy / count, sz / count)
+  }
+}

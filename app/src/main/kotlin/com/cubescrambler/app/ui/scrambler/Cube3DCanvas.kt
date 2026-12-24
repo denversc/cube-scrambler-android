@@ -1,10 +1,10 @@
 package com.cubescrambler.app.ui.scrambler
 
+import android.opengl.GLSurfaceView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -28,11 +29,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -42,6 +41,10 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cubescrambler.app.R
 import com.cubescrambler.app.data.AppSettings
 import com.cubescrambler.app.ui.theme.CubeFrameColors
@@ -52,8 +55,6 @@ import kotlinx.coroutines.launch
 
 private val BASE_CANVAS_SIZE: Dp = 260.dp
 private val MIN_CANVAS_SIZE: Dp = 80.dp
-private val DARK_EDGE_STROKE_WIDTH: Dp = 1.dp
-private val LIGHT_EDGE_STROKE_WIDTH: Dp = 0.75.dp
 private val STROKE_MARGIN: Dp = 1.5.dp
 
 private const val DRAG_DEGREES_PER_CANVAS_WIDTH: Float = 220f
@@ -61,7 +62,9 @@ private const val MAX_INERTIA_DEGREES_PER_SECOND: Float = 1_440f
 private const val INERTIA_FRICTION_MULTIPLIER: Float = 2.2f
 private const val ACCESSIBILITY_STEP_DEGREES: Float = 90f
 
-private val LightEdgeHighlight: Color = Color.White.copy(alpha = 0.08f)
+private val LightCoreColor: Color = Color(0xFF0C0E12)
+private val DarkPlasticColor: Color = Color(0xFF1A1E26)
+private val DarkCoreColor: Color = Color(0xFF050608)
 
 /**
  * Non-snapshot holder for the 3D cube's orbit angles so [rememberSaveable] preserves them across
@@ -126,18 +129,11 @@ internal fun calculateCube3DCanvasSize(
   return (BASE_CANVAS_SIZE * userScale).coerceIn(minCanvas, maxCanvas)
 }
 
-private fun Color.withBrightness(factor: Float): Color =
-  copy(
-    red = (red * factor).coerceIn(0f, 1f),
-    green = (green * factor).coerceIn(0f, 1f),
-    blue = (blue * factor).coerceIn(0f, 1f),
-  )
-
 /**
- * Renders [cubeState] as a solid, opaque, perspective-projected 3D cube using Jetpack Compose
- * [Canvas]. Supports turntable orbit dragging with inertia, subtle directional shading, rounded
- * inset stickers, and reset to canonical WCA front (green front, white up) via button or
- * double-tap.
+ * Renders [cubeState] as a 3D cube composed of 27 beveled cubies with subtle internal gaps, an
+ * opaque inner core, and slightly raised rounded stickers using an OpenGL ES 3.0 [GLSurfaceView].
+ * Supports turntable orbit dragging with inertia, Blinn-Phong satin/glossy shading, and reset to
+ * canonical WCA front (green front, white up) via button or double-tap.
  */
 @Composable
 internal fun Cube3DCanvas(
@@ -249,15 +245,80 @@ internal fun Cube3DCanvas(
   val canvasSizePx = with(density) { canvasSize.toPx() }
   val strokeMarginPx = with(density) { STROKE_MARGIN.toPx() }
 
-  val reusablePath = remember { Path() }
+  val context = LocalContext.current
+  val lifecycleOwner = LocalLifecycleOwner.current
   val canonicalStickerCodes = remember(cubeState) { cubeState.toStickerCodes() }
+  val stickerRgb = remember(cubeState) { cubeState.toStickerRgbArray() }
+  val backgroundColor = MaterialTheme.colorScheme.surface
+  val plasticColor = if (isDarkTheme) DarkPlasticColor else CubeFrameColors.LightFrame
+  val coreColor = if (isDarkTheme) DarkCoreColor else LightCoreColor
+  val renderer = remember { Cube3DGLRenderer() }
+  val glSurfaceView =
+    remember(context) {
+      GLSurfaceView(context).apply {
+        setEGLContextClientVersion(3)
+        setEGLConfigChooser(Cube3DEglConfigChooser())
+        preserveEGLContextOnPause = true
+        setRenderer(renderer)
+        renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
+      }
+    }
+
+  DisposableEffect(lifecycleOwner, glSurfaceView) {
+    val observer = LifecycleEventObserver { _, event ->
+      when (event) {
+        Lifecycle.Event.ON_RESUME -> glSurfaceView.onResume()
+        Lifecycle.Event.ON_PAUSE -> glSurfaceView.onPause()
+        else -> Unit
+      }
+    }
+    if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+      glSurfaceView.onResume()
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose {
+      lifecycleOwner.lifecycle.removeObserver(observer)
+      glSurfaceView.onPause()
+    }
+  }
+
+  LaunchedEffect(
+    yawAnim,
+    pitchAnim,
+    renderer,
+    glSurfaceView,
+    stickerRgb,
+    backgroundColor,
+    plasticColor,
+    coreColor,
+    isDarkTheme,
+    strokeMarginPx,
+  ) {
+    snapshotFlow { yawAnim.value to pitchAnim.value }
+      .collect { (yaw, pitch) ->
+        renderer.updateState(
+          next =
+            Cube3DRenderState(
+              yawDegrees = yaw,
+              pitchDegrees = pitch,
+              backgroundColor = backgroundColor,
+              plasticColor = plasticColor,
+              coreColor = coreColor,
+              isDarkTheme = isDarkTheme,
+              stickerRgb = stickerRgb,
+            ),
+          strokeMarginPx = strokeMarginPx,
+        )
+        glSurfaceView.requestRender()
+      }
+  }
+
   val description = stringResource(R.string.scrambler_cube_3d_cd)
   val rotateLeftLabel = stringResource(R.string.scrambler_cube_rotate_left_action)
   val rotateRightLabel = stringResource(R.string.scrambler_cube_rotate_right_action)
   val rotateUpLabel = stringResource(R.string.scrambler_cube_rotate_up_action)
   val rotateDownLabel = stringResource(R.string.scrambler_cube_rotate_down_action)
   val resetLabel = stringResource(R.string.scrambler_cube_reset_orientation_cd)
-  val faceFrameColor = if (isDarkTheme) CubeFrameColors.DarkFrame else CubeFrameColors.LightFrame
 
   CubeInteractiveHeaderLayout(
     hintText = hintText,
@@ -383,62 +444,10 @@ internal fun Cube3DCanvas(
           },
       contentAlignment = Alignment.Center,
     ) {
-      Canvas(modifier = Modifier.size(canvasSize)) {
-        val visibleFaces =
-          projectVisibleCubeFaces(
-            cubeState = cubeState,
-            yawDegrees = yawAnim.value,
-            pitchDegrees = pitchAnim.value,
-            canvasSizePx = size.minDimension,
-            strokeMarginPx = strokeMarginPx,
-          )
-        val seamStroke = Stroke(width = 0.75.dp.toPx(), join = StrokeJoin.Round)
-        val edgeStroke =
-          Stroke(
-            width = (if (isDarkTheme) DARK_EDGE_STROKE_WIDTH else LIGHT_EDGE_STROKE_WIDTH).toPx(),
-            join = StrokeJoin.Round,
-          )
-        val edgeColor = if (isDarkTheme) CubeFrameColors.DarkBorder else LightEdgeHighlight
-
-        for (face in visibleFaces) {
-          val corners = face.frameCorners
-          reusablePath.rewind()
-          reusablePath.moveTo(corners[0].x, corners[0].y)
-          reusablePath.lineTo(corners[1].x, corners[1].y)
-          reusablePath.lineTo(corners[2].x, corners[2].y)
-          reusablePath.lineTo(corners[3].x, corners[3].y)
-          reusablePath.close()
-
-          val shadedFrame = faceFrameColor.withBrightness(face.brightness)
-          drawPath(path = reusablePath, color = shadedFrame)
-          drawPath(path = reusablePath, color = shadedFrame, style = seamStroke)
-          drawPath(path = reusablePath, color = edgeColor, style = edgeStroke)
-
-          for (sticker in face.stickers) {
-            val sc = sticker.corners
-            reusablePath.rewind()
-            reusablePath.moveTo(sc[0].after.x, sc[0].after.y)
-            for (i in 1..3) {
-              val corner = sc[i]
-              reusablePath.lineTo(corner.before.x, corner.before.y)
-              reusablePath.quadraticTo(
-                corner.control.x,
-                corner.control.y,
-                corner.after.x,
-                corner.after.y,
-              )
-            }
-            reusablePath.lineTo(sc[0].before.x, sc[0].before.y)
-            reusablePath.quadraticTo(sc[0].control.x, sc[0].control.y, sc[0].after.x, sc[0].after.y)
-            reusablePath.close()
-
-            drawPath(
-              path = reusablePath,
-              color = sticker.color.toStickerColor().withBrightness(face.brightness),
-            )
-          }
-        }
-      }
+      AndroidView(
+        factory = { glSurfaceView },
+        modifier = Modifier.size(canvasSize),
+      )
     }
   }
 }

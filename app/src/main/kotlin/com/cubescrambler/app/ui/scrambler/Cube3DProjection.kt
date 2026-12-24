@@ -67,7 +67,7 @@ internal data class ProjectedCubeFace(
  * along increasing sticker columns (`0 -> 2`), `v` points along increasing sticker rows (`0 -> 2`),
  * and `normal = v x u` points outward.
  */
-private data class FaceBasis(
+internal data class FaceBasis(
   val face: Face,
   val center: Vec3,
   val u: Vec3,
@@ -75,7 +75,7 @@ private data class FaceBasis(
   val normal: Vec3,
 )
 
-private val CUBE_FACE_BASES: List<FaceBasis> =
+internal val CUBE_FACE_BASES: List<FaceBasis> =
   listOf(
     FaceBasis(
       face = Face.FRONT,
@@ -122,7 +122,7 @@ private val CUBE_FACE_BASES: List<FaceBasis> =
   )
 
 /** Soft viewer-relative upper-front-right directional light for subtle face separation. */
-private val LIGHT_DIRECTION: Vec3 = Vec3(0.22f, 0.48f, 0.85f).normalized()
+internal val LIGHT_DIRECTION: Vec3 = Vec3(0.22f, 0.48f, 0.85f).normalized()
 
 private class OrbitRotation(yawDegrees: Float, pitchDegrees: Float) {
   private val sinYaw: Float

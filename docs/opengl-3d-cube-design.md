@@ -1,0 +1,46 @@
+# OpenGL ES 3.0 3D Cube Design Decisions
+
+## Goal
+Replace the Jetpack Compose `Canvas` painter's-algorithm renderer in the Scrambler screen with a native **OpenGL ES 3.0** renderer featuring **27 individual beveled 3D cubies**, visible internal gaps, an opaque inner core, slightly raised rounded stickers, and satin/glossy Blinn-Phong lighting—while keeping the existing orbit gestures, accessibility actions, theme integration, and pure-Kotlin unit-testable math/geometry.
+
+## Recorded Decisions
+
+| Area | Decision | Rationale / Implications |
+| :--- | :--- | :--- |
+| **Host view & GL version** | `GLSurfaceView` + **OpenGL ES 3.0** (opaque card-matched background) | Simpler lifecycle than custom EGL/`TextureView`, hardware Z-buffer and MSAA config fallback, opaque clear color matched to the enclosing `OutlinedCard` surface color for both light and dark themes. |
+| **Cubie & face style** | **Rounded inset / slightly raised stickers** on beveled dark plastic cubies | Preserves the app's existing sticker aesthetic while giving physical relief and crisp specular rim highlights around each sticker edge. |
+| **Internal gaps & core** | **Subtle realistic gaps** + **solid dark inner core** | Emphasizes the 27 individual cubies without looking skeletal; inner core prevents seeing background pixels straight through seams at any orbit angle. |
+| **Materials & lighting** | **Satin plastic + slightly glossy stickers** (Blinn-Phong) | Soft ambient + upper-front-right directional key light + subtle fill/rim contribution; higher shininess/specular on stickers than on the dark plastic body/bevels. |
+| **Orbit & starting pose** | **Keep current turntable orbit** starting at **`(0°, 0°)`** | Yaw around `+Y`, pitch clamped to `[-90°, 90°]`, inertial decay, double-tap and reset button spring back along shortest yaw, and existing 90° accessibility step actions. |
+
+## Architecture & Geometry Plan
+
+1. **Pure Kotlin Geometry & Math (`Cube3DGeometry.kt` + `Cube3DProjection.kt`)**
+   - Keep `OrbitRotation`, `normalizeYawDegrees`, `clampPitchDegrees`, `isCube3DRotated`, and `calculateCube3DFocalLength` in `Cube3DProjection.kt` so existing unit tests remain valid and camera framing guarantees the cube's circumscribed sphere stays inside the viewport with zero clipping.
+   - Add `Cube3DGeometry.kt` to procedurally generate pure Kotlin indexed triangle meshes (positions, normals, material flag, sticker index) so mesh validity, bounding radius, triangle winding, and cubie counts can be unit-tested on the JVM without an Android/GL context:
+     - **27 beveled cubies** arranged on a `3 × 3 × 3` grid inside `[-1, 1]^3`, separated by a subtle gap (`GAP = 0.04f` in cube space, so cubie pitch `~0.68f` and cubie size `~0.64f` with chamfered edges and corners).
+     - **Beveled cubie mesh:** Chamfered unit cube with flat faces, angled bevel strips along all 12 edges, and chamfered corner triangles on all 8 corners, each with smooth/angled outward normals so specular highlights catch the bevels.
+     - **Solid dark inner core:** Scaled cube/box nestled inside the outer cubie ring so no ray passes through the center seams at any angle.
+     - **54 slightly raised rounded stickers:** Attached only to the exterior faces of the 26 outer cubies, using the exact same `FaceBasis` (`u`, `v`, `normal`) ordering as `Transform.kt` / `Cube3DProjection.kt`. Each sticker is a rounded-corner extruded pad (top cap + beveled perimeter skirt) raised slightly off the cubie face so edges catch light without z-fighting.
+   - **Vertex color / uniform lookup for stickers:** Pass each vertex's sticker slot (`0..53`, or `-1` for plastic/core) as a float attribute, and update a `vec3 uStickerColors[54]` uniform array whenever `CubeState` changes. This avoids rebuilding VBOs when generating a new scramble.
+
+2. **OpenGL ES 3.0 Renderer (`Cube3DGLRenderer.kt`)**
+   - `#version 300 es` shaders:
+     - Vertex shader transforms positions and normals by `uMvp` and `uModelView`, passing view-space normal, view-space position, material id (`0` = plastic/core, `1` = sticker), and sticker index.
+     - Fragment shader runs Blinn-Phong lighting with upper-front-right directional key light (matching existing `LIGHT_DIRECTION`), soft cool/neutral fill light, subtle hemisphere ambient so dark plastic shadows stay legible, and distinct shininess/specular strength for satin plastic vs. slightly glossy stickers.
+     - Gamma-correct lighting (linearize input sRGB colors, encode final color back to sRGB) so sticker hues stay faithful to `CubeStickerColors`.
+   - Background clear color synced from the enclosing Material 3 `OutlinedCard` container color (`colorScheme.surface` / card surface color) and dark/light plastic frame color from `CubeFrameColors`.
+   - Depth testing (`GL_DEPTH_TEST`), back-face culling (`GL_CULL_FACE`), and `RENDERMODE_WHEN_DIRTY` (requesting frames only during drags, inertia/spring animations, scramble updates, theme changes, or viewport resizes) to minimize battery usage.
+   - Custom `EGLConfigChooser` preferring 4× MSAA (with clean fallback to non-MSAA) and 24-bit depth buffer.
+
+3. **Compose Integration (`Cube3DCanvas.kt`)**
+   - Replace the inner `Canvas` inside `Cube3DCanvas` with `AndroidView(factory = ...)` hosting a `GLSurfaceView` configured for ES 3.0.
+   - Preserve `Cube3DAngleState` (`rememberSaveable`), `calculateCube3DCanvasSize`, `CubeInteractiveHeaderLayout`, drag/inertia/double-tap pointer inputs, `ScramblerTestTags.CUBE_3D`, `cubeStickerCodes` semantics, and all `CustomAccessibilityAction`s.
+   - Handle lifecycle cleanly with `LocalLifecycleOwner` (`onResume()` / `onPause()` on the `GLSurfaceView`).
+   - Note: `ScramblerScreen`'s `OutlinedCard` hosts the `GLSurfaceView`; matching the clear color to `MaterialTheme.colorScheme.surface` keeps the square viewport visually seamless.
+
+## Verification Checklist
+- [x] Unit tests for `Cube3DGeometry` (27 cubies, 54 stickers mapped to every `Face`/`index`, normalized outward normals, valid indices, bounded within circumscribed radius `sqrt(3)`).
+- [x] Existing `Cube3DProjectionTest` passes unchanged.
+- [x] `./gradlew check` (including Spotless formatting, unit tests, and Android Lint with `warningsAsErrors = true`) passes.
+- [x] Debug-signed release APK (`assembleRelease` with `scripts/sign_release_with_debug.gradle`) builds cleanly (`2.6 MB`) and passes `zipalign -c -P 16 4` 16 KB alignment verification.

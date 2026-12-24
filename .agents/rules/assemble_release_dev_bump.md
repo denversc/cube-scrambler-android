@@ -1,11 +1,11 @@
 ---
 trigger: always_on
-description: "Before every assembleRelease build, bump the -devN suffix in app/build.gradle.kts by 1 and upload the versioned APK to the cube-scrambler Google Drive folder."
+description: "Before every assembleRelease build, bump the -devN suffix in app/build.gradle.kts by 1, upload the versioned APK to the cube-scrambler Google Drive folder, and commit and push changes to GitHub."
 ---
 
-# `assembleRelease` Dev Version Bump & Drive Upload
+# `assembleRelease` Dev Version Bump, Drive Upload & Push
 
-Before running **every** `assembleRelease` build in this repository:
+For **every** `assembleRelease` build in this repository:
 
 1. Read `versionName` in `app/build.gradle.kts` (`android.defaultConfig`).
 2. Increment the numeric `-dev<N>` suffix by 1 (e.g. `2.1.1-dev1` → `2.1.1-dev2`; if it ends with `-dev`, change it to `-dev1`). Do not change `versionCode` (it is validated against `major * 1_000_000 + minor * 1_000 + patch` by `exportReleaseMetadata`).
@@ -22,3 +22,4 @@ Before running **every** `assembleRelease` build in this repository:
    gdrive mutate upload <staged-path>/cube-scrambler-<full-versionName>.apk --parent 1OlbZ96PJQVzgbLLHZlPPNLoX3LJ77AjK
    ```
 6. Report the new version, build result, and Google Drive link (`gdrive readonly url <FILE_ID>`).
+7. Commit pending changes (including the `app/build.gradle.kts` `-dev<N>` bump) in focused commits following `.agents/rules/git_commit_format.md` (`<filename>: <brief summary>`), and push the current branch to `origin`.

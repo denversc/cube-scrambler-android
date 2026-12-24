@@ -44,3 +44,15 @@ Replace the Jetpack Compose `Canvas` painter's-algorithm renderer in the Scrambl
 - [x] Existing `Cube3DProjectionTest` passes unchanged.
 - [x] `./gradlew check` (including Spotless formatting, unit tests, and Android Lint with `warningsAsErrors = true`) passes.
 - [x] Debug-signed release APK (`assembleRelease` with `scripts/sign_release_with_debug.gradle`) builds cleanly (`2.6 MB`) and passes `zipalign -c -P 16 4` 16 KB alignment verification.
+
+## Follow-up Refinements
+
+| Area | Decision | Details |
+| :--- | :--- | :--- |
+| **Cubie spacing** | Tighter gap & bevel | `CUBE_3D_CUBIE_GAP = 0.016f`, `CUBE_3D_BEVEL_SIZE = 0.10 * CUBE_3D_CUBIE_HALF`, `CUBE_3D_CORE_HALF = 0.88f`. |
+| **Default pose** | Slight tilt to peek at top | `CUBE_3D_DEFAULT_YAW_DEGREES = -14f`, `CUBE_3D_DEFAULT_PITCH_DEGREES = 24f` (reveals `UP` peek and subtle `RIGHT` sliver). |
+| **Pinch-to-zoom** | `0.6x`–`4.0x` direct gesture | Unified `awaitEachGesture` handles single-finger orbit drag + inertia and two-finger pinch-to-zoom without stealing double-taps; zoom persists with orientation in `rememberSaveable` and resets when leaving 3D mode. |
+| **Double-tap & reset** | Keep double-tap for reset | Both double-tap and the reset button smoothly spring orientation back to `(-14°, 24°)` and zoom back to `1.0x`. |
+| **Camera FOV polish** | Blended pull-in + focal length | As zoom climbs from `1.0x` to `4.0x`, camera distance pulls in linearly from `5.0f` to `3.2f` (`NEAR_PLANE = 0.5f`) while scaling focal length to preserve exact magnification at `z = 0`. |
+| **Settings Cube Size** | Ignored in 3D mode; UI unchanged | `Cube3DCanvas` ignores `scramblerCubeScale` and fills the available square card bounds; Settings slider stays visible and reverts back to `MAX_SCALE = 200%` for 2D net and single-face modes. |
+

@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cubescrambler.app.R
 import com.cubescrambler.app.data.AppSettings
+import com.cubescrambler.app.data.ScramblerCubeViewMode
 import com.cubescrambler.app.ui.theme.CopyFeedbackDefaults
 import com.cubescrambler.cube.CubeState
 import com.cubescrambler.cube.Move
@@ -83,6 +84,8 @@ object ScramblerTestTags {
   const val COPY_BUTTON: String = "scrambler_copy_button"
   const val CUBE_NET_CARD: String = "scrambler_cube_net_card"
   const val CUBE_NET: String = "scrambler_cube_net"
+  const val CUBE_SINGLE_FACE: String = "scrambler_cube_single_face"
+  const val CUBE_SINGLE_FACE_RESET: String = "scrambler_cube_single_face_reset"
   const val GENERATE_BUTTON: String = "scrambler_generate_button"
 }
 
@@ -167,7 +170,9 @@ private fun PortraitScramblerLayout(
       )
       CubeNetCard(
         cubeState = uiState.cubeState,
+        generationId = uiState.generationId,
         cubeScale = uiState.cubeScale,
+        cubeViewMode = uiState.cubeViewMode,
         isDarkTheme = isDarkTheme,
       )
     }
@@ -237,7 +242,9 @@ private fun LandscapeScramblerLayout(
       ) {
         CubeNetCard(
           cubeState = uiState.cubeState,
+          generationId = uiState.generationId,
           cubeScale = uiState.cubeScale,
+          cubeViewMode = uiState.cubeViewMode,
           isDarkTheme = isDarkTheme,
           verticalPadding = cubeCardVerticalPadding,
           availableHeight = cubeAvailableHeight,
@@ -474,7 +481,9 @@ private fun ScrambleMoveGrid(
 @Composable
 private fun CubeNetCard(
   cubeState: CubeState,
+  generationId: Long,
   cubeScale: Int,
+  cubeViewMode: ScramblerCubeViewMode,
   isDarkTheme: Boolean,
   verticalPadding: Dp = 12.dp,
   availableHeight: Dp = Dp.Unspecified,
@@ -487,13 +496,27 @@ private fun CubeNetCard(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = verticalPadding),
     ) {
       val innerWidth = maxWidth
-      Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-        Box(
-          modifier = Modifier.widthIn(min = innerWidth),
-          contentAlignment = Alignment.Center,
-        ) {
-          CubeNetCanvas(
+      when (cubeViewMode) {
+        ScramblerCubeViewMode.NET -> {
+          Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            Box(
+              modifier = Modifier.widthIn(min = innerWidth),
+              contentAlignment = Alignment.Center,
+            ) {
+              CubeNetCanvas(
+                cubeState = cubeState,
+                cubeScale = cubeScale,
+                isDarkTheme = isDarkTheme,
+                availableWidth = innerWidth,
+                availableHeight = availableHeight,
+              )
+            }
+          }
+        }
+        ScramblerCubeViewMode.SINGLE_FACE -> {
+          CubeSingleFaceCanvas(
             cubeState = cubeState,
+            generationId = generationId,
             cubeScale = cubeScale,
             isDarkTheme = isDarkTheme,
             availableWidth = innerWidth,

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import com.cubescrambler.app.data.ScramblerCubeViewMode
 import com.cubescrambler.app.data.SettingsRepository
 import com.cubescrambler.cube.CubeState
 import com.cubescrambler.cube.DEFAULT_SCRAMBLE_LENGTH
@@ -100,6 +101,7 @@ class ScramblerViewModelTest {
       seedRepository.setLastScramble(savedScramble)
       seedRepository.setScramblerTextScale(125)
       seedRepository.setScramblerCubeScale(75)
+      seedRepository.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
 
       val writeCount = AtomicInteger(0)
       val countingDataStore =
@@ -129,6 +131,7 @@ class ScramblerViewModelTest {
       loaded.cubeState shouldBe CubeState.solved().apply(savedScramble)
       loaded.textScale shouldBe 125
       loaded.cubeScale shouldBe 75
+      loaded.cubeViewMode shouldBe ScramblerCubeViewMode.SINGLE_FACE
       loaded.generationId shouldBe 0L
       generatorCalls shouldBe 0
       writeCount.get() shouldBe 0
@@ -203,11 +206,25 @@ class ScramblerViewModelTest {
 
       repository.setScramblerTextScale(150)
       repository.setScramblerCubeScale(175)
+      repository.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
 
-      val updated = viewModel.uiState.first { it.textScale == 150 && it.cubeScale == 175 }
+      val updated =
+        viewModel.uiState.first {
+          it.textScale == 150 &&
+            it.cubeScale == 175 &&
+            it.cubeViewMode == ScramblerCubeViewMode.SINGLE_FACE
+        }
       updated.moves shouldBe savedScramble
       updated.generationId shouldBe 0L
     }
+
+  @Test
+  fun swipeDirectionToRotationMatchesPhysicalCubeTurns() {
+    swipeDirectionToRotation(CubeSwipeDirection.LEFT) shouldBe Move.Y
+    swipeDirectionToRotation(CubeSwipeDirection.RIGHT) shouldBe Move.Y_PRIME
+    swipeDirectionToRotation(CubeSwipeDirection.UP) shouldBe Move.X
+    swipeDirectionToRotation(CubeSwipeDirection.DOWN) shouldBe Move.X_PRIME
+  }
 
   @Test
   fun survivesDataStoreIoExceptionViaOnError() =

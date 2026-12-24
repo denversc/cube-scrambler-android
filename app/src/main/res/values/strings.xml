@@ -22,6 +22,7 @@
     <string name="scrambler_playback_step_back_cd">Previous move</string>
     <string name="scrambler_playback_step_forward_cd">Next move</string>
     <string name="scrambler_playback_stop_cd">Stop playback</string>
+    <string name="scrambler_playback_replay_cd">Replay scramble</string>
     <string name="scrambler_playback_speed_cd">Playback speed %1$s</string>
     <string name="scrambler_cube_rotate_left_action">Rotate left</string>
     <string name="scrambler_cube_rotate_right_action">Rotate right</string>

@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Stop
@@ -210,6 +211,9 @@ fun ScramblerScreenContent(
             )
           playbackCursor = result.cursor
           stepDirection = result.stepDirection
+          if (result.stepDirection == null && result.cursor.moveIndex >= uiState.moves.size) {
+            playbackStatus = ScramblePlaybackStatus.ENDED
+          }
           playbackFrame =
             playbackFrameForCursor(
               cursor = result.cursor,
@@ -282,10 +286,11 @@ fun ScramblerScreenContent(
           return@withFrameNanos
         }
 
-        // Finished playing all moves: return cleanly to final scrambled state.
-        playbackStatus = ScramblePlaybackStatus.IDLE
+        // Finished playing all moves: stay in ENDED state so controls remain available for
+        // stepping back or replaying until Stop is tapped.
+        playbackStatus = ScramblePlaybackStatus.ENDED
         stepDirection = null
-        playbackCursor = ScramblePlaybackCursor()
+        playbackCursor = ScramblePlaybackCursor(moveIndex = uiState.moves.size, elapsedMs = 0f)
         playbackFrame = Cube3DPlaybackFrame.static(uiState.cubeState)
       }
     }
@@ -293,7 +298,8 @@ fun ScramblerScreenContent(
 
   val onPlayPauseClick: () -> Unit = {
     when {
-      playbackStatus == ScramblePlaybackStatus.IDLE -> {
+      playbackStatus == ScramblePlaybackStatus.IDLE ||
+        playbackStatus == ScramblePlaybackStatus.ENDED -> {
         if (uiState.moves.isNotEmpty()) {
           val startCursor =
             ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 0f, inSolvedHold = true)
@@ -348,7 +354,12 @@ fun ScramblerScreenContent(
 
   val onStepForwardClick: () -> Unit = {
     val result = startStepForward(playbackCursor, uiState.moves, stepDirection)
-    playbackStatus = ScramblePlaybackStatus.PAUSED
+    playbackStatus =
+      if (result.stepDirection == null && result.cursor.moveIndex >= uiState.moves.size) {
+        ScramblePlaybackStatus.ENDED
+      } else {
+        ScramblePlaybackStatus.PAUSED
+      }
     playbackCursor = result.cursor
     stepDirection = result.stepDirection
     playbackFrame =
@@ -842,12 +853,23 @@ private fun PlaybackControlsBar(
   onStopClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val isPlaying = playbackStatus == ScramblePlaybackStatus.PLAYING
   val speedCd = stringResource(R.string.scrambler_playback_speed_cd, playbackSpeed.label)
   val stepBackCd = stringResource(R.string.scrambler_playback_step_back_cd)
+  val playPauseIcon =
+    when (playbackStatus) {
+      ScramblePlaybackStatus.PLAYING -> Icons.Rounded.Pause
+      ScramblePlaybackStatus.ENDED -> Icons.Rounded.Replay
+      ScramblePlaybackStatus.IDLE,
+      ScramblePlaybackStatus.PAUSED -> Icons.Rounded.PlayArrow
+    }
   val playPauseCd =
     stringResource(
-      if (isPlaying) R.string.scrambler_cube_pause_cd else R.string.scrambler_cube_play_cd,
+      when (playbackStatus) {
+        ScramblePlaybackStatus.PLAYING -> R.string.scrambler_cube_pause_cd
+        ScramblePlaybackStatus.ENDED -> R.string.scrambler_playback_replay_cd
+        ScramblePlaybackStatus.IDLE,
+        ScramblePlaybackStatus.PAUSED -> R.string.scrambler_cube_play_cd
+      },
     )
   val stepForwardCd = stringResource(R.string.scrambler_playback_step_forward_cd)
   val stopCd = stringResource(R.string.scrambler_playback_stop_cd)
@@ -895,7 +917,7 @@ private fun PlaybackControlsBar(
         Modifier.weight(1f).heightIn(min = 48.dp).testTag(ScramblerTestTags.PLAYBACK_PLAY_PAUSE),
     ) {
       Icon(
-        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+        imageVector = playPauseIcon,
         contentDescription = playPauseCd,
       )
     }

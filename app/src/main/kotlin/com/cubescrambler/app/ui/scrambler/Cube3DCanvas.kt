@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -417,7 +418,21 @@ internal fun Cube3DCanvas(
   val resetLabel = stringResource(R.string.scrambler_cube_reset_orientation_cd)
   val playLabel = stringResource(R.string.scrambler_cube_play_cd)
   val pauseLabel = stringResource(R.string.scrambler_cube_pause_cd)
-  val isPlaying = playbackStatus == ScramblePlaybackStatus.PLAYING
+  val replayLabel = stringResource(R.string.scrambler_playback_replay_cd)
+  val headerActionIcon =
+    when (playbackStatus) {
+      ScramblePlaybackStatus.PLAYING -> Icons.Rounded.Pause
+      ScramblePlaybackStatus.ENDED -> Icons.Rounded.Replay
+      ScramblePlaybackStatus.IDLE,
+      ScramblePlaybackStatus.PAUSED -> Icons.Rounded.PlayArrow
+    }
+  val headerActionLabel =
+    when (playbackStatus) {
+      ScramblePlaybackStatus.PLAYING -> pauseLabel
+      ScramblePlaybackStatus.ENDED -> replayLabel
+      ScramblePlaybackStatus.IDLE,
+      ScramblePlaybackStatus.PAUSED -> playLabel
+    }
 
   CubeInteractiveHeaderLayout(
     hintText = hintText,
@@ -438,8 +453,8 @@ internal fun Cube3DCanvas(
             .testTag(ScramblerTestTags.CUBE_3D_PLAY_PAUSE),
       ) {
         Icon(
-          imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-          contentDescription = if (isPlaying) pauseLabel else playLabel,
+          imageVector = headerActionIcon,
+          contentDescription = headerActionLabel,
           modifier = Modifier.size(20.dp),
         )
       }

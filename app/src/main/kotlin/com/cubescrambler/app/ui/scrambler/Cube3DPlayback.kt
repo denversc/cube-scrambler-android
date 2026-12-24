@@ -14,6 +14,7 @@ internal enum class ScramblePlaybackStatus {
   IDLE,
   PLAYING,
   PAUSED,
+  ENDED,
 }
 
 /** Selectable playback speeds cycling `0.01×` -> `0.1×` -> `0.25×` -> `0.5×` -> `1×` -> `2×`. */

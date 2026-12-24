@@ -216,6 +216,11 @@ class ScramblerViewModelTest {
         }
       updated.moves shouldBe savedScramble
       updated.generationId shouldBe 0L
+
+      repository.setScramblerCubeViewMode(ScramblerCubeViewMode.CUBE_3D)
+      val cube3D = viewModel.uiState.first { it.cubeViewMode == ScramblerCubeViewMode.CUBE_3D }
+      cube3D.moves shouldBe savedScramble
+      cube3D.generationId shouldBe 0L
     }
 
   @Test

@@ -117,6 +117,15 @@ class SettingsRepositoryTest {
   }
 
   @Test
+  fun roundTripsAllScramblerCubeViewModes() = runTest {
+    val repository = SettingsRepository(createDataStore())
+    for (mode in ScramblerCubeViewMode.entries) {
+      repository.setScramblerCubeViewMode(mode)
+      repository.settings.first().scramblerCubeViewMode shouldBe mode
+    }
+  }
+
+  @Test
   fun clampsOutOfRangeValuesOnWrite() = runTest {
     val dataStore = createDataStore()
     val repository = SettingsRepository(dataStore)
@@ -182,7 +191,7 @@ class SettingsRepositoryTest {
     val dataStore = createDataStore()
     dataStore.edit { prefs ->
       prefs[SettingsRepository.Keys.THEME_MODE] = "SEPIA"
-      prefs[SettingsRepository.Keys.SCRAMBLER_CUBE_VIEW_MODE] = "CUBE_3D"
+      prefs[SettingsRepository.Keys.SCRAMBLER_CUBE_VIEW_MODE] = "ISOMETRIC"
       prefs[SettingsRepository.Keys.TIMER_START_MODE] = "VOICE"
       prefs[SettingsRepository.Keys.TIMER_LAYOUT] = "COMPACT"
       prefs[SettingsRepository.Keys.TIMER_ROTATION] = 45

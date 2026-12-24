@@ -7,6 +7,7 @@ import com.cubescrambler.cube.Move
 enum class ScramblerCubeViewMode {
   NET,
   SINGLE_FACE,
+  CUBE_3D,
 }
 
 /** How the solve timer transitions from idle to running. */

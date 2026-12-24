@@ -129,11 +129,19 @@ fun ScramblerScreenContent(
     return
   }
 
+  val cube3DAngleState = rememberCube3DAngleState()
+  LaunchedEffect(uiState.cubeViewMode) {
+    if (uiState.cubeViewMode != ScramblerCubeViewMode.CUBE_3D) {
+      cube3DAngleState.reset()
+    }
+  }
+
   BoxWithConstraints(modifier = modifier.fillMaxSize()) {
     val isWideLandscape = maxWidth >= WIDE_LANDSCAPE_MIN_WIDTH && maxWidth > maxHeight
     if (isWideLandscape) {
       LandscapeScramblerLayout(
         uiState = uiState,
+        cube3DAngleState = cube3DAngleState,
         isDarkTheme = isDarkTheme,
         onGenerateNewScramble = onGenerateNewScramble,
         availableHeight = maxHeight,
@@ -141,6 +149,7 @@ fun ScramblerScreenContent(
     } else {
       PortraitScramblerLayout(
         uiState = uiState,
+        cube3DAngleState = cube3DAngleState,
         isDarkTheme = isDarkTheme,
         onGenerateNewScramble = onGenerateNewScramble,
       )
@@ -151,6 +160,7 @@ fun ScramblerScreenContent(
 @Composable
 private fun PortraitScramblerLayout(
   uiState: ScramblerUiState,
+  cube3DAngleState: Cube3DAngleState,
   isDarkTheme: Boolean,
   onGenerateNewScramble: () -> Unit,
 ) {
@@ -175,6 +185,7 @@ private fun PortraitScramblerLayout(
         generationId = uiState.generationId,
         cubeScale = uiState.cubeScale,
         cubeViewMode = uiState.cubeViewMode,
+        cube3DAngleState = cube3DAngleState,
         isDarkTheme = isDarkTheme,
       )
     }
@@ -187,6 +198,7 @@ private fun PortraitScramblerLayout(
 @Composable
 private fun LandscapeScramblerLayout(
   uiState: ScramblerUiState,
+  cube3DAngleState: Cube3DAngleState,
   isDarkTheme: Boolean,
   onGenerateNewScramble: () -> Unit,
   availableHeight: Dp,
@@ -247,6 +259,7 @@ private fun LandscapeScramblerLayout(
           generationId = uiState.generationId,
           cubeScale = uiState.cubeScale,
           cubeViewMode = uiState.cubeViewMode,
+          cube3DAngleState = cube3DAngleState,
           isDarkTheme = isDarkTheme,
           verticalPadding = cubeCardVerticalPadding,
           availableHeight = cubeAvailableHeight,
@@ -486,6 +499,7 @@ private fun CubeNetCard(
   generationId: Long,
   cubeScale: Int,
   cubeViewMode: ScramblerCubeViewMode,
+  cube3DAngleState: Cube3DAngleState,
   isDarkTheme: Boolean,
   verticalPadding: Dp = 12.dp,
   availableHeight: Dp = Dp.Unspecified,
@@ -521,6 +535,16 @@ private fun CubeNetCard(
             generationId = generationId,
             cubeScale = cubeScale,
             isDarkTheme = isDarkTheme,
+            availableWidth = innerWidth,
+            availableHeight = availableHeight,
+          )
+        }
+        ScramblerCubeViewMode.CUBE_3D -> {
+          Cube3DCanvas(
+            cubeState = cubeState,
+            cubeScale = cubeScale,
+            isDarkTheme = isDarkTheme,
+            angleState = cube3DAngleState,
             availableWidth = innerWidth,
             availableHeight = availableHeight,
           )

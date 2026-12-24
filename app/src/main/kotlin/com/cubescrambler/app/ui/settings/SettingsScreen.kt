@@ -82,6 +82,7 @@ internal object SettingsTestTags {
   const val SCRAMBLER_CUBE_SCALE_PREFIX: String = "settings_scrambler_cube_scale"
   const val SCRAMBLER_CUBE_VIEW_NET: String = "settings_scrambler_cube_view_net"
   const val SCRAMBLER_CUBE_VIEW_SINGLE_FACE: String = "settings_scrambler_cube_view_single_face"
+  const val SCRAMBLER_CUBE_VIEW_3D: String = "settings_scrambler_cube_view_3d"
   const val ALGORITHM_CUBE_SCALE_PREFIX: String = "settings_algorithm_cube_scale"
   const val ALGORITHM_TEXT_SCALE_PREFIX: String = "settings_algorithm_text_scale"
   const val TIMER_START_MODE_HOLD: String = "settings_timer_start_mode_hold"
@@ -111,6 +112,7 @@ internal object SettingsTestTags {
     when (mode) {
       ScramblerCubeViewMode.NET -> SCRAMBLER_CUBE_VIEW_NET
       ScramblerCubeViewMode.SINGLE_FACE -> SCRAMBLER_CUBE_VIEW_SINGLE_FACE
+      ScramblerCubeViewMode.CUBE_3D -> SCRAMBLER_CUBE_VIEW_3D
     }
 
   fun timerStartModeTag(mode: TimerStartMode): String =
@@ -143,6 +145,7 @@ private fun scramblerCubeViewModeLabelRes(mode: ScramblerCubeViewMode): Int =
   when (mode) {
     ScramblerCubeViewMode.NET -> R.string.settings_scrambler_cube_view_net
     ScramblerCubeViewMode.SINGLE_FACE -> R.string.settings_scrambler_cube_view_single_face
+    ScramblerCubeViewMode.CUBE_3D -> R.string.settings_scrambler_cube_view_3d
   }
 
 @StringRes

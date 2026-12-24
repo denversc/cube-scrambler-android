@@ -219,6 +219,11 @@ class SettingsViewModelTest {
       persisted.scramblerCubeScale shouldBe 75
       persisted.scramblerCubeViewMode shouldBe ScramblerCubeViewMode.SINGLE_FACE
       viewModel.settings.value shouldBe persisted
+
+      viewModel.setScramblerCubeViewMode(ScramblerCubeViewMode.CUBE_3D)
+      advanceUntilIdle()
+      repository.settings.first().scramblerCubeViewMode shouldBe ScramblerCubeViewMode.CUBE_3D
+      viewModel.settings.value.scramblerCubeViewMode shouldBe ScramblerCubeViewMode.CUBE_3D
       errors.shouldBeEmpty()
       collectJob.cancel()
     }

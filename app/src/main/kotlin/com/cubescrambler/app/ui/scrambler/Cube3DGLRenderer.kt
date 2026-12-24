@@ -15,7 +15,7 @@ import javax.microedition.khronos.opengles.GL10
 
 private const val BYTES_PER_FLOAT = 4
 private const val BYTES_PER_INT = 4
-private const val NEAR_PLANE = 1.0f
+private const val NEAR_PLANE = 0.5f
 private const val FAR_PLANE = 10.0f
 
 private const val VERTEX_SHADER_SOURCE =
@@ -341,7 +341,13 @@ internal class Cube3DGLRenderer(
     viewportWidth = width.coerceAtLeast(1)
     viewportHeight = height.coerceAtLeast(1)
     GLES30.glViewport(0, 0, viewportWidth, viewportHeight)
-    updateProjectionMatrix()
+    val cameraParams =
+      calculateCube3DCameraParams(
+        zoom = renderState.zoomFactor,
+        canvasSizePx = minOf(viewportWidth, viewportHeight).toFloat(),
+        strokeMarginPx = marginPx,
+      )
+    updateProjectionMatrix(cameraParams.focalLengthPx)
   }
 
   override fun onDrawFrame(gl: GL10?) {
@@ -352,14 +358,20 @@ internal class Cube3DGLRenderer(
 
     if (programId == 0 || vaoId == 0 || indexCount == 0) return
 
-    updateProjectionMatrix()
+    val cameraParams =
+      calculateCube3DCameraParams(
+        zoom = state.zoomFactor,
+        canvasSizePx = minOf(viewportWidth, viewportHeight).toFloat(),
+        strokeMarginPx = marginPx,
+      )
+    updateProjectionMatrix(cameraParams.focalLengthPx)
 
     // Match OrbitRotation: yaw around +Y first, then pitch around +X, then translate camera back.
     Matrix.setRotateM(yawMatrix, 0, state.yawDegrees, 0f, 1f, 0f)
     Matrix.setRotateM(pitchMatrix, 0, clampPitchDegrees(state.pitchDegrees), 1f, 0f, 0f)
     Matrix.multiplyMM(rotationMatrix, 0, pitchMatrix, 0, yawMatrix, 0)
     Matrix.setIdentityM(modelViewMatrix, 0)
-    Matrix.translateM(modelViewMatrix, 0, 0f, 0f, -CUBE_3D_CAMERA_DISTANCE)
+    Matrix.translateM(modelViewMatrix, 0, 0f, 0f, -cameraParams.cameraDistance)
     Matrix.multiplyMM(modelViewMatrix, 0, modelViewMatrix, 0, rotationMatrix, 0)
     Matrix.multiplyMM(mvpMatrix, 0, projectionMatrix, 0, modelViewMatrix, 0)
 
@@ -404,18 +416,11 @@ internal class Cube3DGLRenderer(
     GLES30.glBindVertexArray(0)
   }
 
-  private fun updateProjectionMatrix() {
-    val sizePx = minOf(viewportWidth, viewportHeight).toFloat()
+  private fun updateProjectionMatrix(focalPx: Float) {
     val halfWidth = viewportWidth / 2f
     val halfHeight = viewportHeight / 2f
-    if (sizePx <= 0f || halfWidth <= 0f || halfHeight <= 0f) return
+    if (halfWidth <= 0f || halfHeight <= 0f) return
 
-    val focalPx =
-      calculateCube3DFocalLength(
-        canvasSizePx = sizePx,
-        strokeMarginPx = marginPx,
-        cameraDistance = CUBE_3D_CAMERA_DISTANCE,
-      ) * renderState.zoomFactor.coerceAtLeast(0.1f)
     Matrix.setIdentityM(projectionMatrix, 0)
     projectionMatrix[0] = focalPx / halfWidth
     projectionMatrix[5] = focalPx / halfHeight

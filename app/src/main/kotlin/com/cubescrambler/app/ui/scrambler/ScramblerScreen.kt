@@ -488,7 +488,6 @@ private fun CubeNetCard(
         ScramblerCubeViewMode.CUBE_3D -> {
           Cube3DCanvas(
             cubeState = cubeState,
-            cubeScale = cubeScale,
             isDarkTheme = isDarkTheme,
             angleState = cube3DAngleState,
             availableWidth = innerWidth,

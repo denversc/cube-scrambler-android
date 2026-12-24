@@ -7,7 +7,8 @@ import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -28,8 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -49,6 +52,7 @@ import com.cubescrambler.app.R
 import com.cubescrambler.app.data.AppSettings
 import com.cubescrambler.app.ui.theme.CubeFrameColors
 import com.cubescrambler.cube.CubeState
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -67,9 +71,9 @@ private val DarkPlasticColor: Color = Color(0xFF1A1E26)
 private val DarkCoreColor: Color = Color(0xFF050608)
 
 /**
- * Non-snapshot holder for the 3D cube's orbit angles so [rememberSaveable] preserves them across
- * tab switches and portrait/landscape rotations without recomposing parent layouts on every drag
- * frame.
+ * Non-snapshot holder for the 3D cube's orbit angles and pinch zoom so [rememberSaveable] preserves
+ * them across tab switches and portrait/landscape rotations without recomposing parent layouts on
+ * every drag or pinch frame.
  */
 @Stable
 internal class Cube3DAngleState(
@@ -77,6 +81,8 @@ internal class Cube3DAngleState(
   initialPitchDegrees: Float = 0f,
   private val defaultYawDegrees: Float = 0f,
   private val defaultPitchDegrees: Float = 0f,
+  initialZoom: Float = CUBE_3D_DEFAULT_ZOOM,
+  private val defaultZoom: Float = CUBE_3D_DEFAULT_ZOOM,
 ) {
   var yawDegrees: Float = normalizeYawDegrees(initialYawDegrees)
     private set
@@ -84,29 +90,41 @@ internal class Cube3DAngleState(
   var pitchDegrees: Float = clampPitchDegrees(initialPitchDegrees)
     private set
 
-  fun update(yawDegrees: Float, pitchDegrees: Float) {
+  var zoom: Float = clampCube3DZoom(initialZoom)
+    private set
+
+  fun update(
+    yawDegrees: Float,
+    pitchDegrees: Float,
+    zoom: Float = this.zoom,
+  ) {
     this.yawDegrees = normalizeYawDegrees(yawDegrees)
     this.pitchDegrees = clampPitchDegrees(pitchDegrees)
+    this.zoom = clampCube3DZoom(zoom)
   }
 
   fun reset() {
     yawDegrees = normalizeYawDegrees(defaultYawDegrees)
     pitchDegrees = clampPitchDegrees(defaultPitchDegrees)
+    zoom = clampCube3DZoom(defaultZoom)
   }
 
   companion object {
     fun saver(
       defaultYawDegrees: Float = 0f,
       defaultPitchDegrees: Float = 0f,
+      defaultZoom: Float = CUBE_3D_DEFAULT_ZOOM,
     ): Saver<Cube3DAngleState, Any> =
       listSaver(
-        save = { state -> listOf(state.yawDegrees, state.pitchDegrees) },
+        save = { state -> listOf(state.yawDegrees, state.pitchDegrees, state.zoom) },
         restore = { saved ->
           Cube3DAngleState(
             initialYawDegrees = saved[0],
             initialPitchDegrees = saved[1],
             defaultYawDegrees = defaultYawDegrees,
             defaultPitchDegrees = defaultPitchDegrees,
+            initialZoom = saved.getOrNull(2) ?: defaultZoom,
+            defaultZoom = defaultZoom,
           )
         },
       )
@@ -122,6 +140,7 @@ internal fun rememberCube3DAngleState(): Cube3DAngleState =
       Cube3DAngleState.saver(
         defaultYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
         defaultPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+        defaultZoom = CUBE_3D_DEFAULT_ZOOM,
       ),
   ) {
     Cube3DAngleState(
@@ -129,6 +148,8 @@ internal fun rememberCube3DAngleState(): Cube3DAngleState =
       initialPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
       defaultYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
       defaultPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+      initialZoom = CUBE_3D_DEFAULT_ZOOM,
+      defaultZoom = CUBE_3D_DEFAULT_ZOOM,
     )
   }
 
@@ -142,8 +163,7 @@ internal fun calculateCube3DCanvasSize(
   cubeScale: Int,
   reservedHeaderHeight: Dp = CUBE_HEADER_DEFAULT_STACKED_HEIGHT,
 ): Dp {
-  val userScale =
-    cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCRAMBLER_CUBE_SCALE) / 100f
+  val userScale = cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
   val widthBound = if (availableWidth > 0.dp) availableWidth else BASE_CANVAS_SIZE
   val heightBound =
     if (availableHeight != Dp.Unspecified && availableHeight > 0.dp) {
@@ -157,30 +177,15 @@ internal fun calculateCube3DCanvasSize(
 }
 
 /**
- * Computes the extra OpenGL perspective zoom multiplier applied once [cubeScale] grows past the
- * clamped [canvasSize], enabling true zoom up to [AppSettings.MAX_SCRAMBLER_CUBE_SCALE] (900%).
- */
-internal fun calculateCube3DZoomFactor(
-  cubeScale: Int,
-  canvasSize: Dp,
-): Float {
-  if (canvasSize <= 0.dp) return 1f
-  val userScale =
-    cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCRAMBLER_CUBE_SCALE) / 100f
-  val desiredSize = BASE_CANVAS_SIZE * userScale
-  return (desiredSize / canvasSize).coerceAtLeast(1f)
-}
-
-/**
  * Renders [cubeState] as a 3D cube composed of 27 beveled cubies with subtle internal gaps, an
  * opaque inner core, and slightly raised rounded stickers using an OpenGL ES 3.0 [GLSurfaceView].
- * Supports turntable orbit dragging with inertia, Blinn-Phong satin/glossy shading, telephoto zoom
- * up to 900%, and reset to the default tilted peek orientation via button or double-tap.
+ * Ignores the Settings cube size slider in favor of direct pinch-to-zoom (`0.6x`–`4.0x`) with a
+ * blended camera pull-in/FOV curve. Double-tap or the reset button smoothly resets both orientation
+ * and zoom back to the default tilted peek pose.
  */
 @Composable
 internal fun Cube3DCanvas(
   cubeState: CubeState,
-  cubeScale: Int,
   isDarkTheme: Boolean,
   angleState: Cube3DAngleState,
   modifier: Modifier = Modifier,
@@ -191,6 +196,11 @@ internal fun Cube3DCanvas(
   val pitchAnim = remember {
     Animatable(angleState.pitchDegrees).apply {
       updateBounds(lowerBound = CUBE_3D_MIN_PITCH_DEGREES, upperBound = CUBE_3D_MAX_PITCH_DEGREES)
+    }
+  }
+  val zoomAnim = remember {
+    Animatable(angleState.zoom).apply {
+      updateBounds(lowerBound = CUBE_3D_MIN_ZOOM, upperBound = CUBE_3D_MAX_ZOOM)
     }
   }
   val coroutineScope = rememberCoroutineScope()
@@ -205,36 +215,37 @@ internal fun Cube3DCanvas(
     )
   }
 
-  LaunchedEffect(yawAnim, pitchAnim, angleState) {
-    snapshotFlow { yawAnim.value to pitchAnim.value }
-      .collect { (yaw, pitch) ->
-        angleState.update(yaw, pitch)
+  LaunchedEffect(yawAnim, pitchAnim, zoomAnim, angleState) {
+    snapshotFlow { Triple(yawAnim.value, pitchAnim.value, zoomAnim.value) }
+      .collect { (yaw, pitch, zoom) ->
+        angleState.update(yaw, pitch, zoom)
       }
   }
 
-  val isRotated by remember {
+  val isResetEnabled by remember {
     derivedStateOf {
       isCube3DRotated(
         yawDegrees = yawAnim.value,
         pitchDegrees = pitchAnim.value,
         homeYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
         homePitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
-      )
+      ) || isCube3DZoomed(zoomAnim.value)
     }
   }
 
   fun cancelMotion() {
     motionJob?.cancel()
     motionJob = null
-    if (yawAnim.isRunning || pitchAnim.isRunning) {
+    if (yawAnim.isRunning || pitchAnim.isRunning || zoomAnim.isRunning) {
       coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
         yawAnim.stop()
         pitchAnim.stop()
+        zoomAnim.stop()
       }
     }
   }
 
-  fun resetOrientation() {
+  fun resetOrientationAndZoom() {
     motionJob?.cancel()
     motionJob = coroutineScope.launch {
       val shortestYaw =
@@ -243,6 +254,7 @@ internal fun Cube3DCanvas(
       yawAnim.snapTo(shortestYaw)
       launch { yawAnim.animateTo(CUBE_3D_DEFAULT_YAW_DEGREES, settleSpring) }
       launch { pitchAnim.animateTo(CUBE_3D_DEFAULT_PITCH_DEGREES, settleSpring) }
+      launch { zoomAnim.animateTo(CUBE_3D_DEFAULT_ZOOM, settleSpring) }
     }
   }
 
@@ -265,12 +277,12 @@ internal fun Cube3DCanvas(
       maxOf(CUBE_HEADER_RESET_BUTTON_SIZE, hintSize.height) +
       CUBE_HEADER_STACKED_GAP
   val (canvasSize, overlayHeader) =
-    remember(availableWidth, availableHeight, cubeScale, hintSize, stackedHeaderHeight) {
+    remember(availableWidth, availableHeight, hintSize, stackedHeaderHeight) {
       val overlaidSize =
         calculateCube3DCanvasSize(
           availableWidth = availableWidth,
           availableHeight = availableHeight,
-          cubeScale = cubeScale,
+          cubeScale = AppSettings.MAX_SCALE,
           reservedHeaderHeight = 0.dp,
         )
       if (
@@ -287,7 +299,7 @@ internal fun Cube3DCanvas(
         calculateCube3DCanvasSize(
           availableWidth = availableWidth,
           availableHeight = availableHeight,
-          cubeScale = cubeScale,
+          cubeScale = AppSettings.MAX_SCALE,
           reservedHeaderHeight = stackedHeaderHeight,
         ) to false
       }
@@ -333,14 +345,10 @@ internal fun Cube3DCanvas(
     }
   }
 
-  val zoomFactor =
-    remember(cubeScale, canvasSize) {
-      calculateCube3DZoomFactor(cubeScale = cubeScale, canvasSize = canvasSize)
-    }
-
   LaunchedEffect(
     yawAnim,
     pitchAnim,
+    zoomAnim,
     renderer,
     glSurfaceView,
     stickerRgb,
@@ -349,16 +357,15 @@ internal fun Cube3DCanvas(
     coreColor,
     isDarkTheme,
     strokeMarginPx,
-    zoomFactor,
   ) {
-    snapshotFlow { yawAnim.value to pitchAnim.value }
-      .collect { (yaw, pitch) ->
+    snapshotFlow { Triple(yawAnim.value, pitchAnim.value, zoomAnim.value) }
+      .collect { (yaw, pitch, zoom) ->
         renderer.updateState(
           next =
             Cube3DRenderState(
               yawDegrees = yaw,
               pitchDegrees = pitch,
-              zoomFactor = zoomFactor,
+              zoomFactor = zoom,
               backgroundColor = backgroundColor,
               plasticColor = plasticColor,
               coreColor = coreColor,
@@ -382,9 +389,9 @@ internal fun Cube3DCanvas(
     hintText = hintText,
     hintStyle = hintStyle,
     resetContentDescription = resetLabel,
-    resetEnabled = isRotated,
+    resetEnabled = isResetEnabled,
     resetTestTag = ScramblerTestTags.CUBE_3D_RESET,
-    onResetClick = ::resetOrientation,
+    onResetClick = ::resetOrientationAndZoom,
     overlayHeader = overlayHeader,
     modifier = modifier,
     overlayTopPadding = overlayTopPadding,
@@ -401,21 +408,87 @@ internal fun Cube3DCanvas(
           .pointerInput(canvasSizePx, angleState) {
             if (canvasSizePx <= 0f) return@pointerInput
             val degreesPerPx = DRAG_DEGREES_PER_CANVAS_WIDTH / canvasSizePx
+            val touchSlop = viewConfiguration.touchSlop
             val velocityTracker = VelocityTracker()
-            var dragYaw = 0f
-            var dragPitch = 0f
-            var isFirstDragEvent = true
 
-            detectDragGestures(
-              onDragStart = {
-                cancelMotion()
-                velocityTracker.resetTracking()
-                dragYaw = yawAnim.value
-                dragPitch = pitchAnim.value
-                isFirstDragEvent = true
-              },
-              onDragCancel = { velocityTracker.resetTracking() },
-              onDragEnd = {
+            awaitEachGesture {
+              awaitFirstDown(requireUnconsumed = false)
+              cancelMotion()
+              velocityTracker.resetTracking()
+
+              var dragYaw = yawAnim.value
+              var dragPitch = pitchAnim.value
+              var dragZoom = zoomAnim.value
+              var totalPan = Offset.Zero
+              var gestureActive = false
+              var sawMultiTouch = false
+              var isFirstDragSample = true
+              var gestureCanceled = false
+
+              do {
+                val event = awaitPointerEvent()
+                val pressedChanges = event.changes.filter { it.pressed }
+                val pressedCount = pressedChanges.size
+                if (pressedCount == 0) break
+
+                if (event.changes.any { it.isConsumed }) {
+                  gestureCanceled = true
+                  break
+                }
+
+                val zoomChange = event.calculateZoom()
+                val panChange = event.calculatePan()
+
+                if (pressedCount >= 2) {
+                  sawMultiTouch = true
+                  isFirstDragSample = true
+                  velocityTracker.resetTracking()
+                  if (!gestureActive) {
+                    gestureActive = true
+                  }
+                } else if (!gestureActive) {
+                  totalPan += panChange
+                  if (totalPan.getDistance() > touchSlop || abs(zoomChange - 1f) > 0.01f) {
+                    gestureActive = true
+                  }
+                }
+
+                if (gestureActive) {
+                  if (pressedCount >= 2 && zoomChange.isFinite() && zoomChange > 0f) {
+                    dragZoom = clampCube3DZoom(dragZoom * zoomChange)
+                  }
+                  if (panChange != Offset.Zero) {
+                    if (pressedCount == 1 && !sawMultiTouch) {
+                      val active = pressedChanges.first()
+                      if (isFirstDragSample) {
+                        velocityTracker.addPosition(
+                          active.previousUptimeMillis,
+                          active.previousPosition,
+                        )
+                        isFirstDragSample = false
+                      }
+                      velocityTracker.addPosition(active.uptimeMillis, active.position)
+                    }
+                    dragYaw += panChange.x * degreesPerPx
+                    dragPitch = clampPitchDegrees(dragPitch + panChange.y * degreesPerPx)
+                  }
+                  angleState.update(dragYaw, dragPitch, dragZoom)
+                  motionJob?.cancel()
+                  motionJob = null
+                  coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    yawAnim.snapTo(dragYaw)
+                    pitchAnim.snapTo(dragPitch)
+                    zoomAnim.snapTo(dragZoom)
+                  }
+                  event.changes.forEach { change ->
+                    if (change.positionChanged() || pressedCount >= 2) {
+                      change.consume()
+                    }
+                  }
+                }
+              } while (true)
+
+              if (gestureActive && !gestureCanceled && !sawMultiTouch) {
                 val velocity = velocityTracker.calculateVelocity()
                 val yawVelocity =
                   (velocity.x * degreesPerPx)
@@ -439,28 +512,10 @@ internal fun Cube3DCanvas(
                     }
                   }
                 }
-              },
-              onDrag = { change, dragAmount ->
-                change.consume()
-                if (isFirstDragEvent) {
-                  velocityTracker.addPosition(change.previousUptimeMillis, change.previousPosition)
-                  isFirstDragEvent = false
-                }
-                velocityTracker.addPosition(change.uptimeMillis, change.position)
-
-                dragYaw += dragAmount.x * degreesPerPx
-                dragPitch = clampPitchDegrees(dragPitch + dragAmount.y * degreesPerPx)
-                angleState.update(dragYaw, dragPitch)
-                motionJob?.cancel()
-                motionJob = null
-                coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                  yawAnim.snapTo(dragYaw)
-                  pitchAnim.snapTo(dragPitch)
-                }
-              },
-            )
+              }
+            }
           }
-          .pointerInput(Unit) { detectTapGestures(onDoubleTap = { resetOrientation() }) }
+          .pointerInput(Unit) { detectTapGestures(onDoubleTap = { resetOrientationAndZoom() }) }
           .testTag(ScramblerTestTags.CUBE_3D)
           .semantics {
             contentDescription = description
@@ -490,10 +545,10 @@ internal fun Cube3DCanvas(
                   true
                 },
               )
-              if (isRotated) {
+              if (isResetEnabled) {
                 add(
                   CustomAccessibilityAction(resetLabel) {
-                    resetOrientation()
+                    resetOrientationAndZoom()
                     true
                   },
                 )

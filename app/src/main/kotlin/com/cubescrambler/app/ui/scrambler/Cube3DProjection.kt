@@ -10,6 +10,11 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 internal const val CUBE_3D_CAMERA_DISTANCE: Float = 5.0f
+internal const val CUBE_3D_MIN_ZOOM_CAMERA_DISTANCE: Float = 3.2f
+internal const val CUBE_3D_DEFAULT_ZOOM: Float = 1.0f
+internal const val CUBE_3D_MIN_ZOOM: Float = 0.6f
+internal const val CUBE_3D_MAX_ZOOM: Float = 4.0f
+internal const val CUBE_3D_ZOOM_EPSILON: Float = 0.01f
 internal const val CUBE_3D_DEFAULT_YAW_DEGREES: Float = -14f
 internal const val CUBE_3D_DEFAULT_PITCH_DEGREES: Float = 24f
 internal const val CUBE_3D_MIN_PITCH_DEGREES: Float = -90f
@@ -190,6 +195,48 @@ internal fun calculateCube3DFocalLength(
   val cornerRadiusSquared = 3f
   val cornerRadius = sqrt(cornerRadiusSquared)
   return usableRadius * sqrt(cameraDistance * cameraDistance - cornerRadiusSquared) / cornerRadius
+}
+
+/** Synchronized OpenGL camera distance and perspective focal length for a given zoom level. */
+internal data class Cube3DCameraParams(
+  val cameraDistance: Float,
+  val focalLengthPx: Float,
+)
+
+/**
+ * Clamps [zoom] to `[CUBE_3D_MIN_ZOOM, CUBE_3D_MAX_ZOOM]`, returning `1.0f` for non-finite input.
+ */
+internal fun clampCube3DZoom(zoom: Float): Float =
+  if (!zoom.isFinite()) CUBE_3D_DEFAULT_ZOOM else zoom.coerceIn(CUBE_3D_MIN_ZOOM, CUBE_3D_MAX_ZOOM)
+
+/** Returns `true` when [zoom] differs noticeably from `1.0f`. */
+internal fun isCube3DZoomed(zoom: Float): Boolean =
+  abs(clampCube3DZoom(zoom) - CUBE_3D_DEFAULT_ZOOM) > CUBE_3D_ZOOM_EPSILON
+
+/**
+ * Computes synchronized camera distance and focal length for [zoom], blending a gentle camera
+ * pull-in (`5.0f` -> `3.2f`) with focal length so close-ups gain natural bevel perspective while
+ * preserving exact magnification `zoom` at the cube center (`z = 0`).
+ */
+internal fun calculateCube3DCameraParams(
+  zoom: Float,
+  canvasSizePx: Float,
+  strokeMarginPx: Float = 0f,
+): Cube3DCameraParams {
+  val safeZoom = clampCube3DZoom(zoom)
+  val baseFocal =
+    calculateCube3DFocalLength(
+      canvasSizePx = canvasSizePx,
+      strokeMarginPx = strokeMarginPx,
+      cameraDistance = CUBE_3D_CAMERA_DISTANCE,
+    )
+  val pullInFraction =
+    ((safeZoom - CUBE_3D_DEFAULT_ZOOM) / (CUBE_3D_MAX_ZOOM - CUBE_3D_DEFAULT_ZOOM)).coerceIn(0f, 1f)
+  val cameraDistance =
+    CUBE_3D_CAMERA_DISTANCE +
+      (CUBE_3D_MIN_ZOOM_CAMERA_DISTANCE - CUBE_3D_CAMERA_DISTANCE) * pullInFraction
+  val focalLengthPx = baseFocal * safeZoom * (cameraDistance / CUBE_3D_CAMERA_DISTANCE)
+  return Cube3DCameraParams(cameraDistance = cameraDistance, focalLengthPx = focalLengthPx)
 }
 
 /**

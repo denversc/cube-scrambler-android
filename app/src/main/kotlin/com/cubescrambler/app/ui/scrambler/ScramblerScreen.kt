@@ -153,6 +153,7 @@ fun ScramblerScreenContent(
   val cube3DAngleState = rememberCube3DAngleState()
   val precomputedStates = remember(uiState.moves) { precomputeScrambleStates(uiState.moves) }
   var playbackStatus by remember { mutableStateOf(ScramblePlaybackStatus.IDLE) }
+  var stepDirection by remember { mutableStateOf<ScramblePlaybackStepDirection?>(null) }
   var playbackCursor by remember { mutableStateOf(ScramblePlaybackCursor()) }
   var playbackSpeed by remember { mutableStateOf(ScramblePlaybackSpeed.NORMAL) }
   val currentPlaybackSpeed by rememberUpdatedState(playbackSpeed)
@@ -166,21 +167,30 @@ fun ScramblerScreenContent(
       cube3DAngleState.reset()
     }
     playbackStatus = ScramblePlaybackStatus.IDLE
+    stepDirection = null
     playbackCursor = ScramblePlaybackCursor()
     playbackFrame = Cube3DPlaybackFrame.static(uiState.cubeState)
   }
 
-  LaunchedEffect(playbackStatus, uiState.generationId, uiState.moves, precomputedStates) {
-    if (playbackStatus != ScramblePlaybackStatus.PLAYING) return@LaunchedEffect
+  val isAnimating = playbackStatus == ScramblePlaybackStatus.PLAYING || stepDirection != null
+  LaunchedEffect(
+    playbackStatus,
+    stepDirection,
+    uiState.generationId,
+    uiState.moves,
+    precomputedStates,
+  ) {
+    if (!isAnimating) return@LaunchedEffect
     if (uiState.moves.isEmpty()) {
       playbackStatus = ScramblePlaybackStatus.IDLE
+      stepDirection = null
       playbackCursor = ScramblePlaybackCursor()
       playbackFrame = Cube3DPlaybackFrame.static(uiState.cubeState)
       return@LaunchedEffect
     }
 
     var lastFrameNanos = 0L
-    while (playbackStatus == ScramblePlaybackStatus.PLAYING) {
+    while (playbackStatus == ScramblePlaybackStatus.PLAYING || stepDirection != null) {
       withFrameNanos { frameNanos ->
         val rawDtMs =
           if (lastFrameNanos == 0L) 0f
@@ -188,6 +198,27 @@ fun ScramblerScreenContent(
         lastFrameNanos = frameNanos
         // Store elapsed time in nominal 1× ms so mid-turn speed toggles never jump.
         val scaledDtMs = rawDtMs * currentPlaybackSpeed.multiplier
+
+        val activeStep = stepDirection
+        if (activeStep != null) {
+          val result =
+            advanceStepAnimation(
+              cursor = playbackCursor,
+              moves = uiState.moves,
+              direction = activeStep,
+              scaledDtMs = scaledDtMs,
+            )
+          playbackCursor = result.cursor
+          stepDirection = result.stepDirection
+          playbackFrame =
+            playbackFrameForCursor(
+              cursor = result.cursor,
+              moves = uiState.moves,
+              precomputedStates = precomputedStates,
+              finalState = uiState.cubeState,
+            )
+          return@withFrameNanos
+        }
 
         var moveIndex = playbackCursor.moveIndex
         var elapsedMs = playbackCursor.elapsedMs
@@ -253,6 +284,7 @@ fun ScramblerScreenContent(
 
         // Finished playing all moves: return cleanly to final scrambled state.
         playbackStatus = ScramblePlaybackStatus.IDLE
+        stepDirection = null
         playbackCursor = ScramblePlaybackCursor()
         playbackFrame = Cube3DPlaybackFrame.static(uiState.cubeState)
       }
@@ -260,12 +292,13 @@ fun ScramblerScreenContent(
   }
 
   val onPlayPauseClick: () -> Unit = {
-    when (playbackStatus) {
-      ScramblePlaybackStatus.IDLE -> {
+    when {
+      playbackStatus == ScramblePlaybackStatus.IDLE -> {
         if (uiState.moves.isNotEmpty()) {
           val startCursor =
             ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 0f, inSolvedHold = true)
           playbackCursor = startCursor
+          stepDirection = null
           playbackFrame =
             playbackFrameForCursor(
               cursor = startCursor,
@@ -276,8 +309,11 @@ fun ScramblerScreenContent(
           playbackStatus = ScramblePlaybackStatus.PLAYING
         }
       }
-      ScramblePlaybackStatus.PLAYING -> playbackStatus = ScramblePlaybackStatus.PAUSED
-      ScramblePlaybackStatus.PAUSED -> {
+      isAnimating -> {
+        stepDirection = null
+        playbackStatus = ScramblePlaybackStatus.PAUSED
+      }
+      else -> {
         if (playbackCursor.moveIndex >= uiState.moves.size && uiState.moves.isNotEmpty()) {
           val startCursor =
             ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 0f, inSolvedHold = true)
@@ -290,18 +326,20 @@ fun ScramblerScreenContent(
               finalState = uiState.cubeState,
             )
         }
+        stepDirection = null
         playbackStatus = ScramblePlaybackStatus.PLAYING
       }
     }
   }
 
   val onStepBackClick: () -> Unit = {
-    val nextCursor = stepPlaybackBack(playbackCursor)
+    val result = startStepBack(playbackCursor, uiState.moves, stepDirection)
     playbackStatus = ScramblePlaybackStatus.PAUSED
-    playbackCursor = nextCursor
+    playbackCursor = result.cursor
+    stepDirection = result.stepDirection
     playbackFrame =
       playbackFrameForCursor(
-        cursor = nextCursor,
+        cursor = result.cursor,
         moves = uiState.moves,
         precomputedStates = precomputedStates,
         finalState = uiState.cubeState,
@@ -309,12 +347,13 @@ fun ScramblerScreenContent(
   }
 
   val onStepForwardClick: () -> Unit = {
-    val nextCursor = stepPlaybackForward(playbackCursor, uiState.moves.size)
+    val result = startStepForward(playbackCursor, uiState.moves, stepDirection)
     playbackStatus = ScramblePlaybackStatus.PAUSED
-    playbackCursor = nextCursor
+    playbackCursor = result.cursor
+    stepDirection = result.stepDirection
     playbackFrame =
       playbackFrameForCursor(
-        cursor = nextCursor,
+        cursor = result.cursor,
         moves = uiState.moves,
         precomputedStates = precomputedStates,
         finalState = uiState.cubeState,
@@ -325,9 +364,14 @@ fun ScramblerScreenContent(
 
   val onStopClick: () -> Unit = {
     playbackStatus = ScramblePlaybackStatus.IDLE
+    stepDirection = null
     playbackCursor = ScramblePlaybackCursor()
     playbackFrame = Cube3DPlaybackFrame.static(uiState.cubeState)
   }
+
+  // Expose PLAYING to child buttons while a single-move step animates so Play/Pause shows Pause.
+  val effectivePlaybackStatus =
+    if (stepDirection != null) ScramblePlaybackStatus.PLAYING else playbackStatus
 
   val activeMoveIndex =
     if (playbackStatus != ScramblePlaybackStatus.IDLE) playbackFrame.activeMoveIndex else null
@@ -335,10 +379,10 @@ fun ScramblerScreenContent(
   val bottomAction: @Composable () -> Unit = {
     if (playbackStatus != ScramblePlaybackStatus.IDLE) {
       PlaybackControlsBar(
-        playbackStatus = playbackStatus,
+        playbackStatus = effectivePlaybackStatus,
         playbackSpeed = playbackSpeed,
-        canStepBack = canStepPlaybackBack(playbackCursor),
-        canStepForward = canStepPlaybackForward(playbackCursor, uiState.moves.size),
+        canStepBack = canStepPlaybackBack(playbackCursor, uiState.moves, stepDirection),
+        canStepForward = canStepPlaybackForward(playbackCursor, uiState.moves, stepDirection),
         onSpeedClick = onSpeedClick,
         onStepBackClick = onStepBackClick,
         onPlayPauseClick = onPlayPauseClick,
@@ -357,7 +401,7 @@ fun ScramblerScreenContent(
         uiState = uiState,
         cube3DAngleState = cube3DAngleState,
         playbackFrame = playbackFrame,
-        playbackStatus = playbackStatus,
+        playbackStatus = effectivePlaybackStatus,
         activeMoveIndex = activeMoveIndex,
         onPlayPauseClick = onPlayPauseClick,
         isDarkTheme = isDarkTheme,
@@ -369,7 +413,7 @@ fun ScramblerScreenContent(
         uiState = uiState,
         cube3DAngleState = cube3DAngleState,
         playbackFrame = playbackFrame,
-        playbackStatus = playbackStatus,
+        playbackStatus = effectivePlaybackStatus,
         activeMoveIndex = activeMoveIndex,
         onPlayPauseClick = onPlayPauseClick,
         isDarkTheme = isDarkTheme,
@@ -821,7 +865,7 @@ private fun PlaybackControlsBar(
       onClick = onSpeedClick,
       contentPadding = PaddingValues(horizontal = 8.dp),
       modifier =
-        Modifier.widthIn(min = 54.dp)
+        Modifier.widthIn(min = 64.dp)
           .heightIn(min = 48.dp)
           .semantics { contentDescription = speedCd }
           .testTag(ScramblerTestTags.PLAYBACK_SPEED),

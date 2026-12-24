@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -95,6 +97,10 @@ private const val MOVES_PER_ROW = 5
 
 private val WIDE_LANDSCAPE_MIN_WIDTH = 560.dp
 private val COMPACT_LANDSCAPE_MAX_HEIGHT = 260.dp
+private val PORTRAIT_CARD_GAP = 12.dp
+private val PORTRAIT_SCROLL_TOP_PADDING = 8.dp
+private val PORTRAIT_SCROLL_BOTTOM_PADDING = 4.dp
+private val MIN_PORTRAIT_CUBE_HEIGHT = 100.dp
 private val COMPACT_CARD_INNER_WIDTH = 300.dp
 private val WIDE_CARD_INNER_WIDTH = 420.dp
 private val CardShape = RoundedCornerShape(16.dp)
@@ -157,6 +163,21 @@ fun ScramblerScreenContent(
   }
 }
 
+private enum class PortraitScramblerSlot {
+  SCRAMBLE,
+  CUBE,
+}
+
+private fun cubeCardVerticalPadding(
+  cubeViewMode: ScramblerCubeViewMode,
+  basePadding: Dp,
+): Dp =
+  when (cubeViewMode) {
+    ScramblerCubeViewMode.CUBE_3D -> minOf(basePadding, 4.dp)
+    ScramblerCubeViewMode.SINGLE_FACE -> minOf(basePadding, 8.dp)
+    ScramblerCubeViewMode.NET -> basePadding
+  }
+
 @Composable
 private fun PortraitScramblerLayout(
   uiState: ScramblerUiState,
@@ -164,30 +185,60 @@ private fun PortraitScramblerLayout(
   isDarkTheme: Boolean,
   onGenerateNewScramble: () -> Unit,
 ) {
+  val cardVerticalPadding = cubeCardVerticalPadding(uiState.cubeViewMode, 10.dp)
   Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-    Column(
-      modifier =
-        Modifier.weight(1f)
-          .fillMaxWidth()
-          .verticalScroll(rememberScrollState())
-          .padding(vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-      ScrambleCard(
-        moves = uiState.moves,
-        generationId = uiState.generationId,
-        textScale = uiState.textScale,
-        isDarkTheme = isDarkTheme,
-      )
-      CubeNetCard(
-        cubeState = uiState.cubeState,
-        generationId = uiState.generationId,
-        cubeScale = uiState.cubeScale,
-        cubeViewMode = uiState.cubeViewMode,
-        cube3DAngleState = cube3DAngleState,
-        isDarkTheme = isDarkTheme,
-      )
+    BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+      val viewportHeight = maxHeight
+      Box(
+        modifier =
+          Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(top = PORTRAIT_SCROLL_TOP_PADDING, bottom = PORTRAIT_SCROLL_BOTTOM_PADDING),
+      ) {
+        SubcomposeLayout(modifier = Modifier.fillMaxWidth()) { constraints ->
+          val looseConstraints = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+          val scramblePlaceables =
+            subcompose(PortraitScramblerSlot.SCRAMBLE) {
+                ScrambleCard(
+                  moves = uiState.moves,
+                  generationId = uiState.generationId,
+                  textScale = uiState.textScale,
+                  isDarkTheme = isDarkTheme,
+                )
+              }
+              .map { it.measure(looseConstraints) }
+          val scrambleHeight = scramblePlaceables.maxOfOrNull { it.height } ?: 0
+          val gapPx = PORTRAIT_CARD_GAP.roundToPx()
+          val reservedHeight =
+            PORTRAIT_SCROLL_TOP_PADDING +
+              PORTRAIT_SCROLL_BOTTOM_PADDING +
+              scrambleHeight.toDp() +
+              PORTRAIT_CARD_GAP +
+              cardVerticalPadding * 2
+          val cubeAvailableHeight =
+            (viewportHeight - reservedHeight).coerceAtLeast(MIN_PORTRAIT_CUBE_HEIGHT)
+
+          val cubePlaceables =
+            subcompose(PortraitScramblerSlot.CUBE) {
+                CubeNetCard(
+                  cubeState = uiState.cubeState,
+                  generationId = uiState.generationId,
+                  cubeScale = uiState.cubeScale,
+                  cubeViewMode = uiState.cubeViewMode,
+                  cube3DAngleState = cube3DAngleState,
+                  isDarkTheme = isDarkTheme,
+                  verticalPadding = cardVerticalPadding,
+                  availableHeight = cubeAvailableHeight,
+                )
+              }
+              .map { it.measure(looseConstraints) }
+          val cubeHeight = cubePlaceables.maxOfOrNull { it.height } ?: 0
+          layout(width = constraints.maxWidth, height = scrambleHeight + gapPx + cubeHeight) {
+            scramblePlaceables.forEach { it.placeRelative(0, 0) }
+            cubePlaceables.forEach { it.placeRelative(0, scrambleHeight + gapPx) }
+          }
+        }
+      }
     }
     Box(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp)) {
       GenerateScrambleButton(onClick = onGenerateNewScramble)
@@ -206,7 +257,9 @@ private fun LandscapeScramblerLayout(
   val isCompactHeight = availableHeight < COMPACT_LANDSCAPE_MAX_HEIGHT
   val verticalPadding = if (isCompactHeight) 8.dp else 16.dp
   val paneHeight = (availableHeight - verticalPadding * 2).coerceAtLeast(0.dp)
-  val cubeCardVerticalPadding = if (isCompactHeight) 10.dp else 20.dp
+  val baseCubeCardVerticalPadding = if (isCompactHeight) 10.dp else 20.dp
+  val cubeCardVerticalPadding =
+    cubeCardVerticalPadding(uiState.cubeViewMode, baseCubeCardVerticalPadding)
   val cubeAvailableHeight = (paneHeight - cubeCardVerticalPadding * 2).coerceAtLeast(0.dp)
 
   Row(

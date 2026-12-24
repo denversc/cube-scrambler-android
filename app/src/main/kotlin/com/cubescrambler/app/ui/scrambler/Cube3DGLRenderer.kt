@@ -140,6 +140,7 @@ void main() {
 internal data class Cube3DRenderState(
   val yawDegrees: Float = 0f,
   val pitchDegrees: Float = 0f,
+  val zoomFactor: Float = 1f,
   val backgroundColor: Color = Color.White,
   val plasticColor: Color = Color(0xFF1F2328),
   val coreColor: Color = Color(0xFF0A0C10),
@@ -151,6 +152,7 @@ internal data class Cube3DRenderState(
     if (other !is Cube3DRenderState) return false
     return yawDegrees == other.yawDegrees &&
       pitchDegrees == other.pitchDegrees &&
+      zoomFactor == other.zoomFactor &&
       backgroundColor == other.backgroundColor &&
       plasticColor == other.plasticColor &&
       coreColor == other.coreColor &&
@@ -161,6 +163,7 @@ internal data class Cube3DRenderState(
   override fun hashCode(): Int {
     var result = yawDegrees.hashCode()
     result = 31 * result + pitchDegrees.hashCode()
+    result = 31 * result + zoomFactor.hashCode()
     result = 31 * result + backgroundColor.hashCode()
     result = 31 * result + plasticColor.hashCode()
     result = 31 * result + coreColor.hashCode()
@@ -412,7 +415,7 @@ internal class Cube3DGLRenderer(
         canvasSizePx = sizePx,
         strokeMarginPx = marginPx,
         cameraDistance = CUBE_3D_CAMERA_DISTANCE,
-      )
+      ) * renderState.zoomFactor.coerceAtLeast(0.1f)
     Matrix.setIdentityM(projectionMatrix, 0)
     projectionMatrix[0] = focalPx / halfWidth
     projectionMatrix[5] = focalPx / halfHeight

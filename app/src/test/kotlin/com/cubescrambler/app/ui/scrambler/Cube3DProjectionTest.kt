@@ -308,4 +308,55 @@ class Cube3DProjectionTest {
       reservedHeaderHeight = 0.dp,
     ) shouldBe 131.dp
   }
+
+  @Test
+  fun calculateCube3DZoomFactorScalesPastViewportBoundsUpTo900Percent() {
+    calculateCube3DZoomFactor(cubeScale = 50, canvasSize = 130.dp) shouldBe (1f plusOrMinus 1e-4f)
+    calculateCube3DZoomFactor(cubeScale = 100, canvasSize = 260.dp) shouldBe (1f plusOrMinus 1e-4f)
+    calculateCube3DZoomFactor(cubeScale = 200, canvasSize = 260.dp) shouldBe (2f plusOrMinus 1e-4f)
+    calculateCube3DZoomFactor(cubeScale = 900, canvasSize = 260.dp) shouldBe (9f plusOrMinus 1e-4f)
+    calculateCube3DZoomFactor(cubeScale = 1200, canvasSize = 260.dp) shouldBe (9f plusOrMinus 1e-4f)
+    calculateCube3DZoomFactor(cubeScale = 900, canvasSize = 300.dp) shouldBe
+      ((260f * 9f / 300f) plusOrMinus 1e-4f)
+    calculateCube3DZoomFactor(cubeScale = 900, canvasSize = 0.dp) shouldBe 1f
+  }
+
+  @Test
+  fun defaultTiltedPoseRevealsTopPeekAndResetsToHomeAngles() {
+    val solved = CubeState.solved()
+    val faces =
+      projectVisibleCubeFaces(
+        cubeState = solved,
+        yawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
+        pitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+        canvasSizePx = 260f,
+      )
+    faces.map { it.face } shouldContainExactlyInAnyOrder listOf(Face.FRONT, Face.UP, Face.RIGHT)
+
+    isCube3DRotated(
+        yawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
+        pitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+        homeYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
+        homePitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+      )
+      .shouldBeFalse()
+    isCube3DRotated(
+        yawDegrees = 0f,
+        pitchDegrees = 0f,
+        homeYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
+        homePitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+      )
+      .shouldBeTrue()
+
+    val state =
+      Cube3DAngleState(
+        initialYawDegrees = 40f,
+        initialPitchDegrees = -20f,
+        defaultYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
+        defaultPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+      )
+    state.reset()
+    state.yawDegrees shouldBe (CUBE_3D_DEFAULT_YAW_DEGREES plusOrMinus 1e-4f)
+    state.pitchDegrees shouldBe (CUBE_3D_DEFAULT_PITCH_DEGREES plusOrMinus 1e-4f)
+  }
 }

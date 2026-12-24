@@ -10,6 +10,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 internal const val CUBE_3D_CAMERA_DISTANCE: Float = 5.0f
+internal const val CUBE_3D_DEFAULT_YAW_DEGREES: Float = -14f
+internal const val CUBE_3D_DEFAULT_PITCH_DEGREES: Float = 24f
 internal const val CUBE_3D_MIN_PITCH_DEGREES: Float = -90f
 internal const val CUBE_3D_MAX_PITCH_DEGREES: Float = 90f
 internal const val CUBE_3D_ROTATED_EPSILON_DEGREES: Float = 0.5f
@@ -161,10 +163,18 @@ internal fun normalizeYawDegrees(yawDegrees: Float): Float {
 internal fun clampPitchDegrees(pitchDegrees: Float): Float =
   pitchDegrees.coerceIn(CUBE_3D_MIN_PITCH_DEGREES, CUBE_3D_MAX_PITCH_DEGREES)
 
-/** Returns `true` when the cube is rotated noticeably away from canonical front (`0°, 0°`). */
-internal fun isCube3DRotated(yawDegrees: Float, pitchDegrees: Float): Boolean =
-  abs(normalizeYawDegrees(yawDegrees)) > CUBE_3D_ROTATED_EPSILON_DEGREES ||
-    abs(pitchDegrees) > CUBE_3D_ROTATED_EPSILON_DEGREES
+/**
+ * Returns `true` when the cube is rotated noticeably away from ([homeYawDegrees],
+ * [homePitchDegrees]).
+ */
+internal fun isCube3DRotated(
+  yawDegrees: Float,
+  pitchDegrees: Float,
+  homeYawDegrees: Float = 0f,
+  homePitchDegrees: Float = 0f,
+): Boolean =
+  abs(normalizeYawDegrees(yawDegrees - homeYawDegrees)) > CUBE_3D_ROTATED_EPSILON_DEGREES ||
+    abs(pitchDegrees - homePitchDegrees) > CUBE_3D_ROTATED_EPSILON_DEGREES
 
 /**
  * Computes the perspective focal length so the cube's circumscribed sphere (radius `sqrt(3)`) stays

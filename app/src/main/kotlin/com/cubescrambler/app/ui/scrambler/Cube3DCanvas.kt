@@ -75,6 +75,8 @@ private val DarkCoreColor: Color = Color(0xFF050608)
 internal class Cube3DAngleState(
   initialYawDegrees: Float = 0f,
   initialPitchDegrees: Float = 0f,
+  private val defaultYawDegrees: Float = 0f,
+  private val defaultPitchDegrees: Float = 0f,
 ) {
   var yawDegrees: Float = normalizeYawDegrees(initialYawDegrees)
     private set
@@ -88,27 +90,51 @@ internal class Cube3DAngleState(
   }
 
   fun reset() {
-    yawDegrees = 0f
-    pitchDegrees = 0f
+    yawDegrees = normalizeYawDegrees(defaultYawDegrees)
+    pitchDegrees = clampPitchDegrees(defaultPitchDegrees)
   }
 
   companion object {
-    val Saver: Saver<Cube3DAngleState, Any> =
+    fun saver(
+      defaultYawDegrees: Float = 0f,
+      defaultPitchDegrees: Float = 0f,
+    ): Saver<Cube3DAngleState, Any> =
       listSaver(
         save = { state -> listOf(state.yawDegrees, state.pitchDegrees) },
-        restore = { saved -> Cube3DAngleState(saved[0], saved[1]) },
+        restore = { saved ->
+          Cube3DAngleState(
+            initialYawDegrees = saved[0],
+            initialPitchDegrees = saved[1],
+            defaultYawDegrees = defaultYawDegrees,
+            defaultPitchDegrees = defaultPitchDegrees,
+          )
+        },
       )
+
+    val Saver: Saver<Cube3DAngleState, Any> = saver()
   }
 }
 
 @Composable
 internal fun rememberCube3DAngleState(): Cube3DAngleState =
-  rememberSaveable(saver = Cube3DAngleState.Saver) { Cube3DAngleState() }
+  rememberSaveable(
+    saver =
+      Cube3DAngleState.saver(
+        defaultYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
+        defaultPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+      ),
+  ) {
+    Cube3DAngleState(
+      initialYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
+      initialPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+      defaultYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
+      defaultPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+    )
+  }
 
 /**
  * Computes the square canvas size for the 3D cube at [cubeScale], matched to a `260.dp` base at
- * 100% and clamped to the enclosing card bounds so rotating corners never clip or trigger
- * scrolling.
+ * 100% and clamped to the enclosing card bounds so the viewport never triggers scrolling.
  */
 internal fun calculateCube3DCanvasSize(
   availableWidth: Dp,
@@ -116,7 +142,8 @@ internal fun calculateCube3DCanvasSize(
   cubeScale: Int,
   reservedHeaderHeight: Dp = CUBE_HEADER_DEFAULT_STACKED_HEIGHT,
 ): Dp {
-  val userScale = cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
+  val userScale =
+    cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCRAMBLER_CUBE_SCALE) / 100f
   val widthBound = if (availableWidth > 0.dp) availableWidth else BASE_CANVAS_SIZE
   val heightBound =
     if (availableHeight != Dp.Unspecified && availableHeight > 0.dp) {
@@ -130,10 +157,25 @@ internal fun calculateCube3DCanvasSize(
 }
 
 /**
+ * Computes the extra OpenGL perspective zoom multiplier applied once [cubeScale] grows past the
+ * clamped [canvasSize], enabling true zoom up to [AppSettings.MAX_SCRAMBLER_CUBE_SCALE] (900%).
+ */
+internal fun calculateCube3DZoomFactor(
+  cubeScale: Int,
+  canvasSize: Dp,
+): Float {
+  if (canvasSize <= 0.dp) return 1f
+  val userScale =
+    cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCRAMBLER_CUBE_SCALE) / 100f
+  val desiredSize = BASE_CANVAS_SIZE * userScale
+  return (desiredSize / canvasSize).coerceAtLeast(1f)
+}
+
+/**
  * Renders [cubeState] as a 3D cube composed of 27 beveled cubies with subtle internal gaps, an
  * opaque inner core, and slightly raised rounded stickers using an OpenGL ES 3.0 [GLSurfaceView].
- * Supports turntable orbit dragging with inertia, Blinn-Phong satin/glossy shading, and reset to
- * canonical WCA front (green front, white up) via button or double-tap.
+ * Supports turntable orbit dragging with inertia, Blinn-Phong satin/glossy shading, telephoto zoom
+ * up to 900%, and reset to the default tilted peek orientation via button or double-tap.
  */
 @Composable
 internal fun Cube3DCanvas(
@@ -171,7 +213,14 @@ internal fun Cube3DCanvas(
   }
 
   val isRotated by remember {
-    derivedStateOf { isCube3DRotated(yawAnim.value, pitchAnim.value) }
+    derivedStateOf {
+      isCube3DRotated(
+        yawDegrees = yawAnim.value,
+        pitchDegrees = pitchAnim.value,
+        homeYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
+        homePitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+      )
+    }
   }
 
   fun cancelMotion() {
@@ -188,10 +237,12 @@ internal fun Cube3DCanvas(
   fun resetOrientation() {
     motionJob?.cancel()
     motionJob = coroutineScope.launch {
-      val shortestYaw = normalizeYawDegrees(yawAnim.value)
+      val shortestYaw =
+        CUBE_3D_DEFAULT_YAW_DEGREES +
+          normalizeYawDegrees(yawAnim.value - CUBE_3D_DEFAULT_YAW_DEGREES)
       yawAnim.snapTo(shortestYaw)
-      launch { yawAnim.animateTo(0f, settleSpring) }
-      launch { pitchAnim.animateTo(0f, settleSpring) }
+      launch { yawAnim.animateTo(CUBE_3D_DEFAULT_YAW_DEGREES, settleSpring) }
+      launch { pitchAnim.animateTo(CUBE_3D_DEFAULT_PITCH_DEGREES, settleSpring) }
     }
   }
 
@@ -282,6 +333,11 @@ internal fun Cube3DCanvas(
     }
   }
 
+  val zoomFactor =
+    remember(cubeScale, canvasSize) {
+      calculateCube3DZoomFactor(cubeScale = cubeScale, canvasSize = canvasSize)
+    }
+
   LaunchedEffect(
     yawAnim,
     pitchAnim,
@@ -293,6 +349,7 @@ internal fun Cube3DCanvas(
     coreColor,
     isDarkTheme,
     strokeMarginPx,
+    zoomFactor,
   ) {
     snapshotFlow { yawAnim.value to pitchAnim.value }
       .collect { (yaw, pitch) ->
@@ -301,6 +358,7 @@ internal fun Cube3DCanvas(
             Cube3DRenderState(
               yawDegrees = yaw,
               pitchDegrees = pitch,
+              zoomFactor = zoomFactor,
               backgroundColor = backgroundColor,
               plasticColor = plasticColor,
               coreColor = coreColor,

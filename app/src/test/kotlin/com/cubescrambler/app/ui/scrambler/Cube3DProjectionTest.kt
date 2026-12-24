@@ -313,9 +313,9 @@ class Cube3DProjectionTest {
   fun clampAndDetectCube3DZoomRespectsBoundsAndNonFiniteValues() {
     clampCube3DZoom(Float.NaN) shouldBe CUBE_3D_DEFAULT_ZOOM
     clampCube3DZoom(Float.POSITIVE_INFINITY) shouldBe CUBE_3D_DEFAULT_ZOOM
-    clampCube3DZoom(0.2f) shouldBe CUBE_3D_MIN_ZOOM
+    clampCube3DZoom(CUBE_3D_MIN_ZOOM - 0.1f) shouldBe CUBE_3D_MIN_ZOOM
     clampCube3DZoom(1.0f) shouldBe 1.0f
-    clampCube3DZoom(9.0f) shouldBe CUBE_3D_MAX_ZOOM
+    clampCube3DZoom(CUBE_3D_MAX_ZOOM + 5.0f) shouldBe CUBE_3D_MAX_ZOOM
 
     isCube3DZoomed(1.0f).shouldBeFalse()
     isCube3DZoomed(1.005f).shouldBeFalse()

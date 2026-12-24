@@ -12,8 +12,8 @@ import kotlin.math.sqrt
 internal const val CUBE_3D_CAMERA_DISTANCE: Float = 5.0f
 internal const val CUBE_3D_MIN_ZOOM_CAMERA_DISTANCE: Float = 3.2f
 internal const val CUBE_3D_DEFAULT_ZOOM: Float = 1.0f
-internal const val CUBE_3D_MIN_ZOOM: Float = 0.6f
-internal const val CUBE_3D_MAX_ZOOM: Float = 4.0f
+internal const val CUBE_3D_MIN_ZOOM: Float = 0.15f
+internal const val CUBE_3D_MAX_ZOOM: Float = 10.0f
 internal const val CUBE_3D_ZOOM_EPSILON: Float = 0.01f
 internal const val CUBE_3D_DEFAULT_YAW_DEGREES: Float = -14f
 internal const val CUBE_3D_DEFAULT_PITCH_DEGREES: Float = 24f

@@ -187,7 +187,7 @@ internal fun calculateCube3DCanvasSize(
 /**
  * Renders [cubeState] as a 3D cube composed of 27 beveled cubies with subtle internal gaps, an
  * opaque inner core, and slightly raised rounded stickers using an OpenGL ES 3.0 [GLSurfaceView].
- * Ignores the Settings cube size slider in favor of direct pinch-to-zoom (`0.6x`–`4.0x`) with a
+ * Ignores the Settings cube size slider in favor of direct pinch-to-zoom (`0.15x`–`10.0x`) with a
  * blended camera pull-in/FOV curve. Double-tap or the reset button smoothly resets both orientation
  * and zoom back to the default tilted peek pose.
  */

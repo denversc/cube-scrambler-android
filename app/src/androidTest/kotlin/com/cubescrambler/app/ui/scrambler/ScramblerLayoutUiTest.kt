@@ -47,7 +47,6 @@ class ScramblerLayoutUiTest {
     val container = boundsOf(CONTAINER_TAG)
     val scrambleCard = boundsOf(ScramblerTestTags.SCRAMBLE_CARD)
     val scrambleText = boundsOf(ScramblerTestTags.SCRAMBLE_TEXT)
-    val copyButton = boundsOf(ScramblerTestTags.COPY_BUTTON)
     val generateButton = boundsOf(ScramblerTestTags.GENERATE_BUTTON)
     val cubeNetCard = boundsOf(ScramblerTestTags.CUBE_NET_CARD)
     val cubeNet = boundsOf(ScramblerTestTags.CUBE_NET)
@@ -60,7 +59,6 @@ class ScramblerLayoutUiTest {
     // No clipping outside the landscape viewport or enclosing cards.
     scrambleCard.assertContainedIn(container)
     scrambleText.assertContainedIn(scrambleCard)
-    copyButton.assertContainedIn(scrambleCard)
     generateButton.assertContainedIn(container)
     cubeNetCard.assertContainedIn(container)
     cubeNet.assertContainedIn(cubeNetCard)
@@ -73,7 +71,6 @@ class ScramblerLayoutUiTest {
     val container = boundsOf(CONTAINER_TAG)
     val scrambleCard = boundsOf(ScramblerTestTags.SCRAMBLE_CARD)
     val scrambleText = boundsOf(ScramblerTestTags.SCRAMBLE_TEXT)
-    val copyButton = boundsOf(ScramblerTestTags.COPY_BUTTON)
     val generateButtonInitial = boundsOf(ScramblerTestTags.GENERATE_BUTTON)
     val cubeNetCard = boundsOf(ScramblerTestTags.CUBE_NET_CARD)
     val cubeNet = boundsOf(ScramblerTestTags.CUBE_NET)
@@ -85,7 +82,6 @@ class ScramblerLayoutUiTest {
 
     scrambleCard.assertContainedHorizontallyIn(container)
     scrambleText.assertContainedIn(scrambleCard)
-    copyButton.assertContainedIn(scrambleCard)
     generateButtonInitial.assertContainedHorizontallyIn(container)
     cubeNetCard.assertContainedIn(container)
     cubeNet.assertContainedIn(cubeNetCard)

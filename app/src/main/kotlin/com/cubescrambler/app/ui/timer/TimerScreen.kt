@@ -1,14 +1,7 @@
 package com.cubescrambler.app.ui.timer
 
-import android.content.ClipData
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,14 +19,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,18 +30,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -78,10 +61,8 @@ import com.cubescrambler.app.R
 import com.cubescrambler.app.data.TimerLayout
 import com.cubescrambler.app.data.TimerRotation
 import com.cubescrambler.app.data.TimerStartMode
-import com.cubescrambler.app.ui.theme.CopyFeedbackDefaults
-import kotlinx.coroutines.delay
+import com.cubescrambler.app.ui.components.CopyPayload
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 
 /** Test tags exposed by the Timer screen and its subcomponents. */
 object TimerTestTags {
@@ -93,7 +74,6 @@ object TimerTestTags {
   const val LED_RUNNING: String = "timer_led_running"
   const val DIGITS: String = "timer_digits"
   const val COPY_BUTTON: String = "timer_copy_button"
-  const val COPY_SLOT: String = "timer_copy_slot"
   const val LEFT_PAD: String = "timer_left_pad"
   const val RIGHT_PAD: String = "timer_right_pad"
   const val MINIMAL_SURFACE: String = "timer_minimal_surface"
@@ -114,7 +94,7 @@ private const val WIDE_DISPLAY_WEIGHT = 0.44f
 private val StageOuterPadding = 12.dp
 private val DeckElementGap = 12.dp
 private val CenterDisplayGap = 16.dp
-private val CopySlotHeight = 48.dp
+private val MinimalHintSlotHeight = 48.dp
 private val ExitFullscreenButtonSize = 48.dp
 
 /** Stateful Solve Timer destination wired to [TimerViewModel]. */
@@ -125,20 +105,27 @@ fun TimerScreen(
   isFullscreen: Boolean,
   onExitFullscreen: () -> Unit,
   onChromeHiddenChanged: (Boolean) -> Unit,
+  onCopyPayloadChanged: (CopyPayload?) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val view = LocalView.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val currentOnChromeHiddenChanged by rememberUpdatedState(onChromeHiddenChanged)
+  val currentOnCopyPayloadChanged by rememberUpdatedState(onCopyPayloadChanged)
 
   LaunchedEffect(uiState.isChromeHidden) {
     currentOnChromeHiddenChanged(uiState.isChromeHidden)
   }
 
-  DisposableEffect(Unit) {
-    onDispose { currentOnChromeHiddenChanged(false) }
+  LaunchedEffect(uiState.stoppedDisplayText, uiState.solveId) {
+    val stopped = uiState.stoppedDisplayText
+    currentOnCopyPayloadChanged(
+      if (stopped != null) CopyPayload(text = stopped, resetKey = uiState.solveId) else null,
+    )
   }
+
+  DisposableEffect(Unit) { onDispose { currentOnChromeHiddenChanged(false) } }
 
   DisposableEffect(uiState.keepScreenOn, view) {
     val previousKeepScreenOn = view.keepScreenOn
@@ -453,8 +440,7 @@ private fun MinimalDeck(
           .semantics { contentDescription = surfaceDescription }
           .testTag(TimerTestTags.MINIMAL_SURFACE),
     )
-    // Placed as a sibling above the touch canvas so tapping the visible Copy button captures the
-    // event without firing onDeckPointerDown, while touches on LEDs/digits fall through.
+    // Placed as a sibling above the touch canvas so touches on LEDs, digits, and hint fall through.
     TimerCenterDisplay(
       uiState = uiState,
       displayTextFlow = displayTextFlow,
@@ -486,34 +472,29 @@ private fun TimerCenterDisplay(
       modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
     )
 
-    Box(
-      modifier = Modifier.height(CopySlotHeight).testTag(TimerTestTags.COPY_SLOT),
-      contentAlignment = Alignment.Center,
-    ) {
-      val stoppedDisplayText = uiState.stoppedDisplayText
-      if (stoppedDisplayText != null) {
-        CopyTimeButton(
-          formattedTime = stoppedDisplayText,
-          solveId = uiState.solveId,
-          isDarkTheme = isDarkTheme,
-        )
-      } else if (showMinimalHint) {
-        Text(
-          text =
-            stringResource(
-              when (uiState.startMode) {
-                TimerStartMode.HOLD -> R.string.timer_hint_hold
-                TimerStartMode.INSTANT -> R.string.timer_hint_tap
-              },
-            ),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          textAlign = TextAlign.Center,
-          maxLines = 1,
-          softWrap = false,
-          overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.testTag(TimerTestTags.MINIMAL_HINT),
-        )
+    if (uiState.layout == TimerLayout.MINIMAL) {
+      Box(
+        modifier = Modifier.height(MinimalHintSlotHeight),
+        contentAlignment = Alignment.Center,
+      ) {
+        if (showMinimalHint) {
+          Text(
+            text =
+              stringResource(
+                when (uiState.startMode) {
+                  TimerStartMode.HOLD -> R.string.timer_hint_hold
+                  TimerStartMode.INSTANT -> R.string.timer_hint_tap
+                },
+              ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag(TimerTestTags.MINIMAL_HINT),
+          )
+        }
       }
     }
   }
@@ -621,75 +602,6 @@ private fun AutoSizeTimerDigits(
         softWrap = false,
         modifier = Modifier.testTag(TimerTestTags.DIGITS),
       )
-    }
-  }
-}
-
-@Composable
-private fun CopyTimeButton(
-  formattedTime: String,
-  solveId: Long,
-  isDarkTheme: Boolean,
-) {
-  val clipboard = LocalClipboard.current
-  val coroutineScope = rememberCoroutineScope()
-  val clipLabel = stringResource(R.string.timer_clip_label)
-  var copyTrigger by remember(solveId, formattedTime) { mutableIntStateOf(0) }
-  val copied = copyTrigger > 0
-
-  LaunchedEffect(copyTrigger, solveId, formattedTime) {
-    if (copyTrigger > 0) {
-      delay(CopyFeedbackDefaults.DURATION_MILLIS)
-      copyTrigger = 0
-    }
-  }
-
-  val copiedTint =
-    if (isDarkTheme) CopyFeedbackDefaults.DarkTint else CopyFeedbackDefaults.LightTint
-  val copiedBackground =
-    if (isDarkTheme) CopyFeedbackDefaults.DarkBackground else CopyFeedbackDefaults.LightBackground
-  val copyCd = stringResource(R.string.timer_copy_cd)
-  val copiedCd = stringResource(R.string.timer_copied_cd)
-
-  IconButton(
-    onClick = {
-      coroutineScope.launch {
-        clipboard.setClipEntry(
-          ClipEntry(ClipData.newPlainText(clipLabel, formattedTime)),
-        )
-        copyTrigger++
-      }
-    },
-    modifier =
-      Modifier.size(CopySlotHeight)
-        .semantics { contentDescription = if (copied) copiedCd else copyCd }
-        .testTag(TimerTestTags.COPY_BUTTON),
-  ) {
-    AnimatedContent(
-      targetState = copied,
-      transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.8f)) togetherWith fadeOut() },
-      label = "timer_copy_feedback",
-    ) { isCopied ->
-      if (isCopied) {
-        Box(
-          modifier = Modifier.size(32.dp).clip(CircleShape).background(copiedBackground),
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(
-            imageVector = Icons.Rounded.Check,
-            contentDescription = null,
-            tint = copiedTint,
-            modifier = Modifier.size(20.dp),
-          )
-        }
-      } else {
-        Icon(
-          imageVector = Icons.Rounded.ContentCopy,
-          contentDescription = null,
-          tint = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.size(20.dp),
-        )
-      }
     }
   }
 }

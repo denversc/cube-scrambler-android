@@ -3,6 +3,13 @@ package com.cubescrambler.app.data
 import com.cubescrambler.app.ui.theme.ThemeMode
 import com.cubescrambler.cube.Move
 
+/** Display mode for the cube preview on the Scrambler screen. */
+enum class ScramblerCubeViewMode {
+  NET,
+  SINGLE_FACE,
+  CUBE_3D,
+}
+
 /** How the solve timer transitions from idle to running. */
 enum class TimerStartMode {
   HOLD,
@@ -35,6 +42,7 @@ data class AppSettings(
   val lastScramble: List<Move>? = null,
   val scramblerTextScale: Int = DEFAULT_SCALE,
   val scramblerCubeScale: Int = DEFAULT_SCALE,
+  val scramblerCubeViewMode: ScramblerCubeViewMode = ScramblerCubeViewMode.NET,
   val algorithmCubeScale: Int = DEFAULT_SCALE,
   val algorithmTextScale: Int = DEFAULT_SCALE,
   val algOllEdgesCollapsed: Boolean = false,

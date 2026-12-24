@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -111,7 +112,7 @@ private fun calculateGeometry(
   )
 }
 
-private fun CubeColor.toStickerColor(): Color =
+internal fun CubeColor.toStickerColor(): Color =
   when (this) {
     CubeColor.WHITE -> CubeStickerColors.White
     CubeColor.YELLOW -> CubeStickerColors.Yellow
@@ -120,6 +121,52 @@ private fun CubeColor.toStickerColor(): Color =
     CubeColor.RED -> CubeStickerColors.Red
     CubeColor.ORANGE -> CubeStickerColors.Orange
   }
+
+internal fun DrawScope.drawCubeFace(
+  stickers: List<CubeColor>,
+  topLeft: Offset,
+  faceSizePx: Float,
+  facePaddingPx: Float,
+  stickerSizePx: Float,
+  stickerGapPx: Float,
+  faceCornerPx: Float,
+  stickerCornerPx: Float,
+  faceFrameColor: Color,
+  borderStroke: Stroke?,
+) {
+  drawRoundRect(
+    color = faceFrameColor,
+    topLeft = topLeft,
+    size = Size(faceSizePx, faceSizePx),
+    cornerRadius = CornerRadius(faceCornerPx, faceCornerPx),
+  )
+  if (borderStroke != null) {
+    val halfStroke = borderStroke.width / 2f
+    val insetSize = (faceSizePx - borderStroke.width).coerceAtLeast(0f)
+    drawRoundRect(
+      color = CubeFrameColors.DarkBorder,
+      topLeft = Offset(topLeft.x + halfStroke, topLeft.y + halfStroke),
+      size = Size(insetSize, insetSize),
+      cornerRadius = CornerRadius((faceCornerPx - halfStroke).coerceAtLeast(0f)),
+      style = borderStroke,
+    )
+  }
+
+  val stickerSize = Size(stickerSizePx, stickerSizePx)
+  val stickerCorner = CornerRadius(stickerCornerPx, stickerCornerPx)
+  for (index in stickers.indices) {
+    val stickerRow = index / FACE_GRID_SIZE
+    val stickerCol = index % FACE_GRID_SIZE
+    val stickerLeft = topLeft.x + facePaddingPx + stickerCol * (stickerSizePx + stickerGapPx)
+    val stickerTop = topLeft.y + facePaddingPx + stickerRow * (stickerSizePx + stickerGapPx)
+    drawRoundRect(
+      color = stickers[index].toStickerColor(),
+      topLeft = Offset(stickerLeft, stickerTop),
+      size = stickerSize,
+      cornerRadius = stickerCorner,
+    )
+  }
+}
 
 /**
  * Renders an unlabeled 2D unfolded 4x3 Rubik's cube net in standard WCA orientation (`UP` on top;
@@ -159,48 +206,23 @@ fun CubeNetCanvas(
     val faceSizePx = geometry.faceSize.toPx()
     val faceCornerPx = geometry.faceCornerRadius.toPx()
     val stickerCornerPx = geometry.stickerCornerRadius.toPx()
-    val faceSize = Size(faceSizePx, faceSizePx)
-    val stickerSize = Size(stickerSizePx, stickerSizePx)
-    val faceCorner = CornerRadius(faceCornerPx, faceCornerPx)
-    val stickerCorner = CornerRadius(stickerCornerPx, stickerCornerPx)
     val borderStroke = if (isDarkTheme) Stroke(width = 1.dp.toPx()) else null
 
     for (placement in WCA_NET_LAYOUT) {
       val faceLeft = placement.col * (faceSizePx + netGapPx)
       val faceTop = placement.row * (faceSizePx + netGapPx)
-      val faceTopLeft = Offset(faceLeft, faceTop)
-
-      drawRoundRect(
-        color = faceFrameColor,
-        topLeft = faceTopLeft,
-        size = faceSize,
-        cornerRadius = faceCorner,
+      drawCubeFace(
+        stickers = cubeState.face(placement.face),
+        topLeft = Offset(faceLeft, faceTop),
+        faceSizePx = faceSizePx,
+        facePaddingPx = facePaddingPx,
+        stickerSizePx = stickerSizePx,
+        stickerGapPx = stickerGapPx,
+        faceCornerPx = faceCornerPx,
+        stickerCornerPx = stickerCornerPx,
+        faceFrameColor = faceFrameColor,
+        borderStroke = borderStroke,
       )
-      if (borderStroke != null) {
-        val halfStroke = borderStroke.width / 2f
-        val insetSize = (faceSizePx - borderStroke.width).coerceAtLeast(0f)
-        drawRoundRect(
-          color = CubeFrameColors.DarkBorder,
-          topLeft = Offset(faceLeft + halfStroke, faceTop + halfStroke),
-          size = Size(insetSize, insetSize),
-          cornerRadius = CornerRadius((faceCornerPx - halfStroke).coerceAtLeast(0f)),
-          style = borderStroke,
-        )
-      }
-
-      val stickers = cubeState.face(placement.face)
-      for (index in stickers.indices) {
-        val stickerRow = index / FACE_GRID_SIZE
-        val stickerCol = index % FACE_GRID_SIZE
-        val stickerLeft = faceLeft + facePaddingPx + stickerCol * (stickerSizePx + stickerGapPx)
-        val stickerTop = faceTop + facePaddingPx + stickerRow * (stickerSizePx + stickerGapPx)
-        drawRoundRect(
-          color = stickers[index].toStickerColor(),
-          topLeft = Offset(stickerLeft, stickerTop),
-          size = stickerSize,
-          cornerRadius = stickerCorner,
-        )
-      }
     }
   }
 }

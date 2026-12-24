@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.cubescrambler.app.data.AppSettings
+import com.cubescrambler.app.data.ScramblerCubeViewMode
 import com.cubescrambler.app.data.SettingsRepository
 import com.cubescrambler.app.data.TimerLayout
 import com.cubescrambler.app.data.TimerRotation
@@ -209,13 +210,20 @@ class SettingsViewModelTest {
       viewModel.setThemeMode(ThemeMode.DARK)
       viewModel.setScramblerTextScale(150)
       viewModel.setScramblerCubeScale(75)
+      viewModel.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
       advanceUntilIdle()
 
       val persisted = repository.settings.first()
       persisted.themeMode shouldBe ThemeMode.DARK
       persisted.scramblerTextScale shouldBe 150
       persisted.scramblerCubeScale shouldBe 75
+      persisted.scramblerCubeViewMode shouldBe ScramblerCubeViewMode.SINGLE_FACE
       viewModel.settings.value shouldBe persisted
+
+      viewModel.setScramblerCubeViewMode(ScramblerCubeViewMode.CUBE_3D)
+      advanceUntilIdle()
+      repository.settings.first().scramblerCubeViewMode shouldBe ScramblerCubeViewMode.CUBE_3D
+      viewModel.settings.value.scramblerCubeViewMode shouldBe ScramblerCubeViewMode.CUBE_3D
       errors.shouldBeEmpty()
       collectJob.cancel()
     }
@@ -309,6 +317,7 @@ class SettingsViewModelTest {
           lastScramble = initialScramble,
           scramblerTextScale = 175,
           scramblerCubeScale = 50,
+          scramblerCubeViewMode = ScramblerCubeViewMode.SINGLE_FACE,
           algorithmCubeScale = 125,
           algorithmTextScale = 150,
           algOllEdgesCollapsed = true,
@@ -388,12 +397,13 @@ class SettingsViewModelTest {
       viewModel.setThemeMode(ThemeMode.DARK)
       viewModel.setScramblerTextScale(125)
       viewModel.setScramblerCubeScale(150)
+      viewModel.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
       viewModel.setAlgorithmCubeScale(125)
       viewModel.setAlgorithmTextScale(175)
       viewModel.resetToDefaults()
       advanceUntilIdle()
 
-      errors shouldHaveSize 6
+      errors shouldHaveSize 7
       events.shouldBeEmpty()
 
       // Succeed reset so a snapshot is saved, then fail undo.
@@ -402,14 +412,14 @@ class SettingsViewModelTest {
       repository.settings.first().themeMode shouldBe ThemeMode.LIGHT
       viewModel.resetToDefaults()
       advanceUntilIdle()
-      errors shouldHaveSize 6
+      errors shouldHaveSize 7
       repository.settings.first().themeMode shouldBe ThemeMode.SYSTEM
       events shouldContainExactly listOf(SettingsEvent.ShowResetUndoSnackbar)
 
       store.failWrites = true
       viewModel.undoReset()
       advanceUntilIdle()
-      errors shouldHaveSize 7
+      errors shouldHaveSize 8
 
       eventsJob.cancel()
     }

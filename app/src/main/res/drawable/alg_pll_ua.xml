@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GENERATED FILE — DO NOT EDIT DIRECTLY. Run "bun run codegen:algorithms" to regenerate. -->
+<vector android:height="80dp" android:viewportHeight="80" android:viewportWidth="80" android:width="80dp" xmlns:android="http://schemas.android.com/apk/res/android">
+  <path android:fillColor="@color/alg_cube_frame" android:pathData="M 16 10 H 64 A 6 6 0 0 1 70 16 V 64 A 6 6 0 0 1 64 70 H 16 A 6 6 0 0 1 10 64 V 16 A 6 6 0 0 1 16 10 Z"/>
+  <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 16 14 H 28 A 2 2 0 0 1 30 16 V 28 A 2 2 0 0 1 28 30 H 16 A 2 2 0 0 1 14 28 V 16 A 2 2 0 0 1 16 14 Z" android:fillAlpha="0.45"/>
+  <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 34 14 H 46 A 2 2 0 0 1 48 16 V 28 A 2 2 0 0 1 46 30 H 34 A 2 2 0 0 1 32 28 V 16 A 2 2 0 0 1 34 14 Z" android:fillAlpha="0.45"/>
+  <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 52 14 H 64 A 2 2 0 0 1 66 16 V 28 A 2 2 0 0 1 64 30 H 52 A 2 2 0 0 1 50 28 V 16 A 2 2 0 0 1 52 14 Z" android:fillAlpha="0.45"/>
+  <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 16 32 H 28 A 2 2 0 0 1 30 34 V 46 A 2 2 0 0 1 28 48 H 16 A 2 2 0 0 1 14 46 V 34 A 2 2 0 0 1 16 32 Z"/>
+  <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 34 32 H 46 A 2 2 0 0 1 48 34 V 46 A 2 2 0 0 1 46 48 H 34 A 2 2 0 0 1 32 46 V 34 A 2 2 0 0 1 34 32 Z" android:fillAlpha="0.45"/>
+  <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 52 32 H 64 A 2 2 0 0 1 66 34 V 46 A 2 2 0 0 1 64 48 H 52 A 2 2 0 0 1 50 46 V 34 A 2 2 0 0 1 52 32 Z"/>
+  <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 16 50 H 28 A 2 2 0 0 1 30 52 V 64 A 2 2 0 0 1 28 66 H 16 A 2 2 0 0 1 14 64 V 52 A 2 2 0 0 1 16 50 Z" android:fillAlpha="0.45"/>
+  <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 34 50 H 46 A 2 2 0 0 1 48 52 V 64 A 2 2 0 0 1 46 66 H 34 A 2 2 0 0 1 32 64 V 52 A 2 2 0 0 1 34 50 Z"/>
+  <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 52 50 H 64 A 2 2 0 0 1 66 52 V 64 A 2 2 0 0 1 64 66 H 52 A 2 2 0 0 1 50 64 V 52 A 2 2 0 0 1 52 50 Z" android:fillAlpha="0.45"/>
+  <path android:pathData="M 27 40 L 52.75 40" android:strokeColor="@color/alg_arrow_outline" android:strokeWidth="3.8"/>
+  <path android:pathData="M 58 45 Q 58 58 45.25 58" android:strokeColor="@color/alg_arrow_outline" android:strokeWidth="3.8"/>
+  <path android:pathData="M 35 58 Q 22 58 22 45.25" android:strokeColor="@color/alg_arrow_outline" android:strokeWidth="3.8"/>
+  <path android:fillColor="@color/alg_arrow_outline" android:pathData="M 46.75 34 L 58 40 L 46.75 46 L 49 40 Z" android:strokeColor="@color/alg_arrow_outline" android:strokeLineJoin="round" android:strokeWidth="1.6"/>
+  <path android:fillColor="@color/alg_arrow_outline" android:pathData="M 51.25 64 L 40 58 L 51.25 52 L 49 58 Z" android:strokeColor="@color/alg_arrow_outline" android:strokeLineJoin="round" android:strokeWidth="1.6"/>
+  <path android:fillColor="@color/alg_arrow_outline" android:pathData="M 16 51.25 L 22 40 L 28 51.25 L 22 49 Z" android:strokeColor="@color/alg_arrow_outline" android:strokeLineJoin="round" android:strokeWidth="1.6"/>
+  <path android:pathData="M 27 40 L 52.75 40" android:strokeColor="@color/alg_arrow_color" android:strokeWidth="2.2"/>
+  <path android:pathData="M 58 45 Q 58 58 45.25 58" android:strokeColor="@color/alg_arrow_color" android:strokeWidth="2.2"/>
+  <path android:pathData="M 35 58 Q 22 58 22 45.25" android:strokeColor="@color/alg_arrow_color" android:strokeWidth="2.2"/>
+  <path android:fillColor="@color/alg_arrow_color" android:pathData="M 46.75 34 L 58 40 L 46.75 46 L 49 40 Z"/>
+  <path android:fillColor="@color/alg_arrow_color" android:pathData="M 51.25 64 L 40 58 L 51.25 52 L 49 58 Z"/>
+  <path android:fillColor="@color/alg_arrow_color" android:pathData="M 16 51.25 L 22 40 L 28 51.25 L 22 49 Z"/>
+</vector>

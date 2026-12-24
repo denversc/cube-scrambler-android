@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="alg_cube_frame">#1F2328</color>
+  <color name="alg_sticker_yellow">#FACC15</color>
+  <color name="alg_sticker_off">#9AA4B2</color>
+  <color name="alg_arrow_color">#F8FAFC</color>
+  <color name="alg_arrow_outline">#000000</color>
+</resources>

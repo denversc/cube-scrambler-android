@@ -1,0 +1,208 @@
+package com.cubescrambler.app.ui.scrambler
+
+import com.cubescrambler.cube.CubeColor
+import com.cubescrambler.cube.CubeState
+import com.cubescrambler.cube.Face
+import com.cubescrambler.cube.Move
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.floats.plusOrMinus
+import io.kotest.matchers.floats.shouldBeGreaterThanOrEqual
+import io.kotest.matchers.floats.shouldBeLessThan
+import io.kotest.matchers.floats.shouldBeLessThanOrEqual
+import io.kotest.matchers.shouldBe
+import org.junit.Test
+
+class Cube3DProjectionTest {
+  @Test
+  fun normalizeYawDegreesWrapsIntoHalfOpenRange() {
+    normalizeYawDegrees(0f) shouldBe 0f
+    normalizeYawDegrees(-0f) shouldBe 0f
+    normalizeYawDegrees(180f) shouldBe 180f
+    normalizeYawDegrees(-180f) shouldBe 180f
+    normalizeYawDegrees(360f) shouldBe 0f
+    normalizeYawDegrees(-360f) shouldBe 0f
+    normalizeYawDegrees(350f) shouldBe (-10f plusOrMinus 1e-4f)
+    normalizeYawDegrees(-350f) shouldBe (10f plusOrMinus 1e-4f)
+    normalizeYawDegrees(181f) shouldBe (-179f plusOrMinus 1e-4f)
+    normalizeYawDegrees(-181f) shouldBe (179f plusOrMinus 1e-4f)
+    normalizeYawDegrees(730f) shouldBe (10f plusOrMinus 1e-4f)
+  }
+
+  @Test
+  fun clampPitchDegreesLimitsToNinetyDegrees() {
+    clampPitchDegrees(0f) shouldBe 0f
+    clampPitchDegrees(45f) shouldBe 45f
+    clampPitchDegrees(-45f) shouldBe -45f
+    clampPitchDegrees(120f) shouldBe 90f
+    clampPitchDegrees(-120f) shouldBe -90f
+  }
+
+  @Test
+  fun isCube3DRotatedIgnoresFullTurnsAndTinyEpsilon() {
+    isCube3DRotated(0f, 0f).shouldBeFalse()
+    isCube3DRotated(360f, 0f).shouldBeFalse()
+    isCube3DRotated(-720f, 0.2f).shouldBeFalse()
+    isCube3DRotated(0.4f, -0.4f).shouldBeFalse()
+    isCube3DRotated(1f, 0f).shouldBeTrue()
+    isCube3DRotated(0f, -1f).shouldBeTrue()
+    isCube3DRotated(359f, 0f).shouldBeTrue()
+  }
+
+  @Test
+  fun defaultFrontAngleShowsOnlyGreenFrontWithWhiteUp() {
+    val solved = CubeState.solved()
+    val faces = projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 0f, canvasSizePx = 260f)
+
+    faces shouldHaveSize 1
+    faces.single().face shouldBe Face.FRONT
+    faces.single().stickers.all { it.color == CubeColor.GREEN }.shouldBeTrue()
+
+    // Tilting down slightly (grab drag down -> positive pitch) reveals WHITE UP above FRONT.
+    val tilted = projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 15f, canvasSizePx = 260f)
+    tilted.map { it.face } shouldContainExactlyInAnyOrder listOf(Face.FRONT, Face.UP)
+    val upFace = tilted.first { it.face == Face.UP }
+    val frontFace = tilted.first { it.face == Face.FRONT }
+    upFace.stickers.all { it.color == CubeColor.WHITE }.shouldBeTrue()
+    upFace.frameCorners.map { it.y }.average().toFloat() shouldBeLessThan
+      frontFace.frameCorners.map { it.y }.average().toFloat()
+  }
+
+  @Test
+  fun orbitDirectionsMatchGrabManipulation() {
+    val solved = CubeState.solved()
+
+    // Positive yaw (drag right) brings LEFT (orange) to face the viewer.
+    projectVisibleCubeFaces(solved, yawDegrees = 90f, pitchDegrees = 0f, canvasSizePx = 200f)
+      .map { it.face } shouldContainExactlyInAnyOrder listOf(Face.LEFT)
+
+    // Negative yaw (drag left) brings RIGHT (red) to face the viewer.
+    projectVisibleCubeFaces(solved, yawDegrees = -90f, pitchDegrees = 0f, canvasSizePx = 200f)
+      .map { it.face } shouldContainExactlyInAnyOrder listOf(Face.RIGHT)
+
+    // 180° yaw brings BACK (blue) to face the viewer.
+    projectVisibleCubeFaces(solved, yawDegrees = 180f, pitchDegrees = 0f, canvasSizePx = 200f)
+      .map { it.face } shouldContainExactlyInAnyOrder listOf(Face.BACK)
+
+    // Positive pitch (drag down) brings UP (white) straight-on.
+    projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 90f, canvasSizePx = 200f)
+      .map { it.face } shouldContainExactlyInAnyOrder listOf(Face.UP)
+
+    // Negative pitch (drag up) brings DOWN (yellow) straight-on.
+    projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = -90f, canvasSizePx = 200f)
+      .map { it.face } shouldContainExactlyInAnyOrder listOf(Face.DOWN)
+  }
+
+  @Test
+  fun allProjectedCornersStayInsideCanvasAcrossAllAngles() {
+    val solved = CubeState.solved()
+    val size = 260f
+    val margin = 2f
+
+    for (yaw in -180..180 step 15) {
+      for (pitch in -90..90 step 15) {
+        val faces =
+          projectVisibleCubeFaces(
+            cubeState = solved,
+            yawDegrees = yaw.toFloat(),
+            pitchDegrees = pitch.toFloat(),
+            canvasSizePx = size,
+            strokeMarginPx = margin,
+          )
+        faces.size shouldBe faces.size.coerceIn(1, 3)
+        // Sorted back-to-front by centerZ.
+        faces.zipWithNext { back, front ->
+          back.centerZ shouldBeLessThanOrEqual front.centerZ + 1e-5f
+        }
+        for (face in faces) {
+          face.brightness shouldBeGreaterThanOrEqual 0.84f
+          face.brightness shouldBeLessThanOrEqual 1.0f + 1e-5f
+          for (corner in face.frameCorners) {
+            corner.x shouldBeGreaterThanOrEqual margin - 1e-3f
+            corner.x shouldBeLessThanOrEqual size - margin + 1e-3f
+            corner.y shouldBeGreaterThanOrEqual margin - 1e-3f
+            corner.y shouldBeLessThanOrEqual size - margin + 1e-3f
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  fun stickerCornerOrderMatchesTransformOrientationAcrossFaces() {
+    // Verify top-left sticker (index 0) sits above and left of bottom-right sticker (index 8) when
+    // viewing each face straight-on.
+    val solved = CubeState.solved()
+    val views =
+      listOf(
+        Triple(Face.FRONT, 0f, 0f),
+        Triple(Face.RIGHT, -90f, 0f),
+        Triple(Face.BACK, 180f, 0f),
+        Triple(Face.LEFT, 90f, 0f),
+        Triple(Face.UP, 0f, 90f),
+        Triple(Face.DOWN, 0f, -90f),
+      )
+
+    for ((expectedFace, yaw, pitch) in views) {
+      val face =
+        projectVisibleCubeFaces(solved, yawDegrees = yaw, pitchDegrees = pitch, canvasSizePx = 200f)
+          .single()
+      face.face shouldBe expectedFace
+      face.stickers shouldHaveSize 9
+      val topLeft = face.stickers[0].corners[0].control
+      val bottomRight = face.stickers[8].corners[2].control
+      topLeft.x shouldBeLessThan bottomRight.x
+      topLeft.y shouldBeLessThan bottomRight.y
+    }
+  }
+
+  @Test
+  fun perspectiveBackfaceCullingHidesGrazingFacesUntilLineOfSightClearsPlane() {
+    val solved = CubeState.solved()
+    // At cameraDistance = 5, UP enters view only once sin(pitch) > 1/5 (~11.54°).
+    projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 10f, canvasSizePx = 260f)
+      .map { it.face } shouldContainExactlyInAnyOrder listOf(Face.FRONT)
+    projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 12f, canvasSizePx = 260f)
+      .map { it.face } shouldContainExactlyInAnyOrder listOf(Face.FRONT, Face.UP)
+  }
+
+  @Test
+  fun orbitStraightOnViewsMatchWholeCubeRotationsOnScrambledCube() {
+    val moves = requireNotNull(Move.parseMovesOrNull("R U' F2 D L' B2 U2 R2 F' D2"))
+    val scrambled = CubeState.solved().apply(moves)
+    val cases =
+      listOf(
+        Triple(-90f, 0f, Move.Y),
+        Triple(90f, 0f, Move.Y_PRIME),
+        Triple(180f, 0f, Move.Y2),
+        Triple(0f, -90f, Move.X),
+        Triple(0f, 90f, Move.X_PRIME),
+      )
+
+    for ((yaw, pitch, rotationMove) in cases) {
+      val orbited =
+        projectVisibleCubeFaces(scrambled, yawDegrees = yaw, pitchDegrees = pitch, canvasSizePx = 200f)
+          .single()
+      val rotated =
+        projectVisibleCubeFaces(
+            scrambled.apply(rotationMove),
+            yawDegrees = 0f,
+            pitchDegrees = 0f,
+            canvasSizePx = 200f,
+          )
+          .single()
+      orbited.stickers.map { it.color } shouldBe rotated.stickers.map { it.color }
+      orbited.stickers.zip(rotated.stickers).forEach { (a, b) ->
+        a.corners[0].control.x shouldBe (b.corners[0].control.x plusOrMinus 1e-3f)
+        a.corners[0].control.y shouldBe (b.corners[0].control.y plusOrMinus 1e-3f)
+      }
+    }
+  }
+
+  @Test
+  fun zeroCanvasSizeReturnsEmptyList() {
+    projectVisibleCubeFaces(CubeState.solved(), 0f, 0f, canvasSizePx = 0f) shouldHaveSize 0
+  }
+}

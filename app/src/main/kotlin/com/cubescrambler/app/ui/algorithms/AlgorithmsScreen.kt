@@ -2,6 +2,7 @@ package com.cubescrambler.app.ui.algorithms
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -408,12 +410,12 @@ private fun AlgorithmCaseRow(
       verticalArrangement = Arrangement.spacedBy(STACKED_DIAGRAM_GAP),
       horizontalAlignment = Alignment.Start,
     ) {
-      AlgorithmDiagramCanvas(
-        diagram = algorithmCase.diagram,
+      Image(
+        painter = painterResource(algorithmCase.drawableRes),
         contentDescription = diagramDescription,
-        cubeSize = cubeSize.coerceAtMost(maxDiagramSize),
-        isDarkTheme = isDarkTheme,
-        modifier = Modifier.testTag(AlgorithmsTestTags.caseDiagramTag(algorithmCase.id)),
+        modifier =
+          Modifier.size(cubeSize.coerceAtMost(maxDiagramSize))
+            .testTag(AlgorithmsTestTags.caseDiagramTag(algorithmCase.id)),
       )
       TriggerChunksFlow(
         algorithmCase = algorithmCase,
@@ -428,12 +430,11 @@ private fun AlgorithmCaseRow(
       horizontalArrangement = Arrangement.spacedBy(ROW_DIAGRAM_GAP),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      AlgorithmDiagramCanvas(
-        diagram = algorithmCase.diagram,
+      Image(
+        painter = painterResource(algorithmCase.drawableRes),
         contentDescription = diagramDescription,
-        cubeSize = cubeSize,
-        isDarkTheme = isDarkTheme,
-        modifier = Modifier.testTag(AlgorithmsTestTags.caseDiagramTag(algorithmCase.id)),
+        modifier =
+          Modifier.size(cubeSize).testTag(AlgorithmsTestTags.caseDiagramTag(algorithmCase.id)),
       )
       TriggerChunksFlow(
         algorithmCase = algorithmCase,
@@ -444,6 +445,11 @@ private fun AlgorithmCaseRow(
     }
   }
 }
+
+internal val BASE_DIAGRAM_SIZE: Dp = 60.dp
+
+internal fun algorithmDiagramSize(cubeScale: Int): Dp =
+  BASE_DIAGRAM_SIZE * (cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f)
 
 @Composable
 private fun TriggerChunksFlow(

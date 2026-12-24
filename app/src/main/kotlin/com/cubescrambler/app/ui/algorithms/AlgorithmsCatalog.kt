@@ -1,5 +1,6 @@
 package com.cubescrambler.app.ui.algorithms
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.cubescrambler.app.R
 
@@ -23,64 +24,12 @@ enum class AlgorithmSectionId(
   PLL_EDGES(AlgorithmTab.PLL, R.string.algorithms_section_pll_edges, "pll_edges"),
 }
 
-/** Zero-indexed `(row, col)` position on the 3x3 top (U) face. */
-data class StickerCell(
-  val row: Int,
-  val col: Int,
-) {
-  init {
-    require(row in 0..2) { "StickerCell row must be in 0..2, was $row" }
-    require(col in 0..2) { "StickerCell col must be in 0..2, was $col" }
-  }
-}
-
-/** Outer edge side along which an OLL side-sticker bar is rendered. */
-enum class SideBarSide {
-  TOP,
-  BOTTOM,
-  LEFT,
-  RIGHT,
-}
-
-/** Yellow sticker indicator bar on one side of an OLL top-down diagram. */
-data class SideBar(
-  val side: SideBarSide,
-  val index: Int,
-) {
-  init {
-    require(index in 0..2) { "SideBar index must be in 0..2, was $index" }
-  }
-}
-
-/** Permutation arrow defined in `0..80` diagram viewBox coordinates. */
-data class DiagramArrow(
-  val startX: Float,
-  val startY: Float,
-  val endX: Float,
-  val endY: Float,
-  val bidirectional: Boolean,
-)
-
-/** Visual diagram specification for a single 2-Look OLL or PLL case. */
-sealed interface AlgorithmDiagram {
-  /** Top-down OLL diagram specifying oriented yellow top stickers and outer side bars. */
-  data class Oll(
-    val topYellow: Set<StickerCell>,
-    val sideBars: Set<SideBar>,
-  ) : AlgorithmDiagram
-
-  /** Top-down PLL diagram (all 9 top stickers yellow) with permutation arrows drawn in order. */
-  data class Pll(
-    val arrows: List<DiagramArrow>,
-  ) : AlgorithmDiagram
-}
-
 /** Single 2-Look OLL or PLL algorithm entry. */
 data class AlgorithmCase(
   val id: String,
   @param:StringRes val nameRes: Int,
   val chunks: List<String>,
-  val diagram: AlgorithmDiagram,
+  @param:DrawableRes val drawableRes: Int,
 ) {
   init {
     require(id.isNotBlank()) { "AlgorithmCase id must not be blank" }

@@ -15,37 +15,19 @@ internal val GeneratedAlgorithmSections: List<AlgorithmSection> =
             id = "oll-dot",
             nameRes = R.string.algorithms_case_oll_dot,
             chunks = listOf("F R U R' U' F'", "f R U R' U' f'"),
-            diagram =
-              AlgorithmDiagram.Oll(
-                topYellow = setOf(StickerCell(1, 1)),
-                sideBars =
-                  setOf(
-                    SideBar(SideBarSide.TOP, 1),
-                    SideBar(SideBarSide.BOTTOM, 1),
-                    SideBar(SideBarSide.LEFT, 1),
-                    SideBar(SideBarSide.RIGHT, 1),
-                  ),
-              ),
+            drawableRes = R.drawable.alg_oll_dot,
           ),
           AlgorithmCase(
             id = "oll-line",
             nameRes = R.string.algorithms_case_oll_line,
             chunks = listOf("F R U R' U' F'"),
-            diagram =
-              AlgorithmDiagram.Oll(
-                topYellow = setOf(StickerCell(1, 0), StickerCell(1, 1), StickerCell(1, 2)),
-                sideBars = setOf(SideBar(SideBarSide.TOP, 1), SideBar(SideBarSide.BOTTOM, 1)),
-              ),
+            drawableRes = R.drawable.alg_oll_line,
           ),
           AlgorithmCase(
             id = "oll-l-shape",
             nameRes = R.string.algorithms_case_oll_l_shape,
             chunks = listOf("f R U R' U' f'"),
-            diagram =
-              AlgorithmDiagram.Oll(
-                topYellow = setOf(StickerCell(1, 1), StickerCell(1, 2), StickerCell(2, 1)),
-                sideBars = setOf(SideBar(SideBarSide.TOP, 1), SideBar(SideBarSide.LEFT, 1)),
-              ),
+            drawableRes = R.drawable.alg_oll_l_shape,
           ),
         ),
     ),
@@ -57,150 +39,43 @@ internal val GeneratedAlgorithmSections: List<AlgorithmSection> =
             id = "oll-sune",
             nameRes = R.string.algorithms_case_oll_sune,
             chunks = listOf("R U R' U", "R U2 R'"),
-            diagram =
-              AlgorithmDiagram.Oll(
-                topYellow =
-                  setOf(
-                    StickerCell(0, 1),
-                    StickerCell(1, 0),
-                    StickerCell(1, 1),
-                    StickerCell(1, 2),
-                    StickerCell(2, 0),
-                    StickerCell(2, 1),
-                  ),
-                sideBars =
-                  setOf(
-                    SideBar(SideBarSide.TOP, 0),
-                    SideBar(SideBarSide.BOTTOM, 2),
-                    SideBar(SideBarSide.RIGHT, 0),
-                  ),
-              ),
+            drawableRes = R.drawable.alg_oll_sune,
           ),
           AlgorithmCase(
             id = "oll-antisune",
             nameRes = R.string.algorithms_case_oll_antisune,
             chunks = listOf("R U2 R' U'", "R U' R'"),
-            diagram =
-              AlgorithmDiagram.Oll(
-                topYellow =
-                  setOf(
-                    StickerCell(0, 1),
-                    StickerCell(0, 2),
-                    StickerCell(1, 0),
-                    StickerCell(1, 1),
-                    StickerCell(1, 2),
-                    StickerCell(2, 1),
-                  ),
-                sideBars =
-                  setOf(
-                    SideBar(SideBarSide.LEFT, 0),
-                    SideBar(SideBarSide.BOTTOM, 0),
-                    SideBar(SideBarSide.RIGHT, 2),
-                  ),
-              ),
+            drawableRes = R.drawable.alg_oll_antisune,
           ),
           AlgorithmCase(
             id = "oll-h",
             nameRes = R.string.algorithms_case_oll_h,
             chunks = listOf("R U R' U", "R U' R' U", "R U2 R'"),
-            diagram =
-              AlgorithmDiagram.Oll(
-                topYellow =
-                  setOf(
-                    StickerCell(0, 1),
-                    StickerCell(1, 0),
-                    StickerCell(1, 1),
-                    StickerCell(1, 2),
-                    StickerCell(2, 1),
-                  ),
-                sideBars =
-                  setOf(
-                    SideBar(SideBarSide.LEFT, 0),
-                    SideBar(SideBarSide.LEFT, 2),
-                    SideBar(SideBarSide.RIGHT, 0),
-                    SideBar(SideBarSide.RIGHT, 2),
-                  ),
-              ),
+            drawableRes = R.drawable.alg_oll_h,
           ),
           AlgorithmCase(
             id = "oll-pi",
             nameRes = R.string.algorithms_case_oll_pi,
             chunks = listOf("R U2 R2 U'", "R2 U' R2 U2 R"),
-            diagram =
-              AlgorithmDiagram.Oll(
-                topYellow =
-                  setOf(
-                    StickerCell(0, 1),
-                    StickerCell(1, 0),
-                    StickerCell(1, 1),
-                    StickerCell(1, 2),
-                    StickerCell(2, 1),
-                  ),
-                sideBars =
-                  setOf(
-                    SideBar(SideBarSide.LEFT, 0),
-                    SideBar(SideBarSide.LEFT, 2),
-                    SideBar(SideBarSide.TOP, 2),
-                    SideBar(SideBarSide.BOTTOM, 2),
-                  ),
-              ),
+            drawableRes = R.drawable.alg_oll_pi,
           ),
           AlgorithmCase(
             id = "oll-l",
             nameRes = R.string.algorithms_case_oll_l,
             chunks = listOf("F R' F'", "r U R U' r'"),
-            diagram =
-              AlgorithmDiagram.Oll(
-                topYellow =
-                  setOf(
-                    StickerCell(0, 0),
-                    StickerCell(0, 1),
-                    StickerCell(1, 0),
-                    StickerCell(1, 1),
-                    StickerCell(1, 2),
-                    StickerCell(2, 1),
-                    StickerCell(2, 2),
-                  ),
-                sideBars = setOf(SideBar(SideBarSide.BOTTOM, 0), SideBar(SideBarSide.RIGHT, 0)),
-              ),
+            drawableRes = R.drawable.alg_oll_l,
           ),
           AlgorithmCase(
             id = "oll-t",
             nameRes = R.string.algorithms_case_oll_t,
             chunks = listOf("r U R' U' r'", "F R F'"),
-            diagram =
-              AlgorithmDiagram.Oll(
-                topYellow =
-                  setOf(
-                    StickerCell(0, 1),
-                    StickerCell(0, 2),
-                    StickerCell(1, 0),
-                    StickerCell(1, 1),
-                    StickerCell(1, 2),
-                    StickerCell(2, 1),
-                    StickerCell(2, 2),
-                  ),
-                sideBars = setOf(SideBar(SideBarSide.TOP, 0), SideBar(SideBarSide.BOTTOM, 0)),
-              ),
+            drawableRes = R.drawable.alg_oll_t,
           ),
           AlgorithmCase(
             id = "oll-u",
             nameRes = R.string.algorithms_case_oll_u,
             chunks = listOf("R2 D R' U2", "R D' R' U2 R'"),
-            diagram =
-              AlgorithmDiagram.Oll(
-                topYellow =
-                  setOf(
-                    StickerCell(0, 0),
-                    StickerCell(0, 1),
-                    StickerCell(0, 2),
-                    StickerCell(1, 0),
-                    StickerCell(1, 1),
-                    StickerCell(1, 2),
-                    StickerCell(2, 1),
-                  ),
-                sideBars = setOf(SideBar(SideBarSide.BOTTOM, 0), SideBar(SideBarSide.BOTTOM, 2)),
-              ),
+            drawableRes = R.drawable.alg_oll_u,
           ),
         ),
     ),
@@ -212,19 +87,13 @@ internal val GeneratedAlgorithmSections: List<AlgorithmSection> =
             id = "pll-t",
             nameRes = R.string.algorithms_case_pll_t,
             chunks = listOf("R U R' U'", "R' F R2 U' R' U'", "R U R' F'"),
-            diagram =
-              AlgorithmDiagram.Pll(
-                arrows = listOf(DiagramArrow(58f, 22f, 58f, 58f, bidirectional = true)),
-              ),
+            drawableRes = R.drawable.alg_pll_t,
           ),
           AlgorithmCase(
             id = "pll-y",
             nameRes = R.string.algorithms_case_pll_y,
             chunks = listOf("F R U' R' U'", "R U R' F'", "R U R' U'", "R' F R F'"),
-            diagram =
-              AlgorithmDiagram.Pll(
-                arrows = listOf(DiagramArrow(22f, 22f, 58f, 58f, bidirectional = true)),
-              ),
+            drawableRes = R.drawable.alg_pll_y,
           ),
         ),
     ),
@@ -236,55 +105,25 @@ internal val GeneratedAlgorithmSections: List<AlgorithmSection> =
             id = "pll-ua",
             nameRes = R.string.algorithms_case_pll_ua,
             chunks = listOf("R2 U R U", "R' U' R' U'", "R' U R'"),
-            diagram =
-              AlgorithmDiagram.Pll(
-                arrows =
-                  listOf(
-                    DiagramArrow(25f, 40f, 55f, 40f, bidirectional = false),
-                    DiagramArrow(58f, 43f, 43f, 58f, bidirectional = false),
-                    DiagramArrow(37f, 58f, 22f, 43f, bidirectional = false),
-                  ),
-              ),
+            drawableRes = R.drawable.alg_pll_ua,
           ),
           AlgorithmCase(
             id = "pll-ub",
             nameRes = R.string.algorithms_case_pll_ub,
             chunks = listOf("R U' R U", "R U R U'", "R' U' R2"),
-            diagram =
-              AlgorithmDiagram.Pll(
-                arrows =
-                  listOf(
-                    DiagramArrow(55f, 40f, 25f, 40f, bidirectional = false),
-                    DiagramArrow(22f, 43f, 37f, 58f, bidirectional = false),
-                    DiagramArrow(43f, 58f, 58f, 43f, bidirectional = false),
-                  ),
-              ),
+            drawableRes = R.drawable.alg_pll_ub,
           ),
           AlgorithmCase(
             id = "pll-h",
             nameRes = R.string.algorithms_case_pll_h,
             chunks = listOf("M2 U M2", "U2 M2 U M2"),
-            diagram =
-              AlgorithmDiagram.Pll(
-                arrows =
-                  listOf(
-                    DiagramArrow(22f, 40f, 58f, 40f, bidirectional = true),
-                    DiagramArrow(40f, 22f, 40f, 58f, bidirectional = true),
-                  ),
-              ),
+            drawableRes = R.drawable.alg_pll_h,
           ),
           AlgorithmCase(
             id = "pll-z",
             nameRes = R.string.algorithms_case_pll_z,
             chunks = listOf("M' U M2 U", "M2 U M'", "U2 M2"),
-            diagram =
-              AlgorithmDiagram.Pll(
-                arrows =
-                  listOf(
-                    DiagramArrow(40f, 22f, 58f, 40f, bidirectional = true),
-                    DiagramArrow(22f, 40f, 40f, 58f, bidirectional = true),
-                  ),
-              ),
+            drawableRes = R.drawable.alg_pll_z,
           ),
         ),
     ),

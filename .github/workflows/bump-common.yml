@@ -110,39 +110,39 @@ jobs:
           NEW_SHA: ${{ steps.bump.outputs.new_sha }}
           NEW_SHORT: ${{ steps.bump.outputs.new_short }}
         run: |
-          bun -e '
-            const oldSha = process.env.OLD_SHA!;
-            const newSha = process.env.NEW_SHA!;
-            const oldShort = process.env.OLD_SHORT!;
-            const newShort = process.env.NEW_SHORT!;
-            const repo = process.env.COMMON_REPO!;
-            const proc = Bun.spawnSync(
-              ["git", "-C", "common", "log", "--format=%h%x1f%s", `${oldSha}..${newSha}`],
-            );
-            const raw = proc.stdout.toString().trim();
-            const bullets = raw
-              .split("\n")
-              .filter(line => line.length > 0)
-              .map(line => {
-                const [hash, subject] = line.split("\x1f");
-                const linkedSubject = subject!.replace(
-                  /\(#(\d+)\)/gu,
-                  `([#$1](https://github.com/${repo}/pull/$1))`,
-                );
-                return `- \`${hash}\` ${linkedSubject}`;
-              });
-            const body = [
-              `Bumps the \`common/\` submodule from \`${oldShort}\` to \`${newShort}\` and regenerates Android files.`,
-              "",
-              `Compare: https://github.com/${repo}/compare/${oldSha}...${newSha}`,
-              "",
-              "### Commits picked up",
-              "",
-              ...bullets,
-              "",
-            ].join("\n");
-            await Bun.write(`${process.env.RUNNER_TEMP}/pr-body.md`, body);
-          '
+          bun - <<'EOF'
+          const oldSha = process.env.OLD_SHA!;
+          const newSha = process.env.NEW_SHA!;
+          const oldShort = process.env.OLD_SHORT!;
+          const newShort = process.env.NEW_SHORT!;
+          const repo = process.env.COMMON_REPO!;
+          const proc = Bun.spawnSync(
+            ["git", "-C", "common", "log", "--format=%h%x1f%s", `${oldSha}..${newSha}`],
+          );
+          const raw = proc.stdout.toString().trim();
+          const bullets = raw
+            .split("\n")
+            .filter(line => line.length > 0)
+            .map(line => {
+              const [hash, subject] = line.split("\x1f");
+              const linkedSubject = subject!.replace(
+                /\(#(\d+)\)/gu,
+                `([#$1](https://github.com/${repo}/pull/$1))`,
+              );
+              return `- \`${hash}\` ${linkedSubject}`;
+            });
+          const body = [
+            `Bumps the \`common/\` submodule from \`${oldShort}\` to \`${newShort}\` and regenerates Android files.`,
+            "",
+            `Compare: https://github.com/${repo}/compare/${oldSha}...${newSha}`,
+            "",
+            "### Commits picked up",
+            "",
+            ...bullets,
+            "",
+          ].join("\n");
+          await Bun.write(`${process.env.RUNNER_TEMP}/pr-body.md`, body);
+          EOF
 
       - name: commit, push, and open pr
         if: steps.bump.outputs.changed == 'true'

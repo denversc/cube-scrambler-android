@@ -103,6 +103,18 @@ class Cube3DGeometryTest {
             slot shouldBe -1
           }
         }
+
+        val gx = mesh.vertices[base + 10]
+        val gy = mesh.vertices[base + 11]
+        val gz = mesh.vertices[base + 12]
+        (gx in setOf(-1f, 0f, 1f)).shouldBeTrue()
+        (gy in setOf(-1f, 0f, 1f)).shouldBeTrue()
+        (gz in setOf(-1f, 0f, 1f)).shouldBeTrue()
+        if (materialId == 2) {
+          gx shouldBe 0f
+          gy shouldBe 0f
+          gz shouldBe 0f
+        }
       }
 
       seenMaterials shouldBe expectedMaterials

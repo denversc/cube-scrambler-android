@@ -10,7 +10,7 @@ import kotlin.math.sqrt
 internal const val CUBE_3D_GRID_SIZE: Int = 3
 internal const val CUBE_3D_CUBIE_COUNT: Int = 27
 internal const val CUBE_3D_STICKER_COUNT: Int = 54
-internal const val CUBE_3D_FLOATS_PER_VERTEX: Int = 10
+internal const val CUBE_3D_FLOATS_PER_VERTEX: Int = 13
 
 internal const val CUBE_3D_CUBIE_GAP: Float = 0.016f
 internal const val CUBE_3D_CUBIE_SIZE: Float =
@@ -33,11 +33,11 @@ internal const val CUBE_3D_MATERIAL_STICKERLESS: Float = 3f
 /**
  * Pure Kotlin indexed triangle mesh for the 3D Rubik's cube.
  *
- * Each vertex packs 10 floats: `position (x, y, z)`, `normal (nx, ny, nz)`, `materialId` (`0f` =
- * satin dark plastic, `1f` = vinyl/frosted sticker, `2f` = deep matte inner core, `3f` = satin
- * molded ABS stickerless body/bevel), and up to three `stickerSlots (s0, s1, s2)` (`0..53` for
- * active sticker color lookup, `-1f` when unused). Multiple slots blend smoothly across stickerless
- * edge bevels and corner triangles in linear RGB space.
+ * Each vertex packs 13 floats: `position (x, y, z)`, `normal (nx, ny, nz)`, `materialId`
+ * (`0f` = satin dark plastic, `1f` = vinyl/frosted sticker, `2f` = deep matte inner core,
+ * `3f` = satin molded ABS stickerless body/bevel), up to three `stickerSlots (s0, s1, s2)`
+ * (`0..53` for active sticker color lookup, `-1f` when unused), and `cubieGrid (gx, gy, gz)`
+ * (`-1f, 0f, 1f` for outer-slice animation masking; `(0, 0, 0)` for the stationary inner core).
  */
 internal class Cube3DMesh(
   val vertices: FloatArray,
@@ -52,6 +52,8 @@ internal class Cube3DMesh(
   val triangleCount: Int
     get() = indices.size / 3
 }
+
+private val CORE_GRID: Vec3 = Vec3(0f, 0f, 0f)
 
 private operator fun Vec3.plus(other: Vec3): Vec3 = Vec3(x + other.x, y + other.y, z + other.z)
 
@@ -88,6 +90,7 @@ private class FloatBufferList(initialCapacity: Int = 16_384) {
     normal: Vec3,
     materialId: Float,
     slots: StickerSlots = StickerSlots.None,
+    cubieGrid: Vec3 = CORE_GRID,
   ): Int {
     val vertexIndex = size / CUBE_3D_FLOATS_PER_VERTEX
     ensureCapacity(size + CUBE_3D_FLOATS_PER_VERTEX)
@@ -101,6 +104,9 @@ private class FloatBufferList(initialCapacity: Int = 16_384) {
     data[size++] = slots.s0
     data[size++] = slots.s1
     data[size++] = slots.s2
+    data[size++] = cubieGrid.x
+    data[size++] = cubieGrid.y
+    data[size++] = cubieGrid.z
     return vertexIndex
   }
 
@@ -144,21 +150,22 @@ private fun addOrientedTriangle(
   p2: Vec3,
   normal: Vec3,
   materialId: Float,
+  cubieGrid: Vec3,
   s0: StickerSlots = StickerSlots.None,
   s1: StickerSlots = s0,
   s2: StickerSlots = s0,
 ) {
   val n = normal.normalized()
   val geometric = (p1 - p0).cross(p2 - p0)
-  val i0 = verts.addVertex(p0, n, materialId, s0)
+  val i0 = verts.addVertex(p0, n, materialId, s0, cubieGrid)
   val i1: Int
   val i2: Int
   if (geometric.dot(n) >= 0f) {
-    i1 = verts.addVertex(p1, n, materialId, s1)
-    i2 = verts.addVertex(p2, n, materialId, s2)
+    i1 = verts.addVertex(p1, n, materialId, s1, cubieGrid)
+    i2 = verts.addVertex(p2, n, materialId, s2, cubieGrid)
   } else {
-    i1 = verts.addVertex(p2, n, materialId, s2)
-    i2 = verts.addVertex(p1, n, materialId, s1)
+    i1 = verts.addVertex(p2, n, materialId, s2, cubieGrid)
+    i2 = verts.addVertex(p1, n, materialId, s1, cubieGrid)
   }
   idxs.addTriangle(i0, i1, i2)
 }
@@ -172,6 +179,7 @@ private fun addOrientedQuad(
   p3: Vec3,
   normal: Vec3,
   materialId: Float,
+  cubieGrid: Vec3,
   s0: StickerSlots = StickerSlots.None,
   s1: StickerSlots = s0,
   s2: StickerSlots = s0,
@@ -179,10 +187,10 @@ private fun addOrientedQuad(
 ) {
   val n = normal.normalized()
   val geometric = (p1 - p0).cross(p2 - p0)
-  val i0 = verts.addVertex(p0, n, materialId, s0)
-  val i1 = verts.addVertex(p1, n, materialId, s1)
-  val i2 = verts.addVertex(p2, n, materialId, s2)
-  val i3 = verts.addVertex(p3, n, materialId, s3)
+  val i0 = verts.addVertex(p0, n, materialId, s0, cubieGrid)
+  val i1 = verts.addVertex(p1, n, materialId, s1, cubieGrid)
+  val i2 = verts.addVertex(p2, n, materialId, s2, cubieGrid)
+  val i3 = verts.addVertex(p3, n, materialId, s3, cubieGrid)
   if (geometric.dot(n) >= 0f) {
     idxs.addTriangle(i0, i1, i2)
     idxs.addTriangle(i0, i2, i3)
@@ -236,6 +244,7 @@ private fun appendBeveledBox(
   halfExtent: Float,
   bevelSize: Float,
   materialId: Float,
+  cubieGrid: Vec3,
   stickerSlotForNormal: ((Vec3) -> Int?)? = null,
 ) {
   val h = halfExtent
@@ -259,6 +268,7 @@ private fun appendBeveledBox(
       p3 = fc - t1 * a + t2 * a,
       normal = n,
       materialId = faceMaterial,
+      cubieGrid = cubieGrid,
       s0 = faceSlots,
     )
   }
@@ -305,6 +315,7 @@ private fun appendBeveledBox(
       p3 = center + n1 * h + n2 * a + edgeDir * a,
       normal = bevelNormal,
       materialId = edgeMaterial,
+      cubieGrid = cubieGrid,
       s0 = edgeSlots1,
       s1 = edgeSlots2,
       s2 = edgeSlots2,
@@ -340,6 +351,7 @@ private fun appendBeveledBox(
           p2 = center + Vec3(sx * a, sy * a, sz * h),
           normal = cornerNormal,
           materialId = cornerMaterial,
+          cubieGrid = cubieGrid,
           s0 = c0,
           s1 = c1,
           s2 = c2,
@@ -381,6 +393,7 @@ private fun appendRaisedRoundedSticker(
   v: Vec3,
   normal: Vec3,
   stickerIndex: Int,
+  cubieGrid: Vec3,
   baseHalfExtent: Float,
   cornerRadius: Float,
   baseLift: Float,
@@ -398,10 +411,11 @@ private fun appendRaisedRoundedSticker(
   fun toWorld(lu: Float, lv: Float, lift: Float): Vec3 = faceCenter + u * lu + v * lv + n * lift
 
   // Top flat cap as a triangle fan from the sticker center.
-  val centerVertex = verts.addVertex(toWorld(0f, 0f, topHeight), n, CUBE_3D_MATERIAL_STICKER, slots)
+  val centerVertex =
+    verts.addVertex(toWorld(0f, 0f, topHeight), n, CUBE_3D_MATERIAL_STICKER, slots, cubieGrid)
   val topRingStart = verts.size / CUBE_3D_FLOATS_PER_VERTEX
   for ((tu, tv) in topLoop) {
-    verts.addVertex(toWorld(tu, tv, topHeight), n, CUBE_3D_MATERIAL_STICKER, slots)
+    verts.addVertex(toWorld(tu, tv, topHeight), n, CUBE_3D_MATERIAL_STICKER, slots, cubieGrid)
   }
   val count = topLoop.size
   val checkP1 = toWorld(topLoop[0].first, topLoop[0].second, topHeight)
@@ -446,6 +460,7 @@ private fun appendRaisedRoundedSticker(
       p3 = t0,
       normal = skirtNormal,
       materialId = CUBE_3D_MATERIAL_STICKER,
+      cubieGrid = cubieGrid,
       s0 = slots,
     )
   }
@@ -462,6 +477,7 @@ private fun appendExteriorStickers(verts: FloatBufferList, idxs: IntBufferList):
         val uOffset = (col - 1) * CUBE_3D_CUBIE_PITCH
         val vOffset = (row - 1) * CUBE_3D_CUBIE_PITCH
         val faceCenter = basis.center + basis.u * uOffset + basis.v * vOffset
+        val cubieGrid = basis.normal + basis.u * (col - 1).toFloat() + basis.v * (row - 1).toFloat()
         val stickerIndex = basis.face.startIndex + row * CUBE_3D_GRID_SIZE + col
         appendRaisedRoundedSticker(
           verts = verts,
@@ -471,6 +487,7 @@ private fun appendExteriorStickers(verts: FloatBufferList, idxs: IntBufferList):
           v = basis.v,
           normal = basis.normal,
           stickerIndex = stickerIndex,
+          cubieGrid = cubieGrid,
           baseHalfExtent = stickerHalf,
           cornerRadius = stickerCornerRadius,
           baseLift = CUBE_3D_STICKER_BASE_LIFT,
@@ -504,6 +521,7 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
       for (ix in -1..1) {
         for (iy in -1..1) {
           for (iz in -1..1) {
+            val cubieGrid = Vec3(ix.toFloat(), iy.toFloat(), iz.toFloat())
             val center =
               Vec3(
                 ix * CUBE_3D_CUBIE_PITCH,
@@ -517,6 +535,7 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
               halfExtent = CUBE_3D_CUBIE_HALF,
               bevelSize = CUBE_3D_BEVEL_SIZE,
               materialId = CUBE_3D_MATERIAL_PLASTIC,
+              cubieGrid = cubieGrid,
             )
             cubieCount++
           }
@@ -529,6 +548,7 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
         halfExtent = CUBE_3D_CORE_HALF,
         bevelSize = 0f,
         materialId = CUBE_3D_MATERIAL_CORE,
+        cubieGrid = CORE_GRID,
       )
       val stickerCount = appendExteriorStickers(verts, idxs)
       Cube3DMesh(
@@ -545,6 +565,7 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
       for (ix in -1..1) {
         for (iy in -1..1) {
           for (iz in -1..1) {
+            val cubieGrid = Vec3(ix.toFloat(), iy.toFloat(), iz.toFloat())
             val center =
               Vec3(
                 ix * CUBE_3D_CUBIE_PITCH,
@@ -558,6 +579,7 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
               halfExtent = CUBE_3D_CUBIE_HALF,
               bevelSize = CUBE_3D_BEVEL_SIZE,
               materialId = CUBE_3D_MATERIAL_PLASTIC,
+              cubieGrid = cubieGrid,
               stickerSlotForNormal = { normal -> exteriorStickerSlot(ix, iy, iz, normal) },
             )
             cubieCount++
@@ -571,6 +593,7 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
         halfExtent = CUBE_3D_CORE_HALF,
         bevelSize = 0f,
         materialId = CUBE_3D_MATERIAL_CORE,
+        cubieGrid = CORE_GRID,
       )
       Cube3DMesh(
         vertices = verts.toFloatArray(),
@@ -591,6 +614,8 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
             val uOffset = (col - 1) * CUBE_3D_CUBIE_PITCH
             val vOffset = (row - 1) * CUBE_3D_CUBIE_PITCH
             val fc = basis.center + basis.u * uOffset + basis.v * vOffset
+            val cubieGrid =
+              basis.normal + basis.u * (col - 1).toFloat() + basis.v * (row - 1).toFloat()
             addOrientedQuad(
               verts = verts,
               idxs = idxs,
@@ -600,6 +625,7 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
               p3 = fc - basis.u * frameHalf + basis.v * frameHalf,
               normal = basis.normal,
               materialId = CUBE_3D_MATERIAL_PLASTIC,
+              cubieGrid = cubieGrid,
             )
           }
         }

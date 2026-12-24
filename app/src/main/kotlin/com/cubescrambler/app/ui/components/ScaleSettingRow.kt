@@ -27,37 +27,40 @@ import com.cubescrambler.app.R
 import com.cubescrambler.app.data.AppSettings
 import kotlin.math.roundToInt
 
-/** Step size in percentage points for discrete scale settings (50%, 75%, ..., maxScale). */
+/** Step size in percentage points for discrete scale settings (50%, 75%, ..., 200%). */
 const val SCALE_STEP: Int = 25
+
+private const val SCALE_SLIDER_STEPS: Int =
+  (AppSettings.MAX_SCALE - AppSettings.MIN_SCALE) / SCALE_STEP - 1
 
 /**
  * Snaps [raw] to the nearest [SCALE_STEP] percentage boundary within
- * [AppSettings.MIN_SCALE]..[maxScale].
+ * [AppSettings.MIN_SCALE]..[AppSettings.MAX_SCALE].
  */
-fun snapScaleToStep(raw: Float, maxScale: Int = AppSettings.MAX_SCALE): Int {
+fun snapScaleToStep(raw: Float): Int {
   if (raw.isNaN()) return AppSettings.DEFAULT_SCALE
-  val clamped = raw.coerceIn(AppSettings.MIN_SCALE.toFloat(), maxScale.toFloat())
+  val clamped = raw.coerceIn(AppSettings.MIN_SCALE.toFloat(), AppSettings.MAX_SCALE.toFloat())
   val stepIndex = ((clamped - AppSettings.MIN_SCALE) / SCALE_STEP).roundToInt()
   return (AppSettings.MIN_SCALE + stepIndex * SCALE_STEP).coerceIn(
     AppSettings.MIN_SCALE,
-    maxScale,
+    AppSettings.MAX_SCALE,
   )
 }
 
-/** Returns the next lower [SCALE_STEP] boundary, clamped at [AppSettings.MIN_SCALE]..[maxScale]. */
-fun stepDownScale(value: Int, maxScale: Int = AppSettings.MAX_SCALE): Int {
-  val clamped = value.coerceIn(AppSettings.MIN_SCALE, maxScale)
+/** Returns the next lower [SCALE_STEP] boundary, clamped at [AppSettings.MIN_SCALE]. */
+fun stepDownScale(value: Int): Int {
+  val clamped = value.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE)
   if (clamped <= AppSettings.MIN_SCALE) return AppSettings.MIN_SCALE
   val stepIndex = (clamped - AppSettings.MIN_SCALE - 1) / SCALE_STEP
   return (AppSettings.MIN_SCALE + stepIndex * SCALE_STEP).coerceAtLeast(AppSettings.MIN_SCALE)
 }
 
-/** Returns the next higher [SCALE_STEP] boundary, clamped at [maxScale]. */
-fun stepUpScale(value: Int, maxScale: Int = AppSettings.MAX_SCALE): Int {
-  val clamped = value.coerceIn(AppSettings.MIN_SCALE, maxScale)
-  if (clamped >= maxScale) return maxScale
+/** Returns the next higher [SCALE_STEP] boundary, clamped at [AppSettings.MAX_SCALE]. */
+fun stepUpScale(value: Int): Int {
+  val clamped = value.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE)
+  if (clamped >= AppSettings.MAX_SCALE) return AppSettings.MAX_SCALE
   val stepIndex = (clamped - AppSettings.MIN_SCALE) / SCALE_STEP + 1
-  return (AppSettings.MIN_SCALE + stepIndex * SCALE_STEP).coerceAtMost(maxScale)
+  return (AppSettings.MIN_SCALE + stepIndex * SCALE_STEP).coerceAtMost(AppSettings.MAX_SCALE)
 }
 
 /**
@@ -71,25 +74,23 @@ fun ScaleSettingRow(
   onValueChange: (Int) -> Unit,
   testTagPrefix: String,
   modifier: Modifier = Modifier,
-  maxScale: Int = AppSettings.MAX_SCALE,
 ) {
-  val clampedValue = value.coerceIn(AppSettings.MIN_SCALE, maxScale)
-  val sliderSteps = ((maxScale - AppSettings.MIN_SCALE) / SCALE_STEP - 1).coerceAtLeast(0)
+  val clampedValue = value.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE)
   val sliderState =
     rememberSliderState(
       value = clampedValue.toFloat(),
-      steps = sliderSteps,
-      trackRange = AppSettings.MIN_SCALE.toFloat()..maxScale.toFloat(),
+      steps = SCALE_SLIDER_STEPS,
+      trackRange = AppSettings.MIN_SCALE.toFloat()..AppSettings.MAX_SCALE.toFloat(),
     )
   LaunchedEffect(clampedValue) {
     if (!sliderState.isDragging) {
       sliderState.value = clampedValue.toFloat()
     }
   }
-  val displayValue = snapScaleToStep(sliderState.value, maxScale)
+  val displayValue = snapScaleToStep(sliderState.value)
 
   val commitButtonStep: (Int) -> Unit = { next ->
-    val snapped = snapScaleToStep(next.toFloat(), maxScale)
+    val snapped = snapScaleToStep(next.toFloat())
     sliderState.value = snapped.toFloat()
     if (snapped != clampedValue || snapped != displayValue) {
       onValueChange(snapped)
@@ -134,7 +135,7 @@ fun ScaleSettingRow(
       horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
       IconButton(
-        onClick = { commitButtonStep(stepDownScale(displayValue, maxScale)) },
+        onClick = { commitButtonStep(stepDownScale(displayValue)) },
         enabled = displayValue > AppSettings.MIN_SCALE,
         modifier = Modifier.testTag("${testTagPrefix}_decrease"),
       ) {
@@ -145,9 +146,9 @@ fun ScaleSettingRow(
       }
       Slider(
         state = sliderState,
-        onValueChange = { raw -> sliderState.value = snapScaleToStep(raw, maxScale).toFloat() },
+        onValueChange = { raw -> sliderState.value = snapScaleToStep(raw).toFloat() },
         onValueChangeFinished = {
-          val finalValue = snapScaleToStep(sliderState.value, maxScale)
+          val finalValue = snapScaleToStep(sliderState.value)
           if (finalValue != clampedValue) {
             onValueChange(finalValue)
           }
@@ -158,8 +159,8 @@ fun ScaleSettingRow(
             .testTag("${testTagPrefix}_slider"),
       )
       IconButton(
-        onClick = { commitButtonStep(stepUpScale(displayValue, maxScale)) },
-        enabled = displayValue < maxScale,
+        onClick = { commitButtonStep(stepUpScale(displayValue)) },
+        enabled = displayValue < AppSettings.MAX_SCALE,
         modifier = Modifier.testTag("${testTagPrefix}_increase"),
       ) {
         Icon(

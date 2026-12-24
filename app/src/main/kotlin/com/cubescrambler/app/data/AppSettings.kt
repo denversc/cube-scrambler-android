@@ -61,7 +61,6 @@ data class AppSettings(
   companion object {
     const val MIN_SCALE: Int = 50
     const val MAX_SCALE: Int = 200
-    const val MAX_SCRAMBLER_CUBE_SCALE: Int = 900
     const val DEFAULT_SCALE: Int = 100
 
     const val MIN_TIMER_HOLD_TIME_MILLIS: Int = 0

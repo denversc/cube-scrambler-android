@@ -5,18 +5,9 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,7 +49,6 @@ private const val DRAG_LOCK_THRESHOLD_DP = 6f
 private const val SWIPE_COMMIT_FRACTION = 0.22f
 private const val MAX_DRAG_TILT_DEGREES = 32f
 private const val SNAP_ENTRY_DEGREES = 38f
-private const val HEADER_ESTIMATE_DP = 40f
 
 /** Direction a user swipes across the single-face cube viewer. */
 internal enum class CubeSwipeDirection {
@@ -97,13 +87,14 @@ private fun calculateSingleFaceGeometry(
   availableWidth: Dp,
   availableHeight: Dp,
   cubeScale: Int,
+  reservedHeaderHeight: Dp,
 ): SingleFaceGeometry {
   val userScale = cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
   val baseTotal = BASE_MAX_FACE_SIZE_DP.dp + (BASE_PEEK_THICKNESS_DP.dp + BASE_PEEK_GAP_DP.dp) * 2
   val widthBound = if (availableWidth > 0.dp) availableWidth else baseTotal
   val heightBound =
     if (availableHeight != Dp.Unspecified && availableHeight > 0.dp) {
-      (availableHeight - HEADER_ESTIMATE_DP.dp).coerceAtLeast(80.dp)
+      (availableHeight - reservedHeaderHeight).coerceAtLeast(80.dp)
     } else {
       baseTotal
     }
@@ -195,9 +186,36 @@ fun CubeSingleFaceCanvas(
     }
   }
 
-  val geometry =
-    remember(availableWidth, availableHeight, cubeScale) {
-      calculateSingleFaceGeometry(availableWidth, availableHeight, cubeScale)
+  val hintText = stringResource(R.string.scrambler_cube_swipe_hint)
+  val hintStyle = MaterialTheme.typography.labelSmall
+  val hintSize = rememberMeasuredHintSize(hintText = hintText, style = hintStyle)
+  val stackedHeaderHeight =
+    maxOf(CUBE_HEADER_RESET_BUTTON_SIZE, hintSize.height) + CUBE_HEADER_STACKED_GAP
+  val (geometry, overlayHeader) =
+    remember(availableWidth, availableHeight, cubeScale, hintSize, stackedHeaderHeight) {
+      val overlaidGeometry =
+        calculateSingleFaceGeometry(
+          availableWidth = availableWidth,
+          availableHeight = availableHeight,
+          cubeScale = cubeScale,
+          reservedHeaderHeight = 0.dp,
+        )
+      if (
+        hasSquareOverlayClearance(
+          availableWidth = availableWidth,
+          canvasSize = overlaidGeometry.totalSize,
+          hintWidth = hintSize.width,
+        )
+      ) {
+        overlaidGeometry to true
+      } else {
+        calculateSingleFaceGeometry(
+          availableWidth = availableWidth,
+          availableHeight = availableHeight,
+          cubeScale = cubeScale,
+          reservedHeaderHeight = stackedHeaderHeight,
+        ) to false
+      }
     }
   val density = LocalDensity.current
   val faceSizePx = with(density) { geometry.faceSize.toPx() }
@@ -214,34 +232,17 @@ fun CubeSingleFaceCanvas(
   val resetLabel = stringResource(R.string.scrambler_cube_reset_orientation_cd)
   val faceFrameColor = if (isDarkTheme) CubeFrameColors.DarkFrame else CubeFrameColors.LightFrame
 
-  Column(
-    modifier = modifier.fillMaxWidth(),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(4.dp),
+  CubeInteractiveHeaderLayout(
+    hintText = hintText,
+    hintStyle = hintStyle,
+    resetContentDescription = resetLabel,
+    resetEnabled = isRotated,
+    resetTestTag = ScramblerTestTags.CUBE_SINGLE_FACE_RESET,
+    onResetClick = ::resetOrientation,
+    overlayHeader = overlayHeader,
+    modifier = modifier,
+    overlayTopPadding = 0.dp,
   ) {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-      Text(
-        text = stringResource(R.string.scrambler_cube_swipe_hint),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      IconButton(
-        onClick = ::resetOrientation,
-        enabled = isRotated,
-        modifier = Modifier.size(32.dp).testTag(ScramblerTestTags.CUBE_SINGLE_FACE_RESET),
-      ) {
-        Icon(
-          imageVector = Icons.Rounded.RestartAlt,
-          contentDescription = resetLabel,
-          modifier = Modifier.size(18.dp),
-        )
-      }
-    }
-
     Box(
       modifier =
         Modifier.size(geometry.totalSize)

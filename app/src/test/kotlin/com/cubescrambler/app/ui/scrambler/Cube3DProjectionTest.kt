@@ -265,4 +265,47 @@ class Cube3DProjectionTest {
     state.yawDegrees shouldBe 0f
     state.pitchDegrees shouldBe 0f
   }
+
+  @Test
+  fun circularAndSquareOverlayClearanceDetectOverlapAccurately() {
+    // Small phone (360x640dp): 300dp inner card width, ~131dp 3D cube and ~123dp Face square.
+    hasCircularOverlayClearance(
+        availableWidth = 300.dp,
+        canvasDiameter = 131.dp,
+        hintWidth = 74.dp,
+        hintHeight = 16.dp,
+      )
+      .shouldBeTrue()
+    hasSquareOverlayClearance(availableWidth = 300.dp, canvasSize = 123.dp, hintWidth = 79.dp)
+      .shouldBeTrue()
+
+    // Tall phone or bumped font scale falls back to stacked when hint text would touch the cube.
+    hasCircularOverlayClearance(
+        availableWidth = 300.dp,
+        canvasDiameter = 260.dp,
+        hintWidth = 110.dp,
+        hintHeight = 24.dp,
+      )
+      .shouldBeFalse()
+    hasSquareOverlayClearance(availableWidth = 351.dp, canvasSize = 208.dp, hintWidth = 79.dp)
+      .shouldBeFalse()
+    hasCircularOverlayClearance(
+        availableWidth = 300.dp,
+        canvasDiameter = 131.dp,
+        hintWidth = 74.dp,
+        hintHeight = 16.dp,
+        resetButtonSize = 100.dp,
+      )
+      .shouldBeFalse()
+  }
+
+  @Test
+  fun calculateCube3DCanvasSizeRespectsZeroReservedHeaderHeight() {
+    calculateCube3DCanvasSize(
+      availableWidth = 300.dp,
+      availableHeight = 131.dp,
+      cubeScale = 100,
+      reservedHeaderHeight = 0.dp,
+    ) shouldBe 131.dp
+  }
 }

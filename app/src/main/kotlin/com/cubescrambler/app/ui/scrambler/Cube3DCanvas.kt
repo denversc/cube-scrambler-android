@@ -9,18 +9,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -61,7 +52,6 @@ import kotlinx.coroutines.launch
 
 private val BASE_CANVAS_SIZE: Dp = 260.dp
 private val MIN_CANVAS_SIZE: Dp = 80.dp
-private val HEADER_ESTIMATE: Dp = 40.dp
 private val DARK_EDGE_STROKE_WIDTH: Dp = 1.dp
 private val LIGHT_EDGE_STROKE_WIDTH: Dp = 0.75.dp
 private val STROKE_MARGIN: Dp = 1.5.dp
@@ -121,12 +111,13 @@ internal fun calculateCube3DCanvasSize(
   availableWidth: Dp,
   availableHeight: Dp,
   cubeScale: Int,
+  reservedHeaderHeight: Dp = CUBE_HEADER_DEFAULT_STACKED_HEIGHT,
 ): Dp {
   val userScale = cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
   val widthBound = if (availableWidth > 0.dp) availableWidth else BASE_CANVAS_SIZE
   val heightBound =
     if (availableHeight != Dp.Unspecified && availableHeight > 0.dp) {
-      (availableHeight - HEADER_ESTIMATE).coerceAtLeast(MIN_CANVAS_SIZE)
+      (availableHeight - reservedHeaderHeight).coerceAtLeast(MIN_CANVAS_SIZE)
     } else {
       widthBound
     }
@@ -218,9 +209,41 @@ internal fun Cube3DCanvas(
     }
   }
 
-  val canvasSize =
-    remember(availableWidth, availableHeight, cubeScale) {
-      calculateCube3DCanvasSize(availableWidth, availableHeight, cubeScale)
+  val hintText = stringResource(R.string.scrambler_cube_drag_hint)
+  val hintStyle = MaterialTheme.typography.labelSmall
+  val hintSize = rememberMeasuredHintSize(hintText = hintText, style = hintStyle)
+  val overlayTopPadding = CUBE_HEADER_OVERLAY_TOP_PADDING
+  val stackedHeaderHeight =
+    overlayTopPadding +
+      maxOf(CUBE_HEADER_RESET_BUTTON_SIZE, hintSize.height) +
+      CUBE_HEADER_STACKED_GAP
+  val (canvasSize, overlayHeader) =
+    remember(availableWidth, availableHeight, cubeScale, hintSize, stackedHeaderHeight) {
+      val overlaidSize =
+        calculateCube3DCanvasSize(
+          availableWidth = availableWidth,
+          availableHeight = availableHeight,
+          cubeScale = cubeScale,
+          reservedHeaderHeight = 0.dp,
+        )
+      if (
+        hasCircularOverlayClearance(
+          availableWidth = availableWidth,
+          canvasDiameter = overlaidSize,
+          hintWidth = hintSize.width,
+          hintHeight = hintSize.height,
+          overlayTopPadding = overlayTopPadding,
+        )
+      ) {
+        overlaidSize to true
+      } else {
+        calculateCube3DCanvasSize(
+          availableWidth = availableWidth,
+          availableHeight = availableHeight,
+          cubeScale = cubeScale,
+          reservedHeaderHeight = stackedHeaderHeight,
+        ) to false
+      }
     }
   val density = LocalDensity.current
   val canvasSizePx = with(density) { canvasSize.toPx() }
@@ -236,34 +259,17 @@ internal fun Cube3DCanvas(
   val resetLabel = stringResource(R.string.scrambler_cube_reset_orientation_cd)
   val faceFrameColor = if (isDarkTheme) CubeFrameColors.DarkFrame else CubeFrameColors.LightFrame
 
-  Column(
-    modifier = modifier.fillMaxWidth(),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(4.dp),
+  CubeInteractiveHeaderLayout(
+    hintText = hintText,
+    hintStyle = hintStyle,
+    resetContentDescription = resetLabel,
+    resetEnabled = isRotated,
+    resetTestTag = ScramblerTestTags.CUBE_3D_RESET,
+    onResetClick = ::resetOrientation,
+    overlayHeader = overlayHeader,
+    modifier = modifier,
+    overlayTopPadding = overlayTopPadding,
   ) {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-      Text(
-        text = stringResource(R.string.scrambler_cube_drag_hint),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      IconButton(
-        onClick = ::resetOrientation,
-        enabled = isRotated,
-        modifier = Modifier.size(32.dp).testTag(ScramblerTestTags.CUBE_3D_RESET),
-      ) {
-        Icon(
-          imageVector = Icons.Rounded.RestartAlt,
-          contentDescription = resetLabel,
-          modifier = Modifier.size(18.dp),
-        )
-      }
-    }
-
     Box(
       modifier =
         Modifier.size(canvasSize)

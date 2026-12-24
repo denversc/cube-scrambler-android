@@ -1,4 +1,5 @@
-// GENERATED FILE — DO NOT EDIT DIRECTLY. Run "bun run codegen:algorithms" to regenerate.
+// GENERATED FILE — DO NOT EDIT DIRECTLY. Run "bun run codegen:algorithms" and then "./gradlew
+// spotlessApply" to regenerate.
 
 package com.cubescrambler.app.ui.algorithms
 

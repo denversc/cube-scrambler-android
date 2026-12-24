@@ -19,6 +19,7 @@ on:
 
 env:
   E5VFCV_BUN_VERSION: ${{ inputs.bun-version || '1.5.0' }}
+  E5VFCV_JDK_VERSION: "25"
 
 permissions:
   contents: read
@@ -49,17 +50,29 @@ jobs:
         with:
           bun-version: ${{ env.E5VFCV_BUN_VERSION }}
 
+      - name: set up jdk
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # ratchet:actions/setup-java@v6.1.0
+        with:
+          distribution: "temurin"
+          java-version: ${{ env.E5VFCV_JDK_VERSION }}
+
       - name: install dependencies
         working-directory: common
         run: bun install --frozen-lockfile
 
-      - name: codegen algorithms check
+      - name: codegen algorithms
         working-directory: common
-        run: bun run codegen:algorithms:check -- --android-dir "${GITHUB_WORKSPACE}"
+        run: bun run codegen:algorithms -- --android-dir "${GITHUB_WORKSPACE}"
 
       - name: codegen parity check
         working-directory: common
         run: bun run codegen:parity:check -- --android-dir "${GITHUB_WORKSPACE}"
+
+      - name: format generated code
+        run: ./gradlew --no-daemon spotlessApply
+
+      - name: fail if generated files changed
+        run: git diff --exit-code
 
       - name: check workflow paths
         working-directory: common

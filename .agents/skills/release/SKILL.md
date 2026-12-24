@@ -22,14 +22,16 @@ sync via PRs, dispatching `release.yml`, and coordinating draft release publicat
 - **Merge Policy**: This repository uses squash-merge only and auto-deletes head branches.
 - **Polling Cadence**: Poll both PR checks and workflow runs every **2 minutes** until completion.
 - **Version-Bump PR Lifecycle**: Always create a dedicated git worktree branched from
-  `origin/main` for PR creation. In that worktree, update `versionName` and `versionCode` in
-  `app/build.gradle.kts`, verify locally with `:app:exportReleaseMetadata`, commit and open a PR
-  against `main`, poll checks every 2 minutes until all pass, squash-merge, delete the worktree and
-  the local branch after the PR is successfully merged, and record the outcome in the checklist
-  artifact.
-- **Workflow Failure Policy (`StopAndReport`)**: If `release.yml` fails
-  (`conclusion != "success"`), update the checklist artifact with the failure status and run URL,
-  stop immediately, report the failed job/logs and run URL to the user, and wait for instructions.
+  `origin/main` without tracking `origin/main` (or push explicitly to the new branch refspec) for
+  PR creation. In that worktree, update `versionName` and `versionCode` in `app/build.gradle.kts`,
+  verify locally with `:app:exportReleaseMetadata`, commit and open a PR against `main`, poll
+  checks every 2 minutes until all pass (applying `StopAndReport` if any check fails or is
+  cancelled), squash-merge, delete the worktree and the local branch after the PR is successfully
+  merged, and record the outcome in the checklist artifact.
+- **Failure Policy (`StopAndReport`)**: If `release.yml` fails (`conclusion != "success"`) or any
+  PR check in Step 2 or Step 5 fails or is cancelled, update the checklist artifact with the failure
+  status and run/PR URL, stop immediately, report the failed job/check/logs and URL to the user,
+  and wait for instructions.
 
 ---
 

@@ -4,6 +4,7 @@ import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import androidx.compose.ui.graphics.Color
+import com.cubescrambler.app.data.ScramblerCubeStyle
 import com.cubescrambler.cube.CubeState
 import com.cubescrambler.cube.Face
 import java.nio.ByteBuffer
@@ -25,23 +26,49 @@ precision highp float;
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in float aMaterialId;
-layout(location = 3) in float aStickerIndex;
+layout(location = 3) in vec3 aStickerSlots;
 
 uniform mat4 uMvpMatrix;
 uniform mat4 uModelViewMatrix;
 uniform mat3 uNormalMatrix;
+uniform vec3 uStickerColors[54];
 
 out vec3 vViewPos;
 out vec3 vViewNormal;
 flat out int vMaterialId;
-flat out int vStickerIndex;
+out vec3 vStickerColorLinear;
+
+vec3 srgbToLinear(vec3 c) {
+  return pow(max(c, vec3(0.0)), vec3(2.2));
+}
+
+vec3 lookupSlotLinear(float rawSlot) {
+  int idx = int(clamp(rawSlot + 0.5, 0.0, 53.0));
+  return srgbToLinear(uStickerColors[idx]);
+}
 
 void main() {
   vec4 viewPos = uModelViewMatrix * vec4(aPosition, 1.0);
   vViewPos = viewPos.xyz;
   vViewNormal = normalize(uNormalMatrix * aNormal);
   vMaterialId = int(aMaterialId + 0.5);
-  vStickerIndex = int(aStickerIndex >= 0.0 ? aStickerIndex + 0.5 : -1.0);
+
+  vec3 accum = vec3(0.0);
+  float count = 0.0;
+  if (aStickerSlots.x >= 0.0) {
+    accum += lookupSlotLinear(aStickerSlots.x);
+    count += 1.0;
+  }
+  if (aStickerSlots.y >= 0.0) {
+    accum += lookupSlotLinear(aStickerSlots.y);
+    count += 1.0;
+  }
+  if (aStickerSlots.z >= 0.0) {
+    accum += lookupSlotLinear(aStickerSlots.z);
+    count += 1.0;
+  }
+  vStickerColorLinear = count > 0.0 ? (accum / count) : vec3(0.0);
+
   gl_Position = uMvpMatrix * vec4(aPosition, 1.0);
 }
 """
@@ -53,13 +80,13 @@ precision highp float;
 in vec3 vViewPos;
 in vec3 vViewNormal;
 flat in int vMaterialId;
-flat in int vStickerIndex;
+in vec3 vStickerColorLinear;
 
 uniform vec3 uKeyLightDir;
 uniform vec3 uPlasticColor;
 uniform vec3 uCoreColor;
-uniform vec3 uStickerColors[54];
 uniform float uIsDarkTheme;
+uniform int uStyleMode;
 
 out vec4 fragColor;
 
@@ -72,34 +99,62 @@ vec3 linearToSrgb(vec3 c) {
 }
 
 void main() {
-  vec3 N = normalize(vViewNormal);
+  vec3 N = normalize(vViewNormal) * (gl_FrontFacing ? 1.0 : -1.0);
   vec3 V = normalize(-vViewPos);
   vec3 L = normalize(uKeyLightDir);
   vec3 H = normalize(L + V);
 
   vec3 fillDir = normalize(vec3(-0.55, -0.25, 0.78));
   vec3 rimDir = normalize(vec3(-0.30, 0.65, -0.68));
+  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
 
-  vec3 baseSrgb;
+  vec3 albedo;
   float ambientStrength;
   float diffuseStrength;
   float fillStrength;
   float specStrength;
   float shininess;
   float rimStrength;
+  float alpha = 1.0;
 
-  if (vMaterialId == 1 && vStickerIndex >= 0 && vStickerIndex < 54) {
-    // Slightly glossy vinyl stickers: vivid, crisp Blinn-Phong highlight.
-    baseSrgb = uStickerColors[vStickerIndex];
-    ambientStrength = 0.52;
-    diffuseStrength = 0.56;
-    fillStrength = 0.14;
-    specStrength = 0.28;
-    shininess = 56.0;
-    rimStrength = 0.05;
+  bool isGhost = (uStyleMode == 2);
+
+  if (vMaterialId == 1) {
+    albedo = vStickerColorLinear;
+    if (isGhost) {
+      // Frosted acrylic sticker: keep near-white stickers legible on light card backgrounds.
+      float luma = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
+      float whiteMask = smoothstep(0.62, 0.90, luma) * (1.0 - uIsDarkTheme);
+      albedo = mix(albedo, srgbToLinear(vec3(0.62, 0.69, 0.78)), whiteMask * 0.75);
+      ambientStrength = gl_FrontFacing ? 0.56 : 0.66;
+      diffuseStrength = gl_FrontFacing ? 0.48 : 0.34;
+      fillStrength = 0.16;
+      specStrength = 0.34;
+      shininess = 44.0;
+      rimStrength = 0.18;
+      float baseAlpha = gl_FrontFacing ? 0.42 : 0.36;
+      alpha = mix(baseAlpha, 0.66, fresnel) + whiteMask * 0.08;
+    } else {
+      // Slightly glossy vinyl stickers: vivid, crisp Blinn-Phong highlight.
+      ambientStrength = 0.52;
+      diffuseStrength = 0.56;
+      fillStrength = 0.14;
+      specStrength = 0.28;
+      shininess = 56.0;
+      rimStrength = 0.05;
+    }
+  } else if (vMaterialId == 3) {
+    // Satin molded ABS stickerless cubie face & bevel: softer specular, crisp chamfer glints.
+    albedo = vStickerColorLinear;
+    ambientStrength = 0.50;
+    diffuseStrength = 0.58;
+    fillStrength = 0.16;
+    specStrength = 0.20;
+    shininess = 30.0;
+    rimStrength = 0.08;
   } else if (vMaterialId == 2) {
     // Deep matte inner core so seams stay convincingly dark.
-    baseSrgb = uCoreColor;
+    albedo = srgbToLinear(uCoreColor);
     ambientStrength = 0.28;
     diffuseStrength = 0.18;
     fillStrength = 0.04;
@@ -107,17 +162,30 @@ void main() {
     shininess = 8.0;
     rimStrength = 0.0;
   } else {
-    // Satin dark plastic cubies & bevels: softer broader specular glints on chamfers.
-    baseSrgb = uPlasticColor;
-    ambientStrength = mix(0.42, 0.58, uIsDarkTheme);
-    diffuseStrength = mix(0.55, 0.70, uIsDarkTheme);
-    fillStrength = mix(0.20, 0.30, uIsDarkTheme);
-    specStrength = mix(0.24, 0.34, uIsDarkTheme);
-    shininess = 26.0;
-    rimStrength = mix(0.10, 0.18, uIsDarkTheme);
+    if (isGhost) {
+      // Subtle translucent frosted acrylic frame outlining each cubie cell.
+      vec3 ghostEdgeSrgb = mix(vec3(0.28, 0.34, 0.43), vec3(0.62, 0.70, 0.82), uIsDarkTheme);
+      albedo = srgbToLinear(ghostEdgeSrgb);
+      ambientStrength = 0.62;
+      diffuseStrength = 0.36;
+      fillStrength = 0.16;
+      specStrength = 0.26;
+      shininess = 28.0;
+      rimStrength = 0.22;
+      float frameBase = gl_FrontFacing ? 0.16 : 0.10;
+      alpha = mix(frameBase, 0.38, fresnel);
+    } else {
+      // Satin dark plastic cubies & bevels: softer broader specular glints on chamfers.
+      albedo = srgbToLinear(uPlasticColor);
+      ambientStrength = mix(0.42, 0.58, uIsDarkTheme);
+      diffuseStrength = mix(0.55, 0.70, uIsDarkTheme);
+      fillStrength = mix(0.20, 0.30, uIsDarkTheme);
+      specStrength = mix(0.24, 0.34, uIsDarkTheme);
+      shininess = 26.0;
+      rimStrength = mix(0.10, 0.18, uIsDarkTheme);
+    }
   }
 
-  vec3 albedo = srgbToLinear(baseSrgb);
   float hemi = 0.5 + 0.5 * N.y;
   vec3 ambient = albedo * ambientStrength * mix(0.88, 1.08, hemi);
 
@@ -128,12 +196,11 @@ void main() {
   float spec = (ndotl > 0.0 && specStrength > 0.0) ? pow(max(dot(N, H), 0.0), shininess) : 0.0;
   vec3 specular = vec3(spec * specStrength);
 
-  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
   float rim = fresnel * max(dot(N, rimDir) * 0.5 + 0.5, 0.0) * rimStrength;
   vec3 rimLight = vec3(rim);
 
   vec3 colorLinear = ambient + diffuse + specular + rimLight;
-  fragColor = vec4(clamp(linearToSrgb(colorLinear), 0.0, 1.0), 1.0);
+  fragColor = vec4(clamp(linearToSrgb(colorLinear), 0.0, 1.0), clamp(alpha, 0.0, 1.0));
 }
 """
 
@@ -141,6 +208,7 @@ internal data class Cube3DRenderState(
   val yawDegrees: Float = 0f,
   val pitchDegrees: Float = 0f,
   val zoomFactor: Float = 1f,
+  val cubeStyle: ScramblerCubeStyle = ScramblerCubeStyle.STICKERED,
   val backgroundColor: Color = Color.White,
   val plasticColor: Color = Color(0xFF1F2328),
   val coreColor: Color = Color(0xFF0A0C10),
@@ -153,6 +221,7 @@ internal data class Cube3DRenderState(
     return yawDegrees == other.yawDegrees &&
       pitchDegrees == other.pitchDegrees &&
       zoomFactor == other.zoomFactor &&
+      cubeStyle == other.cubeStyle &&
       backgroundColor == other.backgroundColor &&
       plasticColor == other.plasticColor &&
       coreColor == other.coreColor &&
@@ -164,6 +233,7 @@ internal data class Cube3DRenderState(
     var result = yawDegrees.hashCode()
     result = 31 * result + pitchDegrees.hashCode()
     result = 31 * result + zoomFactor.hashCode()
+    result = 31 * result + cubeStyle.hashCode()
     result = 31 * result + backgroundColor.hashCode()
     result = 31 * result + plasticColor.hashCode()
     result = 31 * result + coreColor.hashCode()
@@ -269,9 +339,17 @@ internal class Cube3DEglConfigChooser : GLSurfaceView.EGLConfigChooser {
   }
 }
 
+private data class MeshBuffers(
+  val vaoId: Int,
+  val vboId: Int,
+  val iboId: Int,
+  val indexCount: Int,
+)
+
 /**
- * OpenGL ES 3.0 renderer for the 27-cubie beveled Rubik's cube with raised rounded stickers, subtle
- * internal gaps, an opaque inner core, and Blinn-Phong satin/glossy shading.
+ * OpenGL ES 3.0 renderer for the 27-cubie beveled Rubik's cube supporting [ScramblerCubeStyle]
+ * (`STICKERED`, `STICKERLESS` with smooth linear-RGB bevel blends, and `GHOST` frosted acrylic
+ * using clean two-pass alpha blending).
  */
 internal class Cube3DGLRenderer(
   initialState: Cube3DRenderState = Cube3DRenderState(),
@@ -280,10 +358,7 @@ internal class Cube3DGLRenderer(
   @Volatile private var marginPx: Float = 0f
 
   private var programId: Int = 0
-  private var vaoId: Int = 0
-  private var vboId: Int = 0
-  private var iboId: Int = 0
-  private var indexCount: Int = 0
+  private val meshBuffersByStyle: MutableMap<ScramblerCubeStyle, MeshBuffers> = mutableMapOf()
 
   private var uMvpLocation: Int = -1
   private var uModelViewLocation: Int = -1
@@ -293,6 +368,7 @@ internal class Cube3DGLRenderer(
   private var uCoreColorLocation: Int = -1
   private var uStickerColorsLocation: Int = -1
   private var uIsDarkThemeLocation: Int = -1
+  private var uStyleModeLocation: Int = -1
 
   private var viewportWidth: Int = 0
   private var viewportHeight: Int = 0
@@ -331,10 +407,12 @@ internal class Cube3DGLRenderer(
     uCoreColorLocation = GLES30.glGetUniformLocation(programId, "uCoreColor")
     uStickerColorsLocation = GLES30.glGetUniformLocation(programId, "uStickerColors")
     uIsDarkThemeLocation = GLES30.glGetUniformLocation(programId, "uIsDarkTheme")
+    uStyleModeLocation = GLES30.glGetUniformLocation(programId, "uStyleMode")
 
-    val mesh = buildCube3DMesh()
-    indexCount = mesh.indices.size
-    uploadMesh(mesh)
+    meshBuffersByStyle.clear()
+    for (style in ScramblerCubeStyle.entries) {
+      meshBuffersByStyle[style] = uploadMesh(buildCube3DMesh(style))
+    }
   }
 
   override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -356,7 +434,8 @@ internal class Cube3DGLRenderer(
     GLES30.glClearColor(bg.red, bg.green, bg.blue, 1f)
     GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
 
-    if (programId == 0 || vaoId == 0 || indexCount == 0) return
+    val buffers = meshBuffersByStyle[state.cubeStyle] ?: return
+    if (programId == 0 || buffers.vaoId == 0 || buffers.indexCount == 0) return
 
     val cameraParams =
       calculateCube3DCameraParams(
@@ -386,6 +465,13 @@ internal class Cube3DGLRenderer(
     normalMatrix[7] = rotationMatrix[9]
     normalMatrix[8] = rotationMatrix[10]
 
+    val styleMode =
+      when (state.cubeStyle) {
+        ScramblerCubeStyle.STICKERED -> 0
+        ScramblerCubeStyle.STICKERLESS -> 1
+        ScramblerCubeStyle.GHOST -> 2
+      }
+
     GLES30.glUseProgram(programId)
     GLES30.glUniformMatrix4fv(uMvpLocation, 1, false, mvpMatrix, 0)
     GLES30.glUniformMatrix4fv(uModelViewLocation, 1, false, modelViewMatrix, 0)
@@ -410,9 +496,27 @@ internal class Cube3DGLRenderer(
     )
     GLES30.glUniform3fv(uStickerColorsLocation, CUBE_3D_STICKER_COUNT, state.stickerRgb, 0)
     GLES30.glUniform1f(uIsDarkThemeLocation, if (state.isDarkTheme) 1f else 0f)
+    GLES30.glUniform1i(uStyleModeLocation, styleMode)
 
-    GLES30.glBindVertexArray(vaoId)
-    GLES30.glDrawElements(GLES30.GL_TRIANGLES, indexCount, GLES30.GL_UNSIGNED_INT, 0)
+    GLES30.glBindVertexArray(buffers.vaoId)
+    if (state.cubeStyle == ScramblerCubeStyle.GHOST) {
+      GLES30.glEnable(GLES30.GL_BLEND)
+      GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+      GLES30.glDepthMask(false)
+      // Pass 1: back-facing exterior shells first so back stickers read clearly through the cube.
+      GLES30.glCullFace(GLES30.GL_FRONT)
+      GLES30.glDrawElements(GLES30.GL_TRIANGLES, buffers.indexCount, GLES30.GL_UNSIGNED_INT, 0)
+      // Pass 2: front-facing exterior shells on top.
+      GLES30.glCullFace(GLES30.GL_BACK)
+      GLES30.glDrawElements(GLES30.GL_TRIANGLES, buffers.indexCount, GLES30.GL_UNSIGNED_INT, 0)
+      GLES30.glDepthMask(true)
+      GLES30.glDisable(GLES30.GL_BLEND)
+    } else {
+      GLES30.glDisable(GLES30.GL_BLEND)
+      GLES30.glDepthMask(true)
+      GLES30.glCullFace(GLES30.GL_BACK)
+      GLES30.glDrawElements(GLES30.GL_TRIANGLES, buffers.indexCount, GLES30.GL_UNSIGNED_INT, 0)
+    }
     GLES30.glBindVertexArray(0)
   }
 
@@ -430,14 +534,14 @@ internal class Cube3DGLRenderer(
     projectionMatrix[15] = 0f
   }
 
-  private fun uploadMesh(mesh: Cube3DMesh) {
+  private fun uploadMesh(mesh: Cube3DMesh): MeshBuffers {
     val vao = IntArray(1)
     val buffers = IntArray(2)
     GLES30.glGenVertexArrays(1, vao, 0)
     GLES30.glGenBuffers(2, buffers, 0)
-    vaoId = vao[0]
-    vboId = buffers[0]
-    iboId = buffers[1]
+    val vaoId = vao[0]
+    val vboId = buffers[0]
+    val iboId = buffers[1]
 
     val vertexBuffer =
       ByteBuffer.allocateDirect(mesh.vertices.size * BYTES_PER_FLOAT)
@@ -484,11 +588,17 @@ internal class Cube3DGLRenderer(
     GLES30.glEnableVertexAttribArray(2)
     GLES30.glVertexAttribPointer(2, 1, GLES30.GL_FLOAT, false, stride, 6 * BYTES_PER_FLOAT)
 
-    // location 3: stickerIndex (float)
+    // location 3: stickerSlots (vec3)
     GLES30.glEnableVertexAttribArray(3)
-    GLES30.glVertexAttribPointer(3, 1, GLES30.GL_FLOAT, false, stride, 7 * BYTES_PER_FLOAT)
+    GLES30.glVertexAttribPointer(3, 3, GLES30.GL_FLOAT, false, stride, 7 * BYTES_PER_FLOAT)
 
     GLES30.glBindVertexArray(0)
+    return MeshBuffers(
+      vaoId = vaoId,
+      vboId = vboId,
+      iboId = iboId,
+      indexCount = mesh.indices.size,
+    )
   }
 
   private fun compileShader(type: Int, source: String): Int {

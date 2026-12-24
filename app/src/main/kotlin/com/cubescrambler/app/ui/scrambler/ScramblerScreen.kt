@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cubescrambler.app.R
 import com.cubescrambler.app.data.AppSettings
+import com.cubescrambler.app.data.ScramblerCubeStyle
 import com.cubescrambler.app.data.ScramblerCubeViewMode
 import com.cubescrambler.app.ui.components.CopyPayload
 import com.cubescrambler.cube.CubeState
@@ -215,6 +216,7 @@ private fun PortraitScramblerLayout(
                   generationId = uiState.generationId,
                   cubeScale = uiState.cubeScale,
                   cubeViewMode = uiState.cubeViewMode,
+                  cubeStyle = uiState.cubeStyle,
                   cube3DAngleState = cube3DAngleState,
                   isDarkTheme = isDarkTheme,
                   verticalPadding = cardVerticalPadding,
@@ -300,6 +302,7 @@ private fun LandscapeScramblerLayout(
           generationId = uiState.generationId,
           cubeScale = uiState.cubeScale,
           cubeViewMode = uiState.cubeViewMode,
+          cubeStyle = uiState.cubeStyle,
           cube3DAngleState = cube3DAngleState,
           isDarkTheme = isDarkTheme,
           verticalPadding = cubeCardVerticalPadding,
@@ -445,6 +448,7 @@ private fun CubeNetCard(
   generationId: Long,
   cubeScale: Int,
   cubeViewMode: ScramblerCubeViewMode,
+  cubeStyle: ScramblerCubeStyle = ScramblerCubeStyle.STICKERED,
   cube3DAngleState: Cube3DAngleState,
   isDarkTheme: Boolean,
   verticalPadding: Dp = 12.dp,
@@ -488,6 +492,7 @@ private fun CubeNetCard(
         ScramblerCubeViewMode.CUBE_3D -> {
           Cube3DCanvas(
             cubeState = cubeState,
+            cubeStyle = cubeStyle,
             isDarkTheme = isDarkTheme,
             angleState = cube3DAngleState,
             availableWidth = innerWidth,

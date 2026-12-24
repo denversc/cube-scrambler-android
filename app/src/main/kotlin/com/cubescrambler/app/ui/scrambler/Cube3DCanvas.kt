@@ -50,6 +50,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cubescrambler.app.R
 import com.cubescrambler.app.data.AppSettings
+import com.cubescrambler.app.data.ScramblerCubeStyle
 import com.cubescrambler.app.ui.theme.CubeFrameColors
 import com.cubescrambler.cube.CubeState
 import kotlin.math.abs
@@ -186,6 +187,7 @@ internal fun calculateCube3DCanvasSize(
 @Composable
 internal fun Cube3DCanvas(
   cubeState: CubeState,
+  cubeStyle: ScramblerCubeStyle,
   isDarkTheme: Boolean,
   angleState: Cube3DAngleState,
   modifier: Modifier = Modifier,
@@ -352,6 +354,7 @@ internal fun Cube3DCanvas(
     renderer,
     glSurfaceView,
     stickerRgb,
+    cubeStyle,
     backgroundColor,
     plasticColor,
     coreColor,
@@ -366,6 +369,7 @@ internal fun Cube3DCanvas(
               yawDegrees = yaw,
               pitchDegrees = pitch,
               zoomFactor = zoom,
+              cubeStyle = cubeStyle,
               backgroundColor = backgroundColor,
               plasticColor = plasticColor,
               coreColor = coreColor,

@@ -7,6 +7,25 @@ Web version (github): [https://github.com/denversc/cube-scrambler](https://githu
 
 Web version (app): [https://denversc.github.io/cube-scrambler](https://denversc.github.io/cube-scrambler)
 
+## Install
+
+Download the latest release APK from the [GitHub Releases](https://github.com/denversc/cube-scrambler-android/releases) page, or add it to [Obtainium](https://obtainium.imranr.dev/) for automatic updates:
+
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.cubescrambler.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fdenversc%2Fcube-scrambler-android%22%2C%22author%22%3A%22denversc%22%2C%22name%22%3A%22Cube%20Scrambler%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22-release%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D"><img src="docs/assets/badge_obtainium.png" alt="Get it on Obtainium" height="64"></a>
+
+### Release Signing Certificate
+
+Official release APKs (`cube-scrambler-v<version>-release.apk`) are signed with:
+
+- **DN:** `CN=Cube Scrambler, O=denversc`
+- **SHA-256:** `0c3df28f1d0d31c67057ad50015330c517015e937edad76de146cb2719505fa2`
+
+You can verify a downloaded APK with:
+
+```bash
+apksigner verify --print-certs cube-scrambler-v<version>-release.apk
+```
+
 ## Shared Assets & Codegen (`common/`)
 
 Shared algorithm data, SVGs, parity test vectors, and codegen scripts live in the

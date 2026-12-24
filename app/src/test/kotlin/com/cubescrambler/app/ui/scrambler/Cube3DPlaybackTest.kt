@@ -25,7 +25,8 @@ class Cube3DPlaybackTest {
 
       // Map every sticker's (grid, normal) through the 3D slice rotation and verify it lands on the
       // exact same sticker color as CubeState.apply(move).
-      val rotatedStickers = mutableMapOf<Pair<Triple<Int, Int, Int>, Triple<Int, Int, Int>>, CubeColor>()
+      val rotatedStickers =
+        mutableMapOf<Pair<Triple<Int, Int, Int>, Triple<Int, Int, Int>>, CubeColor>()
       for (basis in CUBE_FACE_BASES) {
         val stickers = scrambled.face(basis.face)
         for (row in 0 until 3) {
@@ -41,7 +42,8 @@ class Cube3DPlaybackTest {
             val newNormal =
               if (inSlice) rotateVec(basis.normal, spec.axis, spec.targetAngleDegrees)
               else basis.normal
-            rotatedStickers[toIntTriple(newGrid) to toIntTriple(newNormal)] = stickers[row * 3 + col]
+            rotatedStickers[toIntTriple(newGrid) to toIntTriple(newNormal)] =
+              stickers[row * 3 + col]
           }
         }
       }

@@ -33,11 +33,11 @@ internal const val CUBE_3D_MATERIAL_STICKERLESS: Float = 3f
 /**
  * Pure Kotlin indexed triangle mesh for the 3D Rubik's cube.
  *
- * Each vertex packs 13 floats: `position (x, y, z)`, `normal (nx, ny, nz)`, `materialId`
- * (`0f` = satin dark plastic, `1f` = vinyl/frosted sticker, `2f` = deep matte inner core,
- * `3f` = satin molded ABS stickerless body/bevel), up to three `stickerSlots (s0, s1, s2)`
- * (`0..53` for active sticker color lookup, `-1f` when unused), and `cubieGrid (gx, gy, gz)`
- * (`-1f, 0f, 1f` for outer-slice animation masking; `(0, 0, 0)` for the stationary inner core).
+ * Each vertex packs 13 floats: `position (x, y, z)`, `normal (nx, ny, nz)`, `materialId` (`0f` =
+ * satin dark plastic, `1f` = vinyl/frosted sticker, `2f` = deep matte inner core, `3f` = satin
+ * molded ABS stickerless body/bevel), up to three `stickerSlots (s0, s1, s2)` (`0..53` for active
+ * sticker color lookup, `-1f` when unused), and `cubieGrid (gx, gy, gz)` (`-1f, 0f, 1f` for
+ * outer-slice animation masking; `(0, 0, 0)` for the stationary inner core).
  */
 internal class Cube3DMesh(
   val vertices: FloatArray,

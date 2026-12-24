@@ -100,7 +100,10 @@ internal fun sliceSpecForMove(move: Move): SliceRotationSpec? {
   )
 }
 
-/** Precomputes cumulative [CubeState] snapshots before each move in [moves] (`size == moves.size + 1`). */
+/**
+ * Precomputes cumulative [CubeState] snapshots before each move in [moves] (`size == moves.size +
+ * 1`).
+ */
 internal fun precomputeScrambleStates(moves: List<Move>): List<CubeState> {
   val states = ArrayList<CubeState>(moves.size + 1)
   var current = CubeState.solved()

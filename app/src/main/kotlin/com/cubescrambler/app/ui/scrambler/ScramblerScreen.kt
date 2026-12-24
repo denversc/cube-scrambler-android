@@ -1,24 +1,34 @@
 package com.cubescrambler.app.ui.scrambler
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -26,8 +36,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,6 +49,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -77,6 +87,12 @@ object ScramblerTestTags {
   const val CUBE_3D_RESET: String = "scrambler_cube_3d_reset"
   const val CUBE_3D_PLAY_PAUSE: String = "scrambler_cube_3d_play_pause"
   const val GENERATE_BUTTON: String = "scrambler_generate_button"
+  const val PLAYBACK_CONTROLS_BAR: String = "scrambler_playback_controls_bar"
+  const val PLAYBACK_SPEED: String = "scrambler_playback_speed"
+  const val PLAYBACK_STEP_BACK: String = "scrambler_playback_step_back"
+  const val PLAYBACK_PLAY_PAUSE: String = "scrambler_playback_play_pause"
+  const val PLAYBACK_STEP_FORWARD: String = "scrambler_playback_step_forward"
+  const val PLAYBACK_STOP: String = "scrambler_playback_stop"
 }
 
 private const val MOVES_PER_ROW = 5
@@ -137,9 +153,9 @@ fun ScramblerScreenContent(
   val cube3DAngleState = rememberCube3DAngleState()
   val precomputedStates = remember(uiState.moves) { precomputeScrambleStates(uiState.moves) }
   var playbackStatus by remember { mutableStateOf(ScramblePlaybackStatus.IDLE) }
-  var playbackMoveIndex by remember { mutableIntStateOf(0) }
-  var playbackElapsedMs by remember { mutableFloatStateOf(0f) }
-  var inSolvedHold by remember { mutableStateOf(false) }
+  var playbackCursor by remember { mutableStateOf(ScramblePlaybackCursor()) }
+  var playbackSpeed by remember { mutableStateOf(ScramblePlaybackSpeed.NORMAL) }
+  val currentPlaybackSpeed by rememberUpdatedState(playbackSpeed)
   var playbackFrame by remember {
     mutableStateOf(Cube3DPlaybackFrame.static(uiState.cubeState))
   }
@@ -150,9 +166,7 @@ fun ScramblerScreenContent(
       cube3DAngleState.reset()
     }
     playbackStatus = ScramblePlaybackStatus.IDLE
-    playbackMoveIndex = 0
-    playbackElapsedMs = 0f
-    inSolvedHold = false
+    playbackCursor = ScramblePlaybackCursor()
     playbackFrame = Cube3DPlaybackFrame.static(uiState.cubeState)
   }
 
@@ -160,6 +174,7 @@ fun ScramblerScreenContent(
     if (playbackStatus != ScramblePlaybackStatus.PLAYING) return@LaunchedEffect
     if (uiState.moves.isEmpty()) {
       playbackStatus = ScramblePlaybackStatus.IDLE
+      playbackCursor = ScramblePlaybackCursor()
       playbackFrame = Cube3DPlaybackFrame.static(uiState.cubeState)
       return@LaunchedEffect
     }
@@ -167,56 +182,78 @@ fun ScramblerScreenContent(
     var lastFrameNanos = 0L
     while (playbackStatus == ScramblePlaybackStatus.PLAYING) {
       withFrameNanos { frameNanos ->
-        val dtMs =
+        val rawDtMs =
           if (lastFrameNanos == 0L) 0f
           else ((frameNanos - lastFrameNanos) / 1_000_000f).coerceIn(0f, 100f)
         lastFrameNanos = frameNanos
+        // Store elapsed time in nominal 1× ms so mid-turn speed toggles never jump.
+        val scaledDtMs = rawDtMs * currentPlaybackSpeed.multiplier
+
+        var moveIndex = playbackCursor.moveIndex
+        var elapsedMs = playbackCursor.elapsedMs
+        var inSolvedHold = playbackCursor.inSolvedHold
 
         if (inSolvedHold) {
-          playbackElapsedMs += dtMs
-          if (playbackElapsedMs >= SCRAMBLE_PLAYBACK_SOLVED_HOLD_MS) {
-            playbackElapsedMs -= SCRAMBLE_PLAYBACK_SOLVED_HOLD_MS
+          elapsedMs += scaledDtMs
+          if (elapsedMs >= SCRAMBLE_PLAYBACK_SOLVED_HOLD_MS) {
+            elapsedMs -= SCRAMBLE_PLAYBACK_SOLVED_HOLD_MS
             inSolvedHold = false
           } else {
-            playbackFrame = Cube3DPlaybackFrame(displayCubeState = precomputedStates[0])
+            val nextCursor =
+              ScramblePlaybackCursor(
+                moveIndex = moveIndex,
+                elapsedMs = elapsedMs,
+                inSolvedHold = true,
+              )
+            playbackCursor = nextCursor
+            playbackFrame =
+              playbackFrameForCursor(
+                cursor = nextCursor,
+                moves = uiState.moves,
+                precomputedStates = precomputedStates,
+                finalState = uiState.cubeState,
+              )
             return@withFrameNanos
           }
         }
 
-        var remainingDt = dtMs
-        while (playbackMoveIndex < uiState.moves.size) {
-          val move = uiState.moves[playbackMoveIndex]
+        var remainingDt = scaledDtMs
+        while (moveIndex < uiState.moves.size) {
+          val move = uiState.moves[moveIndex]
           val spec = sliceSpecForMove(move)
           if (spec == null) {
-            playbackMoveIndex++
-            playbackElapsedMs = 0f
+            moveIndex++
+            elapsedMs = 0f
             continue
           }
-          playbackElapsedMs += remainingDt
+          elapsedMs += remainingDt
           remainingDt = 0f
-          if (playbackElapsedMs >= spec.durationMillis) {
-            remainingDt = playbackElapsedMs - spec.durationMillis
-            playbackElapsedMs = 0f
-            playbackMoveIndex++
+          if (elapsedMs >= spec.durationMillis) {
+            remainingDt = elapsedMs - spec.durationMillis
+            elapsedMs = 0f
+            moveIndex++
             continue
           }
-          val fraction = (playbackElapsedMs / spec.durationMillis.toFloat()).coerceIn(0f, 1f)
-          val eased = FastOutSlowInEasing.transform(fraction)
+          val nextCursor =
+            ScramblePlaybackCursor(
+              moveIndex = moveIndex,
+              elapsedMs = elapsedMs,
+              inSolvedHold = false,
+            )
+          playbackCursor = nextCursor
           playbackFrame =
-            Cube3DPlaybackFrame(
-              displayCubeState = precomputedStates[playbackMoveIndex],
-              activeMove = move,
-              activeMoveIndex = playbackMoveIndex,
-              sliceAngleDegrees = spec.targetAngleDegrees * eased,
+            playbackFrameForCursor(
+              cursor = nextCursor,
+              moves = uiState.moves,
+              precomputedStates = precomputedStates,
+              finalState = uiState.cubeState,
             )
           return@withFrameNanos
         }
 
         // Finished playing all moves: return cleanly to final scrambled state.
         playbackStatus = ScramblePlaybackStatus.IDLE
-        playbackMoveIndex = 0
-        playbackElapsedMs = 0f
-        inSolvedHold = false
+        playbackCursor = ScramblePlaybackCursor()
         playbackFrame = Cube3DPlaybackFrame.static(uiState.cubeState)
       }
     }
@@ -226,20 +263,92 @@ fun ScramblerScreenContent(
     when (playbackStatus) {
       ScramblePlaybackStatus.IDLE -> {
         if (uiState.moves.isNotEmpty()) {
-          playbackMoveIndex = 0
-          playbackElapsedMs = 0f
-          inSolvedHold = true
-          playbackFrame = Cube3DPlaybackFrame(displayCubeState = precomputedStates[0])
+          val startCursor =
+            ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 0f, inSolvedHold = true)
+          playbackCursor = startCursor
+          playbackFrame =
+            playbackFrameForCursor(
+              cursor = startCursor,
+              moves = uiState.moves,
+              precomputedStates = precomputedStates,
+              finalState = uiState.cubeState,
+            )
           playbackStatus = ScramblePlaybackStatus.PLAYING
         }
       }
       ScramblePlaybackStatus.PLAYING -> playbackStatus = ScramblePlaybackStatus.PAUSED
-      ScramblePlaybackStatus.PAUSED -> playbackStatus = ScramblePlaybackStatus.PLAYING
+      ScramblePlaybackStatus.PAUSED -> {
+        if (playbackCursor.moveIndex >= uiState.moves.size && uiState.moves.isNotEmpty()) {
+          val startCursor =
+            ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 0f, inSolvedHold = true)
+          playbackCursor = startCursor
+          playbackFrame =
+            playbackFrameForCursor(
+              cursor = startCursor,
+              moves = uiState.moves,
+              precomputedStates = precomputedStates,
+              finalState = uiState.cubeState,
+            )
+        }
+        playbackStatus = ScramblePlaybackStatus.PLAYING
+      }
     }
+  }
+
+  val onStepBackClick: () -> Unit = {
+    val nextCursor = stepPlaybackBack(playbackCursor)
+    playbackStatus = ScramblePlaybackStatus.PAUSED
+    playbackCursor = nextCursor
+    playbackFrame =
+      playbackFrameForCursor(
+        cursor = nextCursor,
+        moves = uiState.moves,
+        precomputedStates = precomputedStates,
+        finalState = uiState.cubeState,
+      )
+  }
+
+  val onStepForwardClick: () -> Unit = {
+    val nextCursor = stepPlaybackForward(playbackCursor, uiState.moves.size)
+    playbackStatus = ScramblePlaybackStatus.PAUSED
+    playbackCursor = nextCursor
+    playbackFrame =
+      playbackFrameForCursor(
+        cursor = nextCursor,
+        moves = uiState.moves,
+        precomputedStates = precomputedStates,
+        finalState = uiState.cubeState,
+      )
+  }
+
+  val onSpeedClick: () -> Unit = { playbackSpeed = playbackSpeed.next() }
+
+  val onStopClick: () -> Unit = {
+    playbackStatus = ScramblePlaybackStatus.IDLE
+    playbackCursor = ScramblePlaybackCursor()
+    playbackFrame = Cube3DPlaybackFrame.static(uiState.cubeState)
   }
 
   val activeMoveIndex =
     if (playbackStatus != ScramblePlaybackStatus.IDLE) playbackFrame.activeMoveIndex else null
+
+  val bottomAction: @Composable () -> Unit = {
+    if (playbackStatus != ScramblePlaybackStatus.IDLE) {
+      PlaybackControlsBar(
+        playbackStatus = playbackStatus,
+        playbackSpeed = playbackSpeed,
+        canStepBack = canStepPlaybackBack(playbackCursor),
+        canStepForward = canStepPlaybackForward(playbackCursor, uiState.moves.size),
+        onSpeedClick = onSpeedClick,
+        onStepBackClick = onStepBackClick,
+        onPlayPauseClick = onPlayPauseClick,
+        onStepForwardClick = onStepForwardClick,
+        onStopClick = onStopClick,
+      )
+    } else {
+      GenerateScrambleButton(onClick = onGenerateNewScramble)
+    }
+  }
 
   BoxWithConstraints(modifier = modifier.fillMaxSize()) {
     val isWideLandscape = maxWidth >= WIDE_LANDSCAPE_MIN_WIDTH && maxWidth > maxHeight
@@ -252,7 +361,7 @@ fun ScramblerScreenContent(
         activeMoveIndex = activeMoveIndex,
         onPlayPauseClick = onPlayPauseClick,
         isDarkTheme = isDarkTheme,
-        onGenerateNewScramble = onGenerateNewScramble,
+        bottomAction = bottomAction,
         availableHeight = maxHeight,
       )
     } else {
@@ -264,7 +373,7 @@ fun ScramblerScreenContent(
         activeMoveIndex = activeMoveIndex,
         onPlayPauseClick = onPlayPauseClick,
         isDarkTheme = isDarkTheme,
-        onGenerateNewScramble = onGenerateNewScramble,
+        bottomAction = bottomAction,
       )
     }
   }
@@ -294,7 +403,7 @@ private fun PortraitScramblerLayout(
   activeMoveIndex: Int?,
   onPlayPauseClick: () -> Unit,
   isDarkTheme: Boolean,
-  onGenerateNewScramble: () -> Unit,
+  bottomAction: @Composable () -> Unit,
 ) {
   val cardVerticalPadding = cubeCardVerticalPadding(uiState.cubeViewMode, 10.dp)
   Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -357,7 +466,7 @@ private fun PortraitScramblerLayout(
       }
     }
     Box(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp)) {
-      GenerateScrambleButton(onClick = onGenerateNewScramble)
+      bottomAction()
     }
   }
 }
@@ -371,7 +480,7 @@ private fun LandscapeScramblerLayout(
   activeMoveIndex: Int?,
   onPlayPauseClick: () -> Unit,
   isDarkTheme: Boolean,
-  onGenerateNewScramble: () -> Unit,
+  bottomAction: @Composable () -> Unit,
   availableHeight: Dp,
 ) {
   val isCompactHeight = availableHeight < COMPACT_LANDSCAPE_MAX_HEIGHT
@@ -398,7 +507,7 @@ private fun LandscapeScramblerLayout(
           isDarkTheme = isDarkTheme,
           activeMoveIndex = activeMoveIndex,
         )
-        GenerateScrambleButton(onClick = onGenerateNewScramble)
+        bottomAction()
       }
     } else {
       Column(
@@ -416,7 +525,7 @@ private fun LandscapeScramblerLayout(
             activeMoveIndex = activeMoveIndex,
           )
         }
-        GenerateScrambleButton(onClick = onGenerateNewScramble)
+        bottomAction()
       }
     }
 
@@ -673,5 +782,97 @@ private fun GenerateScrambleButton(onClick: () -> Unit) {
       text = stringResource(R.string.scrambler_generate_button),
       style = MaterialTheme.typography.titleSmall,
     )
+  }
+}
+
+@Composable
+private fun PlaybackControlsBar(
+  playbackStatus: ScramblePlaybackStatus,
+  playbackSpeed: ScramblePlaybackSpeed,
+  canStepBack: Boolean,
+  canStepForward: Boolean,
+  onSpeedClick: () -> Unit,
+  onStepBackClick: () -> Unit,
+  onPlayPauseClick: () -> Unit,
+  onStepForwardClick: () -> Unit,
+  onStopClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val isPlaying = playbackStatus == ScramblePlaybackStatus.PLAYING
+  val speedCd = stringResource(R.string.scrambler_playback_speed_cd, playbackSpeed.label)
+  val stepBackCd = stringResource(R.string.scrambler_playback_step_back_cd)
+  val playPauseCd =
+    stringResource(
+      if (isPlaying) R.string.scrambler_cube_pause_cd else R.string.scrambler_cube_play_cd,
+    )
+  val stepForwardCd = stringResource(R.string.scrambler_playback_step_forward_cd)
+  val stopCd = stringResource(R.string.scrambler_playback_stop_cd)
+
+  Row(
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .heightIn(min = 48.dp)
+        .testTag(ScramblerTestTags.PLAYBACK_CONTROLS_BAR),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    FilledTonalButton(
+      onClick = onSpeedClick,
+      contentPadding = PaddingValues(horizontal = 8.dp),
+      modifier =
+        Modifier.widthIn(min = 54.dp)
+          .heightIn(min = 48.dp)
+          .semantics { contentDescription = speedCd }
+          .testTag(ScramblerTestTags.PLAYBACK_SPEED),
+    ) {
+      Text(
+        text = playbackSpeed.label,
+        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier.clearAndSetSemantics {},
+      )
+    }
+    FilledTonalIconButton(
+      onClick = onStepBackClick,
+      enabled = canStepBack,
+      modifier = Modifier.size(48.dp).testTag(ScramblerTestTags.PLAYBACK_STEP_BACK),
+    ) {
+      Icon(
+        imageVector = Icons.Rounded.SkipPrevious,
+        contentDescription = stepBackCd,
+      )
+    }
+    Button(
+      onClick = onPlayPauseClick,
+      contentPadding = PaddingValues(horizontal = 8.dp),
+      modifier =
+        Modifier.weight(1f).heightIn(min = 48.dp).testTag(ScramblerTestTags.PLAYBACK_PLAY_PAUSE),
+    ) {
+      Icon(
+        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+        contentDescription = playPauseCd,
+      )
+    }
+    FilledTonalIconButton(
+      onClick = onStepForwardClick,
+      enabled = canStepForward,
+      modifier = Modifier.size(48.dp).testTag(ScramblerTestTags.PLAYBACK_STEP_FORWARD),
+    ) {
+      Icon(
+        imageVector = Icons.Rounded.SkipNext,
+        contentDescription = stepForwardCd,
+      )
+    }
+    FilledTonalIconButton(
+      onClick = onStopClick,
+      modifier = Modifier.size(48.dp).testTag(ScramblerTestTags.PLAYBACK_STOP),
+    ) {
+      Icon(
+        imageVector = Icons.Rounded.Stop,
+        contentDescription = stopCd,
+      )
+    }
   }
 }

@@ -27,10 +27,13 @@ layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in float aMaterialId;
 layout(location = 3) in vec3 aStickerSlots;
+layout(location = 4) in vec3 aCubieGrid;
 
 uniform mat4 uMvpMatrix;
 uniform mat4 uModelViewMatrix;
 uniform mat3 uNormalMatrix;
+uniform mat4 uSliceRotationMatrix;
+uniform vec3 uSliceMaskAxis;
 uniform vec3 uStickerColors[54];
 
 out vec3 vViewPos;
@@ -48,9 +51,13 @@ vec3 lookupSlotLinear(float rawSlot) {
 }
 
 void main() {
-  vec4 viewPos = uModelViewMatrix * vec4(aPosition, 1.0);
+  bool inSlice = dot(uSliceMaskAxis, aCubieGrid) > 0.5;
+  vec4 localPos = inSlice ? (uSliceRotationMatrix * vec4(aPosition, 1.0)) : vec4(aPosition, 1.0);
+  vec3 localNormal = inSlice ? (mat3(uSliceRotationMatrix) * aNormal) : aNormal;
+
+  vec4 viewPos = uModelViewMatrix * localPos;
   vViewPos = viewPos.xyz;
-  vViewNormal = normalize(uNormalMatrix * aNormal);
+  vViewNormal = normalize(uNormalMatrix * localNormal);
   vMaterialId = int(aMaterialId + 0.5);
 
   vec3 accum = vec3(0.0);
@@ -69,7 +76,7 @@ void main() {
   }
   vStickerColorLinear = count > 0.0 ? (accum / count) : vec3(0.0);
 
-  gl_Position = uMvpMatrix * vec4(aPosition, 1.0);
+  gl_Position = uMvpMatrix * localPos;
 }
 """
 
@@ -209,6 +216,9 @@ internal data class Cube3DRenderState(
   val pitchDegrees: Float = 0f,
   val zoomFactor: Float = 1f,
   val cubeStyle: ScramblerCubeStyle = ScramblerCubeStyle.STICKERED,
+  val sliceMaskAxis: Vec3 = Vec3(0f, 0f, 0f),
+  val sliceAxis: Vec3 = Vec3(1f, 0f, 0f),
+  val sliceAngleDegrees: Float = 0f,
   val backgroundColor: Color = Color.White,
   val plasticColor: Color = Color(0xFF1F2328),
   val coreColor: Color = Color(0xFF0A0C10),
@@ -222,6 +232,9 @@ internal data class Cube3DRenderState(
       pitchDegrees == other.pitchDegrees &&
       zoomFactor == other.zoomFactor &&
       cubeStyle == other.cubeStyle &&
+      sliceMaskAxis == other.sliceMaskAxis &&
+      sliceAxis == other.sliceAxis &&
+      sliceAngleDegrees == other.sliceAngleDegrees &&
       backgroundColor == other.backgroundColor &&
       plasticColor == other.plasticColor &&
       coreColor == other.coreColor &&
@@ -234,6 +247,9 @@ internal data class Cube3DRenderState(
     result = 31 * result + pitchDegrees.hashCode()
     result = 31 * result + zoomFactor.hashCode()
     result = 31 * result + cubeStyle.hashCode()
+    result = 31 * result + sliceMaskAxis.hashCode()
+    result = 31 * result + sliceAxis.hashCode()
+    result = 31 * result + sliceAngleDegrees.hashCode()
     result = 31 * result + backgroundColor.hashCode()
     result = 31 * result + plasticColor.hashCode()
     result = 31 * result + coreColor.hashCode()
@@ -363,6 +379,8 @@ internal class Cube3DGLRenderer(
   private var uMvpLocation: Int = -1
   private var uModelViewLocation: Int = -1
   private var uNormalMatrixLocation: Int = -1
+  private var uSliceRotationMatrixLocation: Int = -1
+  private var uSliceMaskAxisLocation: Int = -1
   private var uKeyLightDirLocation: Int = -1
   private var uPlasticColorLocation: Int = -1
   private var uCoreColorLocation: Int = -1
@@ -377,6 +395,7 @@ internal class Cube3DGLRenderer(
   private val yawMatrix = FloatArray(16)
   private val pitchMatrix = FloatArray(16)
   private val rotationMatrix = FloatArray(16)
+  private val sliceRotationMatrix = FloatArray(16)
   private val modelViewMatrix = FloatArray(16)
   private val mvpMatrix = FloatArray(16)
   private val normalMatrix = FloatArray(9)
@@ -402,6 +421,8 @@ internal class Cube3DGLRenderer(
     uMvpLocation = GLES30.glGetUniformLocation(programId, "uMvpMatrix")
     uModelViewLocation = GLES30.glGetUniformLocation(programId, "uModelViewMatrix")
     uNormalMatrixLocation = GLES30.glGetUniformLocation(programId, "uNormalMatrix")
+    uSliceRotationMatrixLocation = GLES30.glGetUniformLocation(programId, "uSliceRotationMatrix")
+    uSliceMaskAxisLocation = GLES30.glGetUniformLocation(programId, "uSliceMaskAxis")
     uKeyLightDirLocation = GLES30.glGetUniformLocation(programId, "uKeyLightDir")
     uPlasticColorLocation = GLES30.glGetUniformLocation(programId, "uPlasticColor")
     uCoreColorLocation = GLES30.glGetUniformLocation(programId, "uCoreColor")
@@ -454,6 +475,19 @@ internal class Cube3DGLRenderer(
     Matrix.multiplyMM(modelViewMatrix, 0, modelViewMatrix, 0, rotationMatrix, 0)
     Matrix.multiplyMM(mvpMatrix, 0, projectionMatrix, 0, modelViewMatrix, 0)
 
+    if (state.sliceAngleDegrees != 0f) {
+      Matrix.setRotateM(
+        sliceRotationMatrix,
+        0,
+        state.sliceAngleDegrees,
+        state.sliceAxis.x,
+        state.sliceAxis.y,
+        state.sliceAxis.z,
+      )
+    } else {
+      Matrix.setIdentityM(sliceRotationMatrix, 0)
+    }
+
     // Upper-left 3x3 of an orthonormal rotation matrix is its own inverse-transpose.
     normalMatrix[0] = rotationMatrix[0]
     normalMatrix[1] = rotationMatrix[1]
@@ -476,6 +510,13 @@ internal class Cube3DGLRenderer(
     GLES30.glUniformMatrix4fv(uMvpLocation, 1, false, mvpMatrix, 0)
     GLES30.glUniformMatrix4fv(uModelViewLocation, 1, false, modelViewMatrix, 0)
     GLES30.glUniformMatrix3fv(uNormalMatrixLocation, 1, false, normalMatrix, 0)
+    GLES30.glUniformMatrix4fv(uSliceRotationMatrixLocation, 1, false, sliceRotationMatrix, 0)
+    GLES30.glUniform3f(
+      uSliceMaskAxisLocation,
+      state.sliceMaskAxis.x,
+      state.sliceMaskAxis.y,
+      state.sliceMaskAxis.z,
+    )
     GLES30.glUniform3f(
       uKeyLightDirLocation,
       LIGHT_DIRECTION.x,
@@ -591,6 +632,10 @@ internal class Cube3DGLRenderer(
     // location 3: stickerSlots (vec3)
     GLES30.glEnableVertexAttribArray(3)
     GLES30.glVertexAttribPointer(3, 3, GLES30.GL_FLOAT, false, stride, 7 * BYTES_PER_FLOAT)
+
+    // location 4: cubieGrid (vec3)
+    GLES30.glEnableVertexAttribArray(4)
+    GLES30.glVertexAttribPointer(4, 3, GLES30.GL_FLOAT, false, stride, 10 * BYTES_PER_FLOAT)
 
     GLES30.glBindVertexArray(0)
     return MeshBuffers(

@@ -1,5 +1,6 @@
 package com.cubescrambler.app.ui.scrambler
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -25,8 +26,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -69,6 +75,7 @@ object ScramblerTestTags {
   const val CUBE_SINGLE_FACE_RESET: String = "scrambler_cube_single_face_reset"
   const val CUBE_3D: String = "scrambler_cube_3d"
   const val CUBE_3D_RESET: String = "scrambler_cube_3d_reset"
+  const val CUBE_3D_PLAY_PAUSE: String = "scrambler_cube_3d_play_pause"
   const val GENERATE_BUTTON: String = "scrambler_generate_button"
 }
 
@@ -128,11 +135,111 @@ fun ScramblerScreenContent(
   }
 
   val cube3DAngleState = rememberCube3DAngleState()
-  LaunchedEffect(uiState.cubeViewMode) {
+  val precomputedStates = remember(uiState.moves) { precomputeScrambleStates(uiState.moves) }
+  var playbackStatus by remember { mutableStateOf(ScramblePlaybackStatus.IDLE) }
+  var playbackMoveIndex by remember { mutableIntStateOf(0) }
+  var playbackElapsedMs by remember { mutableFloatStateOf(0f) }
+  var inSolvedHold by remember { mutableStateOf(false) }
+  var playbackFrame by remember {
+    mutableStateOf(Cube3DPlaybackFrame.static(uiState.cubeState))
+  }
+
+  // Cancel playback and show final scrambled state on new scramble or leaving 3D mode.
+  LaunchedEffect(uiState.generationId, uiState.cubeViewMode, uiState.cubeState) {
     if (uiState.cubeViewMode != ScramblerCubeViewMode.CUBE_3D) {
       cube3DAngleState.reset()
     }
+    playbackStatus = ScramblePlaybackStatus.IDLE
+    playbackMoveIndex = 0
+    playbackElapsedMs = 0f
+    inSolvedHold = false
+    playbackFrame = Cube3DPlaybackFrame.static(uiState.cubeState)
   }
+
+  LaunchedEffect(playbackStatus, uiState.generationId, uiState.moves, precomputedStates) {
+    if (playbackStatus != ScramblePlaybackStatus.PLAYING) return@LaunchedEffect
+    if (uiState.moves.isEmpty()) {
+      playbackStatus = ScramblePlaybackStatus.IDLE
+      playbackFrame = Cube3DPlaybackFrame.static(uiState.cubeState)
+      return@LaunchedEffect
+    }
+
+    var lastFrameNanos = 0L
+    while (playbackStatus == ScramblePlaybackStatus.PLAYING) {
+      withFrameNanos { frameNanos ->
+        val dtMs =
+          if (lastFrameNanos == 0L) 0f
+          else ((frameNanos - lastFrameNanos) / 1_000_000f).coerceIn(0f, 100f)
+        lastFrameNanos = frameNanos
+
+        if (inSolvedHold) {
+          playbackElapsedMs += dtMs
+          if (playbackElapsedMs >= SCRAMBLE_PLAYBACK_SOLVED_HOLD_MS) {
+            playbackElapsedMs -= SCRAMBLE_PLAYBACK_SOLVED_HOLD_MS
+            inSolvedHold = false
+          } else {
+            playbackFrame = Cube3DPlaybackFrame(displayCubeState = precomputedStates[0])
+            return@withFrameNanos
+          }
+        }
+
+        var remainingDt = dtMs
+        while (playbackMoveIndex < uiState.moves.size) {
+          val move = uiState.moves[playbackMoveIndex]
+          val spec = sliceSpecForMove(move)
+          if (spec == null) {
+            playbackMoveIndex++
+            playbackElapsedMs = 0f
+            continue
+          }
+          playbackElapsedMs += remainingDt
+          remainingDt = 0f
+          if (playbackElapsedMs >= spec.durationMillis) {
+            remainingDt = playbackElapsedMs - spec.durationMillis
+            playbackElapsedMs = 0f
+            playbackMoveIndex++
+            continue
+          }
+          val fraction = (playbackElapsedMs / spec.durationMillis.toFloat()).coerceIn(0f, 1f)
+          val eased = FastOutSlowInEasing.transform(fraction)
+          playbackFrame =
+            Cube3DPlaybackFrame(
+              displayCubeState = precomputedStates[playbackMoveIndex],
+              activeMove = move,
+              activeMoveIndex = playbackMoveIndex,
+              sliceAngleDegrees = spec.targetAngleDegrees * eased,
+            )
+          return@withFrameNanos
+        }
+
+        // Finished playing all moves: return cleanly to final scrambled state.
+        playbackStatus = ScramblePlaybackStatus.IDLE
+        playbackMoveIndex = 0
+        playbackElapsedMs = 0f
+        inSolvedHold = false
+        playbackFrame = Cube3DPlaybackFrame.static(uiState.cubeState)
+      }
+    }
+  }
+
+  val onPlayPauseClick: () -> Unit = {
+    when (playbackStatus) {
+      ScramblePlaybackStatus.IDLE -> {
+        if (uiState.moves.isNotEmpty()) {
+          playbackMoveIndex = 0
+          playbackElapsedMs = 0f
+          inSolvedHold = true
+          playbackFrame = Cube3DPlaybackFrame(displayCubeState = precomputedStates[0])
+          playbackStatus = ScramblePlaybackStatus.PLAYING
+        }
+      }
+      ScramblePlaybackStatus.PLAYING -> playbackStatus = ScramblePlaybackStatus.PAUSED
+      ScramblePlaybackStatus.PAUSED -> playbackStatus = ScramblePlaybackStatus.PLAYING
+    }
+  }
+
+  val activeMoveIndex =
+    if (playbackStatus != ScramblePlaybackStatus.IDLE) playbackFrame.activeMoveIndex else null
 
   BoxWithConstraints(modifier = modifier.fillMaxSize()) {
     val isWideLandscape = maxWidth >= WIDE_LANDSCAPE_MIN_WIDTH && maxWidth > maxHeight
@@ -140,6 +247,10 @@ fun ScramblerScreenContent(
       LandscapeScramblerLayout(
         uiState = uiState,
         cube3DAngleState = cube3DAngleState,
+        playbackFrame = playbackFrame,
+        playbackStatus = playbackStatus,
+        activeMoveIndex = activeMoveIndex,
+        onPlayPauseClick = onPlayPauseClick,
         isDarkTheme = isDarkTheme,
         onGenerateNewScramble = onGenerateNewScramble,
         availableHeight = maxHeight,
@@ -148,6 +259,10 @@ fun ScramblerScreenContent(
       PortraitScramblerLayout(
         uiState = uiState,
         cube3DAngleState = cube3DAngleState,
+        playbackFrame = playbackFrame,
+        playbackStatus = playbackStatus,
+        activeMoveIndex = activeMoveIndex,
+        onPlayPauseClick = onPlayPauseClick,
         isDarkTheme = isDarkTheme,
         onGenerateNewScramble = onGenerateNewScramble,
       )
@@ -174,6 +289,10 @@ private fun cubeCardVerticalPadding(
 private fun PortraitScramblerLayout(
   uiState: ScramblerUiState,
   cube3DAngleState: Cube3DAngleState,
+  playbackFrame: Cube3DPlaybackFrame,
+  playbackStatus: ScramblePlaybackStatus,
+  activeMoveIndex: Int?,
+  onPlayPauseClick: () -> Unit,
   isDarkTheme: Boolean,
   onGenerateNewScramble: () -> Unit,
 ) {
@@ -195,6 +314,7 @@ private fun PortraitScramblerLayout(
                   moves = uiState.moves,
                   textScale = uiState.textScale,
                   isDarkTheme = isDarkTheme,
+                  activeMoveIndex = activeMoveIndex,
                 )
               }
               .map { it.measure(looseConstraints) }
@@ -218,6 +338,10 @@ private fun PortraitScramblerLayout(
                   cubeViewMode = uiState.cubeViewMode,
                   cubeStyle = uiState.cubeStyle,
                   cube3DAngleState = cube3DAngleState,
+                  playbackFrame = playbackFrame,
+                  playbackStatus = playbackStatus,
+                  playbackEnabled = uiState.moves.isNotEmpty(),
+                  onPlayPauseClick = onPlayPauseClick,
                   isDarkTheme = isDarkTheme,
                   verticalPadding = cardVerticalPadding,
                   availableHeight = cubeAvailableHeight,
@@ -242,6 +366,10 @@ private fun PortraitScramblerLayout(
 private fun LandscapeScramblerLayout(
   uiState: ScramblerUiState,
   cube3DAngleState: Cube3DAngleState,
+  playbackFrame: Cube3DPlaybackFrame,
+  playbackStatus: ScramblePlaybackStatus,
+  activeMoveIndex: Int?,
+  onPlayPauseClick: () -> Unit,
   isDarkTheme: Boolean,
   onGenerateNewScramble: () -> Unit,
   availableHeight: Dp,
@@ -268,6 +396,7 @@ private fun LandscapeScramblerLayout(
           moves = uiState.moves,
           textScale = uiState.textScale,
           isDarkTheme = isDarkTheme,
+          activeMoveIndex = activeMoveIndex,
         )
         GenerateScrambleButton(onClick = onGenerateNewScramble)
       }
@@ -284,6 +413,7 @@ private fun LandscapeScramblerLayout(
             moves = uiState.moves,
             textScale = uiState.textScale,
             isDarkTheme = isDarkTheme,
+            activeMoveIndex = activeMoveIndex,
           )
         }
         GenerateScrambleButton(onClick = onGenerateNewScramble)
@@ -304,6 +434,10 @@ private fun LandscapeScramblerLayout(
           cubeViewMode = uiState.cubeViewMode,
           cubeStyle = uiState.cubeStyle,
           cube3DAngleState = cube3DAngleState,
+          playbackFrame = playbackFrame,
+          playbackStatus = playbackStatus,
+          playbackEnabled = uiState.moves.isNotEmpty(),
+          onPlayPauseClick = onPlayPauseClick,
           isDarkTheme = isDarkTheme,
           verticalPadding = cubeCardVerticalPadding,
           availableHeight = cubeAvailableHeight,
@@ -318,6 +452,7 @@ private fun ScrambleCard(
   moves: List<Move>,
   textScale: Int,
   isDarkTheme: Boolean,
+  activeMoveIndex: Int? = null,
 ) {
   val formattedMoves = remember(moves) { Move.formatMoves(moves) }
 
@@ -340,6 +475,7 @@ private fun ScrambleCard(
             textScale = textScale,
             availableWidth = innerWidth,
             isDarkTheme = isDarkTheme,
+            activeMoveIndex = activeMoveIndex,
           )
         }
       }
@@ -354,6 +490,7 @@ private fun ScrambleMoveGrid(
   textScale: Int,
   availableWidth: Dp,
   isDarkTheme: Boolean,
+  activeMoveIndex: Int? = null,
 ) {
   val scale = textScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
   val widthFraction =
@@ -370,6 +507,8 @@ private fun ScrambleMoveGrid(
       lineHeight = scaledFontSize * 1.25f,
       color = MaterialTheme.colorScheme.onSurface,
     )
+  val activePillColor = MaterialTheme.colorScheme.primaryContainer
+  val activeTextColor = MaterialTheme.colorScheme.onPrimaryContainer
 
   val textMeasurer = rememberTextMeasurer()
   val density = LocalDensity.current
@@ -415,9 +554,19 @@ private fun ScrambleMoveGrid(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           for (colIndex in 0 until MOVES_PER_ROW) {
+            val moveIndex = rowIndex * MOVES_PER_ROW + colIndex
             val move = rowMoves.getOrNull(colIndex)
+            val isActive = move != null && moveIndex == activeMoveIndex
             Box(
-              modifier = Modifier.weight(1f),
+              modifier =
+                Modifier.weight(1f)
+                  .then(
+                    if (isActive) {
+                      Modifier.background(activePillColor, RoundedCornerShape(6.dp))
+                    } else {
+                      Modifier
+                    },
+                  ),
               contentAlignment = Alignment.Center,
             ) {
               Box(
@@ -427,7 +576,8 @@ private fun ScrambleMoveGrid(
                 if (move != null) {
                   Text(
                     text = move.notation,
-                    style = moveTextStyle,
+                    style =
+                      if (isActive) moveTextStyle.copy(color = activeTextColor) else moveTextStyle,
                     textAlign = TextAlign.Start,
                     maxLines = 1,
                     softWrap = false,
@@ -450,6 +600,10 @@ private fun CubeNetCard(
   cubeViewMode: ScramblerCubeViewMode,
   cubeStyle: ScramblerCubeStyle = ScramblerCubeStyle.STICKERED,
   cube3DAngleState: Cube3DAngleState,
+  playbackFrame: Cube3DPlaybackFrame,
+  playbackStatus: ScramblePlaybackStatus,
+  playbackEnabled: Boolean,
+  onPlayPauseClick: () -> Unit,
   isDarkTheme: Boolean,
   verticalPadding: Dp = 12.dp,
   availableHeight: Dp = Dp.Unspecified,
@@ -495,6 +649,10 @@ private fun CubeNetCard(
             cubeStyle = cubeStyle,
             isDarkTheme = isDarkTheme,
             angleState = cube3DAngleState,
+            playbackFrame = playbackFrame,
+            playbackStatus = playbackStatus,
+            playbackEnabled = playbackEnabled,
+            onPlayPauseClick = onPlayPauseClick,
             availableWidth = innerWidth,
             availableHeight = availableHeight,
           )

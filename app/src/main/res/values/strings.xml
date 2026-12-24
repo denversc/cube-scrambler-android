@@ -17,6 +17,8 @@
     <string name="scrambler_cube_swipe_hint">Swipe to rotate</string>
     <string name="scrambler_cube_drag_hint">Drag to rotate</string>
     <string name="scrambler_cube_reset_orientation_cd">Reset cube orientation</string>
+    <string name="scrambler_cube_play_cd">Play scramble</string>
+    <string name="scrambler_cube_pause_cd">Pause playback</string>
     <string name="scrambler_cube_rotate_left_action">Rotate left</string>
     <string name="scrambler_cube_rotate_right_action">Rotate right</string>
     <string name="scrambler_cube_rotate_up_action">Rotate up</string>

@@ -12,6 +12,11 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -22,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -190,6 +196,10 @@ internal fun Cube3DCanvas(
   cubeStyle: ScramblerCubeStyle,
   isDarkTheme: Boolean,
   angleState: Cube3DAngleState,
+  playbackFrame: Cube3DPlaybackFrame,
+  playbackStatus: ScramblePlaybackStatus,
+  playbackEnabled: Boolean,
+  onPlayPauseClick: () -> Unit,
   modifier: Modifier = Modifier,
   availableWidth: Dp = 300.dp,
   availableHeight: Dp = Dp.Unspecified,
@@ -293,6 +303,7 @@ internal fun Cube3DCanvas(
           canvasDiameter = overlaidSize,
           hintWidth = hintSize.width,
           hintHeight = hintSize.height,
+          resetButtonSize = CUBE_HEADER_RESET_BUTTON_SIZE * 2,
           overlayTopPadding = overlayTopPadding,
         )
       ) {
@@ -313,7 +324,7 @@ internal fun Cube3DCanvas(
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val canonicalStickerCodes = remember(cubeState) { cubeState.toStickerCodes() }
-  val stickerRgb = remember(cubeState) { cubeState.toStickerRgbArray() }
+  val latestPlaybackFrame = rememberUpdatedState(playbackFrame)
   val backgroundColor = MaterialTheme.colorScheme.surface
   val plasticColor = if (isDarkTheme) DarkPlasticColor else CubeFrameColors.LightFrame
   val coreColor = if (isDarkTheme) DarkCoreColor else LightCoreColor
@@ -353,7 +364,6 @@ internal fun Cube3DCanvas(
     zoomAnim,
     renderer,
     glSurfaceView,
-    stickerRgb,
     cubeStyle,
     backgroundColor,
     plasticColor,
@@ -361,8 +371,22 @@ internal fun Cube3DCanvas(
     isDarkTheme,
     strokeMarginPx,
   ) {
-    snapshotFlow { Triple(yawAnim.value, pitchAnim.value, zoomAnim.value) }
-      .collect { (yaw, pitch, zoom) ->
+    var cachedDisplayState: CubeState? = null
+    var cachedStickerRgb = FloatArray(CUBE_3D_STICKER_COUNT * 3)
+    snapshotFlow {
+      val frame = latestPlaybackFrame.value
+      arrayOf(yawAnim.value, pitchAnim.value, zoomAnim.value, frame)
+    }
+      .collect { values ->
+        val yaw = values[0] as Float
+        val pitch = values[1] as Float
+        val zoom = values[2] as Float
+        val frame = values[3] as Cube3DPlaybackFrame
+        if (frame.displayCubeState !== cachedDisplayState) {
+          cachedDisplayState = frame.displayCubeState
+          cachedStickerRgb = frame.displayCubeState.toStickerRgbArray()
+        }
+        val sliceSpec = frame.activeMove?.let(::sliceSpecForMove)
         renderer.updateState(
           next =
             Cube3DRenderState(
@@ -370,11 +394,14 @@ internal fun Cube3DCanvas(
               pitchDegrees = pitch,
               zoomFactor = zoom,
               cubeStyle = cubeStyle,
+              sliceMaskAxis = sliceSpec?.maskAxis ?: Vec3(0f, 0f, 0f),
+              sliceAxis = sliceSpec?.axis ?: Vec3(1f, 0f, 0f),
+              sliceAngleDegrees = if (sliceSpec != null) frame.sliceAngleDegrees else 0f,
               backgroundColor = backgroundColor,
               plasticColor = plasticColor,
               coreColor = coreColor,
               isDarkTheme = isDarkTheme,
-              stickerRgb = stickerRgb,
+              stickerRgb = cachedStickerRgb,
             ),
           strokeMarginPx = strokeMarginPx,
         )
@@ -388,6 +415,9 @@ internal fun Cube3DCanvas(
   val rotateUpLabel = stringResource(R.string.scrambler_cube_rotate_up_action)
   val rotateDownLabel = stringResource(R.string.scrambler_cube_rotate_down_action)
   val resetLabel = stringResource(R.string.scrambler_cube_reset_orientation_cd)
+  val playLabel = stringResource(R.string.scrambler_cube_play_cd)
+  val pauseLabel = stringResource(R.string.scrambler_cube_pause_cd)
+  val isPlaying = playbackStatus == ScramblePlaybackStatus.PLAYING
 
   CubeInteractiveHeaderLayout(
     hintText = hintText,
@@ -399,6 +429,21 @@ internal fun Cube3DCanvas(
     overlayHeader = overlayHeader,
     modifier = modifier,
     overlayTopPadding = overlayTopPadding,
+    extraAction = {
+      IconButton(
+        onClick = onPlayPauseClick,
+        enabled = playbackEnabled,
+        modifier =
+          Modifier.size(CUBE_HEADER_RESET_BUTTON_SIZE)
+            .testTag(ScramblerTestTags.CUBE_3D_PLAY_PAUSE),
+      ) {
+        Icon(
+          imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+          contentDescription = if (isPlaying) pauseLabel else playLabel,
+          modifier = Modifier.size(20.dp),
+        )
+      }
+    },
   ) {
     Box(
       modifier =

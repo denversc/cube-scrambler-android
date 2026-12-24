@@ -20,10 +20,16 @@ Official release APKs (`cube-scrambler-v<version>-release.apk`) are signed with:
 - **DN:** `CN=Cube Scrambler, O=denversc`
 - **SHA-256:** `0c3df28f1d0d31c67057ad50015330c517015e937edad76de146cb2719505fa2`
 
-You can verify a downloaded APK with:
+You can verify a downloaded APK's signature with:
 
 ```bash
 apksigner verify --print-certs cube-scrambler-v<version>-release.apk
+```
+
+Official release and debug APKs also include GitHub build provenance attestations, which you can verify with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify cube-scrambler-v<version>-release.apk --repo denversc/cube-scrambler-android
 ```
 
 ## Shared Assets & Codegen (`common/`)

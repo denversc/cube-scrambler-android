@@ -114,7 +114,8 @@ internal fun rememberCube3DAngleState(): Cube3DAngleState =
 
 /**
  * Computes the square canvas size for the 3D cube at [cubeScale], matched to a `260.dp` base at
- * 100% and clamped to the enclosing card bounds so rotating corners never clip or trigger scrolling.
+ * 100% and clamped to the enclosing card bounds so rotating corners never clip or trigger
+ * scrolling.
  */
 internal fun calculateCube3DCanvasSize(
   availableWidth: Dp,
@@ -165,7 +166,9 @@ internal fun Cube3DCanvas(
   }
   val coroutineScope = rememberCoroutineScope()
   var motionJob by remember { mutableStateOf<Job?>(null) }
-  val decaySpec = remember { exponentialDecay<Float>(frictionMultiplier = INERTIA_FRICTION_MULTIPLIER) }
+  val decaySpec = remember {
+    exponentialDecay<Float>(frictionMultiplier = INERTIA_FRICTION_MULTIPLIER)
+  }
   val settleSpring = remember {
     spring<Float>(
       dampingRatio = Spring.DampingRatioNoBouncy,
@@ -174,9 +177,10 @@ internal fun Cube3DCanvas(
   }
 
   LaunchedEffect(yawAnim, pitchAnim, angleState) {
-    snapshotFlow { yawAnim.value to pitchAnim.value }.collect { (yaw, pitch) ->
-      angleState.update(yaw, pitch)
-    }
+    snapshotFlow { yawAnim.value to pitchAnim.value }
+      .collect { (yaw, pitch) ->
+        angleState.update(yaw, pitch)
+      }
   }
 
   val isRotated by remember {
@@ -196,24 +200,22 @@ internal fun Cube3DCanvas(
 
   fun resetOrientation() {
     motionJob?.cancel()
-    motionJob =
-      coroutineScope.launch {
-        val shortestYaw = normalizeYawDegrees(yawAnim.value)
-        yawAnim.snapTo(shortestYaw)
-        launch { yawAnim.animateTo(0f, settleSpring) }
-        launch { pitchAnim.animateTo(0f, settleSpring) }
-      }
+    motionJob = coroutineScope.launch {
+      val shortestYaw = normalizeYawDegrees(yawAnim.value)
+      yawAnim.snapTo(shortestYaw)
+      launch { yawAnim.animateTo(0f, settleSpring) }
+      launch { pitchAnim.animateTo(0f, settleSpring) }
+    }
   }
 
   fun stepRotate(deltaYaw: Float, deltaPitch: Float) {
     motionJob?.cancel()
-    motionJob =
-      coroutineScope.launch {
-        val targetYaw = yawAnim.value + deltaYaw
-        val targetPitch = clampPitchDegrees(pitchAnim.value + deltaPitch)
-        launch { yawAnim.animateTo(targetYaw, settleSpring) }
-        launch { pitchAnim.animateTo(targetPitch, settleSpring) }
-      }
+    motionJob = coroutineScope.launch {
+      val targetYaw = yawAnim.value + deltaYaw
+      val targetPitch = clampPitchDegrees(pitchAnim.value + deltaPitch)
+      launch { yawAnim.animateTo(targetYaw, settleSpring) }
+      launch { pitchAnim.animateTo(targetPitch, settleSpring) }
+    }
   }
 
   val canvasSize =
@@ -303,15 +305,14 @@ internal fun Cube3DCanvas(
 
                 if (yawVelocity != 0f || pitchVelocity != 0f) {
                   motionJob?.cancel()
-                  motionJob =
-                    coroutineScope.launch {
-                      if (yawVelocity != 0f) {
-                        launch { yawAnim.animateDecay(yawVelocity, decaySpec) }
-                      }
-                      if (pitchVelocity != 0f) {
-                        launch { pitchAnim.animateDecay(pitchVelocity, decaySpec) }
-                      }
+                  motionJob = coroutineScope.launch {
+                    if (yawVelocity != 0f) {
+                      launch { yawAnim.animateDecay(yawVelocity, decaySpec) }
                     }
+                    if (pitchVelocity != 0f) {
+                      launch { pitchAnim.animateDecay(pitchVelocity, decaySpec) }
+                    }
+                  }
                 }
               },
               onDrag = { change, dragAmount ->
@@ -339,41 +340,40 @@ internal fun Cube3DCanvas(
           .semantics {
             contentDescription = description
             cubeStickerCodes = canonicalStickerCodes
-            customActions =
-              buildList {
+            customActions = buildList {
+              add(
+                CustomAccessibilityAction(rotateLeftLabel) {
+                  stepRotate(deltaYaw = -ACCESSIBILITY_STEP_DEGREES, deltaPitch = 0f)
+                  true
+                },
+              )
+              add(
+                CustomAccessibilityAction(rotateRightLabel) {
+                  stepRotate(deltaYaw = ACCESSIBILITY_STEP_DEGREES, deltaPitch = 0f)
+                  true
+                },
+              )
+              add(
+                CustomAccessibilityAction(rotateUpLabel) {
+                  stepRotate(deltaYaw = 0f, deltaPitch = -ACCESSIBILITY_STEP_DEGREES)
+                  true
+                },
+              )
+              add(
+                CustomAccessibilityAction(rotateDownLabel) {
+                  stepRotate(deltaYaw = 0f, deltaPitch = ACCESSIBILITY_STEP_DEGREES)
+                  true
+                },
+              )
+              if (isRotated) {
                 add(
-                  CustomAccessibilityAction(rotateLeftLabel) {
-                    stepRotate(deltaYaw = -ACCESSIBILITY_STEP_DEGREES, deltaPitch = 0f)
+                  CustomAccessibilityAction(resetLabel) {
+                    resetOrientation()
                     true
                   },
                 )
-                add(
-                  CustomAccessibilityAction(rotateRightLabel) {
-                    stepRotate(deltaYaw = ACCESSIBILITY_STEP_DEGREES, deltaPitch = 0f)
-                    true
-                  },
-                )
-                add(
-                  CustomAccessibilityAction(rotateUpLabel) {
-                    stepRotate(deltaYaw = 0f, deltaPitch = -ACCESSIBILITY_STEP_DEGREES)
-                    true
-                  },
-                )
-                add(
-                  CustomAccessibilityAction(rotateDownLabel) {
-                    stepRotate(deltaYaw = 0f, deltaPitch = ACCESSIBILITY_STEP_DEGREES)
-                    true
-                  },
-                )
-                if (isRotated) {
-                  add(
-                    CustomAccessibilityAction(resetLabel) {
-                      resetOrientation()
-                      true
-                    },
-                  )
-                }
               }
+            }
           },
       contentAlignment = Alignment.Center,
     ) {

@@ -56,14 +56,16 @@ class Cube3DProjectionTest {
   @Test
   fun defaultFrontAngleShowsOnlyGreenFrontWithWhiteUp() {
     val solved = CubeState.solved()
-    val faces = projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 0f, canvasSizePx = 260f)
+    val faces =
+      projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 0f, canvasSizePx = 260f)
 
     faces shouldHaveSize 1
     faces.single().face shouldBe Face.FRONT
     faces.single().stickers.all { it.color == CubeColor.GREEN }.shouldBeTrue()
 
     // Tilting down slightly (grab drag down -> positive pitch) reveals WHITE UP above FRONT.
-    val tilted = projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 15f, canvasSizePx = 260f)
+    val tilted =
+      projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 15f, canvasSizePx = 260f)
     tilted.map { it.face } shouldContainExactlyInAnyOrder listOf(Face.FRONT, Face.UP)
     val upFace = tilted.first { it.face == Face.UP }
     val frontFace = tilted.first { it.face == Face.FRONT }
@@ -77,24 +79,29 @@ class Cube3DProjectionTest {
     val solved = CubeState.solved()
 
     // Positive yaw (drag right) brings LEFT (orange) to face the viewer.
-    projectVisibleCubeFaces(solved, yawDegrees = 90f, pitchDegrees = 0f, canvasSizePx = 200f)
-      .map { it.face } shouldContainExactlyInAnyOrder listOf(Face.LEFT)
+    projectVisibleCubeFaces(solved, yawDegrees = 90f, pitchDegrees = 0f, canvasSizePx = 200f).map {
+      it.face
+    } shouldContainExactlyInAnyOrder listOf(Face.LEFT)
 
     // Negative yaw (drag left) brings RIGHT (red) to face the viewer.
-    projectVisibleCubeFaces(solved, yawDegrees = -90f, pitchDegrees = 0f, canvasSizePx = 200f)
-      .map { it.face } shouldContainExactlyInAnyOrder listOf(Face.RIGHT)
+    projectVisibleCubeFaces(solved, yawDegrees = -90f, pitchDegrees = 0f, canvasSizePx = 200f).map {
+      it.face
+    } shouldContainExactlyInAnyOrder listOf(Face.RIGHT)
 
     // 180° yaw brings BACK (blue) to face the viewer.
-    projectVisibleCubeFaces(solved, yawDegrees = 180f, pitchDegrees = 0f, canvasSizePx = 200f)
-      .map { it.face } shouldContainExactlyInAnyOrder listOf(Face.BACK)
+    projectVisibleCubeFaces(solved, yawDegrees = 180f, pitchDegrees = 0f, canvasSizePx = 200f).map {
+      it.face
+    } shouldContainExactlyInAnyOrder listOf(Face.BACK)
 
     // Positive pitch (drag down) brings UP (white) straight-on.
-    projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 90f, canvasSizePx = 200f)
-      .map { it.face } shouldContainExactlyInAnyOrder listOf(Face.UP)
+    projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 90f, canvasSizePx = 200f).map {
+      it.face
+    } shouldContainExactlyInAnyOrder listOf(Face.UP)
 
     // Negative pitch (drag up) brings DOWN (yellow) straight-on.
-    projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = -90f, canvasSizePx = 200f)
-      .map { it.face } shouldContainExactlyInAnyOrder listOf(Face.DOWN)
+    projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = -90f, canvasSizePx = 200f).map {
+      it.face
+    } shouldContainExactlyInAnyOrder listOf(Face.DOWN)
   }
 
   @Test
@@ -164,10 +171,12 @@ class Cube3DProjectionTest {
   fun perspectiveBackfaceCullingHidesGrazingFacesUntilLineOfSightClearsPlane() {
     val solved = CubeState.solved()
     // At cameraDistance = 5, UP enters view only once sin(pitch) > 1/5 (~11.54°).
-    projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 10f, canvasSizePx = 260f)
-      .map { it.face } shouldContainExactlyInAnyOrder listOf(Face.FRONT)
-    projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 12f, canvasSizePx = 260f)
-      .map { it.face } shouldContainExactlyInAnyOrder listOf(Face.FRONT, Face.UP)
+    projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 10f, canvasSizePx = 260f).map {
+      it.face
+    } shouldContainExactlyInAnyOrder listOf(Face.FRONT)
+    projectVisibleCubeFaces(solved, yawDegrees = 0f, pitchDegrees = 12f, canvasSizePx = 260f).map {
+      it.face
+    } shouldContainExactlyInAnyOrder listOf(Face.FRONT, Face.UP)
   }
 
   @Test
@@ -185,7 +194,12 @@ class Cube3DProjectionTest {
 
     for ((yaw, pitch, rotationMove) in cases) {
       val orbited =
-        projectVisibleCubeFaces(scrambled, yawDegrees = yaw, pitchDegrees = pitch, canvasSizePx = 200f)
+        projectVisibleCubeFaces(
+            scrambled,
+            yawDegrees = yaw,
+            pitchDegrees = pitch,
+            canvasSizePx = 200f,
+          )
           .single()
       val rotated =
         projectVisibleCubeFaces(
@@ -210,16 +224,31 @@ class Cube3DProjectionTest {
 
   @Test
   fun calculateCube3DCanvasSizeMatchesBaseAndClampsToBounds() {
-    calculateCube3DCanvasSize(availableWidth = 300.dp, availableHeight = Dp.Unspecified, cubeScale = 100) shouldBe
-      260.dp
-    calculateCube3DCanvasSize(availableWidth = 300.dp, availableHeight = Dp.Unspecified, cubeScale = 150) shouldBe
-      300.dp
-    calculateCube3DCanvasSize(availableWidth = 300.dp, availableHeight = Dp.Unspecified, cubeScale = 50) shouldBe
-      130.dp
-    calculateCube3DCanvasSize(availableWidth = 300.dp, availableHeight = 200.dp, cubeScale = 100) shouldBe
-      160.dp
-    calculateCube3DCanvasSize(availableWidth = 60.dp, availableHeight = Dp.Unspecified, cubeScale = 100) shouldBe
-      60.dp
+    calculateCube3DCanvasSize(
+      availableWidth = 300.dp,
+      availableHeight = Dp.Unspecified,
+      cubeScale = 100,
+    ) shouldBe 260.dp
+    calculateCube3DCanvasSize(
+      availableWidth = 300.dp,
+      availableHeight = Dp.Unspecified,
+      cubeScale = 150,
+    ) shouldBe 300.dp
+    calculateCube3DCanvasSize(
+      availableWidth = 300.dp,
+      availableHeight = Dp.Unspecified,
+      cubeScale = 50,
+    ) shouldBe 130.dp
+    calculateCube3DCanvasSize(
+      availableWidth = 300.dp,
+      availableHeight = 200.dp,
+      cubeScale = 100,
+    ) shouldBe 160.dp
+    calculateCube3DCanvasSize(
+      availableWidth = 60.dp,
+      availableHeight = Dp.Unspecified,
+      cubeScale = 100,
+    ) shouldBe 60.dp
   }
 
   @Test

@@ -99,8 +99,7 @@ private fun calculateSingleFaceGeometry(
   cubeScale: Int,
 ): SingleFaceGeometry {
   val userScale = cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
-  val baseTotal =
-    BASE_MAX_FACE_SIZE_DP.dp + (BASE_PEEK_THICKNESS_DP.dp + BASE_PEEK_GAP_DP.dp) * 2
+  val baseTotal = BASE_MAX_FACE_SIZE_DP.dp + (BASE_PEEK_THICKNESS_DP.dp + BASE_PEEK_GAP_DP.dp) * 2
   val widthBound = if (availableWidth > 0.dp) availableWidth else baseTotal
   val heightBound =
     if (availableHeight != Dp.Unspecified && availableHeight > 0.dp) {
@@ -306,8 +305,7 @@ fun CubeSingleFaceCanvas(
                 totalDragY += dragAmount.y
                 if (
                   lockedHorizontal == null &&
-                    (abs(totalDragX) > dragLockThresholdPx ||
-                      abs(totalDragY) > dragLockThresholdPx)
+                    (abs(totalDragX) > dragLockThresholdPx || abs(totalDragY) > dragLockThresholdPx)
                 ) {
                   lockedHorizontal = abs(totalDragX) >= abs(totalDragY)
                 }
@@ -333,26 +331,40 @@ fun CubeSingleFaceCanvas(
           .semantics {
             contentDescription = description
             cubeStickerCodes = canonicalStickerCodes
-            customActions =
-              buildList {
-                add(CustomAccessibilityAction(rotateLeftLabel) { rotate(CubeSwipeDirection.LEFT); true })
+            customActions = buildList {
+              add(
+                CustomAccessibilityAction(rotateLeftLabel) {
+                  rotate(CubeSwipeDirection.LEFT)
+                  true
+                },
+              )
+              add(
+                CustomAccessibilityAction(rotateRightLabel) {
+                  rotate(CubeSwipeDirection.RIGHT)
+                  true
+                },
+              )
+              add(
+                CustomAccessibilityAction(rotateUpLabel) {
+                  rotate(CubeSwipeDirection.UP)
+                  true
+                },
+              )
+              add(
+                CustomAccessibilityAction(rotateDownLabel) {
+                  rotate(CubeSwipeDirection.DOWN)
+                  true
+                },
+              )
+              if (isRotated) {
                 add(
-                  CustomAccessibilityAction(rotateRightLabel) {
-                    rotate(CubeSwipeDirection.RIGHT)
+                  CustomAccessibilityAction(resetLabel) {
+                    resetOrientation()
                     true
                   },
                 )
-                add(CustomAccessibilityAction(rotateUpLabel) { rotate(CubeSwipeDirection.UP); true })
-                add(
-                  CustomAccessibilityAction(rotateDownLabel) {
-                    rotate(CubeSwipeDirection.DOWN)
-                    true
-                  },
-                )
-                if (isRotated) {
-                  add(CustomAccessibilityAction(resetLabel) { resetOrientation(); true })
-                }
               }
+            }
           },
       contentAlignment = Alignment.Center,
     ) {

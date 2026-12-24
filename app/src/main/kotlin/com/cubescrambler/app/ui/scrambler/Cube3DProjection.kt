@@ -230,8 +230,10 @@ internal fun projectVisibleCubeFaces(
       List(faceStickers.size) { index ->
         val row = index / FACE_GRID_SIZE
         val col = index % FACE_GRID_SIZE
-        val left = -FACE_HALF_EXTENT + FACE_PADDING_LOCAL + col * (STICKER_SIZE_LOCAL + STICKER_GAP_LOCAL)
-        val top = -FACE_HALF_EXTENT + FACE_PADDING_LOCAL + row * (STICKER_SIZE_LOCAL + STICKER_GAP_LOCAL)
+        val left =
+          -FACE_HALF_EXTENT + FACE_PADDING_LOCAL + col * (STICKER_SIZE_LOCAL + STICKER_GAP_LOCAL)
+        val top =
+          -FACE_HALF_EXTENT + FACE_PADDING_LOCAL + row * (STICKER_SIZE_LOCAL + STICKER_GAP_LOCAL)
         val right = left + STICKER_SIZE_LOCAL
         val bottom = top + STICKER_SIZE_LOCAL
         val r = STICKER_CORNER_RADIUS_LOCAL

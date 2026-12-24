@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- GENERATED FILE — DO NOT EDIT DIRECTLY. Run "bun run codegen:algorithms" to regenerate. -->
 <vector android:height="80dp" android:viewportHeight="80" android:viewportWidth="80" android:width="80dp" xmlns:android="http://schemas.android.com/apk/res/android">
+  <path android:fillColor="@color/alg_sticker_off" android:pathData="M 16 67 H 28 A 3 3 0 0 1 31 70 V 70 A 3 3 0 0 1 28 73 H 16 A 3 3 0 0 1 13 70 V 70 A 3 3 0 0 1 16 67 Z"/>
+  <path android:fillColor="@color/alg_sticker_off" android:pathData="M 70 13 H 70 A 3 3 0 0 1 73 16 V 28 A 3 3 0 0 1 70 31 H 70 A 3 3 0 0 1 67 28 V 16 A 3 3 0 0 1 70 13 Z"/>
   <path android:fillColor="@color/alg_cube_frame" android:pathData="M 16 10 H 64 A 6 6 0 0 1 70 16 V 64 A 6 6 0 0 1 64 70 H 16 A 6 6 0 0 1 10 64 V 16 A 6 6 0 0 1 16 10 Z"/>
   <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 16 14 H 28 A 2 2 0 0 1 30 16 V 28 A 2 2 0 0 1 28 30 H 16 A 2 2 0 0 1 14 28 V 16 A 2 2 0 0 1 16 14 Z"/>
   <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 34 14 H 46 A 2 2 0 0 1 48 16 V 28 A 2 2 0 0 1 46 30 H 34 A 2 2 0 0 1 32 28 V 16 A 2 2 0 0 1 34 14 Z"/>
@@ -11,6 +13,6 @@
   <path android:fillColor="@color/alg_sticker_off" android:pathData="M 16 50 H 28 A 2 2 0 0 1 30 52 V 64 A 2 2 0 0 1 28 66 H 16 A 2 2 0 0 1 14 64 V 52 A 2 2 0 0 1 16 50 Z"/>
   <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 34 50 H 46 A 2 2 0 0 1 48 52 V 64 A 2 2 0 0 1 46 66 H 34 A 2 2 0 0 1 32 64 V 52 A 2 2 0 0 1 34 50 Z"/>
   <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 52 50 H 64 A 2 2 0 0 1 66 52 V 64 A 2 2 0 0 1 64 66 H 52 A 2 2 0 0 1 50 64 V 52 A 2 2 0 0 1 52 50 Z"/>
-  <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 16 72 H 28 A 2 2 0 0 1 30 74 V 75 A 2 2 0 0 1 28 77 H 16 A 2 2 0 0 1 14 75 V 74 A 2 2 0 0 1 16 72 Z"/>
-  <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 74 14 H 75 A 2 2 0 0 1 77 16 V 28 A 2 2 0 0 1 75 30 H 74 A 2 2 0 0 1 72 28 V 16 A 2 2 0 0 1 74 14 Z"/>
+  <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 16 68 H 28 A 2 2 0 0 1 30 70 V 70 A 2 2 0 0 1 28 72 H 16 A 2 2 0 0 1 14 70 V 70 A 2 2 0 0 1 16 68 Z"/>
+  <path android:fillColor="@color/alg_sticker_yellow" android:pathData="M 70 14 H 70 A 2 2 0 0 1 72 16 V 28 A 2 2 0 0 1 70 30 H 70 A 2 2 0 0 1 68 28 V 16 A 2 2 0 0 1 70 14 Z"/>
 </vector>

@@ -60,3 +60,14 @@ jobs:
       - name: codegen parity check
         working-directory: common
         run: bun run codegen:parity:check -- --android-dir "${GITHUB_WORKSPACE}"
+
+      - name: check workflow paths
+        working-directory: common
+        run: |
+          out_dir="${RUNNER_TEMP}/codegen-outputs"
+          mkdir -p "$out_dir"
+          bun run codegen:algorithms -- --android-dir "$out_dir"
+          bun run codegen:parity -- --android-dir "$out_dir"
+          bun run check:workflow-paths -- \
+            --dir "$out_dir" \
+            --workflow "${GITHUB_WORKSPACE}/.github/workflows/common.yml"

@@ -252,8 +252,7 @@ class SettingsRepository(
     val SCRAMBLER_CUBE_SCALE: Preferences.Key<Int> = intPreferencesKey("scrambler_cube_scale")
     val SCRAMBLER_CUBE_VIEW_MODE: Preferences.Key<String> =
       stringPreferencesKey("scrambler_cube_view_mode")
-    val SCRAMBLER_CUBE_STYLE: Preferences.Key<String> =
-      stringPreferencesKey("scrambler_cube_style")
+    val SCRAMBLER_CUBE_STYLE: Preferences.Key<String> = stringPreferencesKey("scrambler_cube_style")
     val ALGORITHM_CUBE_SCALE: Preferences.Key<Int> = intPreferencesKey("algorithm_cube_scale")
     val ALGORITHM_TEXT_SCALE: Preferences.Key<Int> = intPreferencesKey("algorithm_text_scale")
     val ALG_OLL_EDGES_COLLAPSED: Preferences.Key<Boolean> =

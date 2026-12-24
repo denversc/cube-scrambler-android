@@ -33,11 +33,11 @@ internal const val CUBE_3D_MATERIAL_STICKERLESS: Float = 3f
 /**
  * Pure Kotlin indexed triangle mesh for the 3D Rubik's cube.
  *
- * Each vertex packs 10 floats: `position (x, y, z)`, `normal (nx, ny, nz)`, `materialId`
- * (`0f` = satin dark plastic, `1f` = vinyl/frosted sticker, `2f` = deep matte inner core,
- * `3f` = satin molded ABS stickerless body/bevel), and up to three `stickerSlots (s0, s1, s2)`
- * (`0..53` for active sticker color lookup, `-1f` when unused). Multiple slots blend smoothly
- * across stickerless edge bevels and corner triangles in linear RGB space.
+ * Each vertex packs 10 floats: `position (x, y, z)`, `normal (nx, ny, nz)`, `materialId` (`0f` =
+ * satin dark plastic, `1f` = vinyl/frosted sticker, `2f` = deep matte inner core, `3f` = satin
+ * molded ABS stickerless body/bevel), and up to three `stickerSlots (s0, s1, s2)` (`0..53` for
+ * active sticker color lookup, `-1f` when unused). Multiple slots blend smoothly across stickerless
+ * edge bevels and corner triangles in linear RGB space.
  */
 internal class Cube3DMesh(
   val vertices: FloatArray,
@@ -398,8 +398,7 @@ private fun appendRaisedRoundedSticker(
   fun toWorld(lu: Float, lv: Float, lift: Float): Vec3 = faceCenter + u * lu + v * lv + n * lift
 
   // Top flat cap as a triangle fan from the sticker center.
-  val centerVertex =
-    verts.addVertex(toWorld(0f, 0f, topHeight), n, CUBE_3D_MATERIAL_STICKER, slots)
+  val centerVertex = verts.addVertex(toWorld(0f, 0f, topHeight), n, CUBE_3D_MATERIAL_STICKER, slots)
   val topRingStart = verts.size / CUBE_3D_FLOATS_PER_VERTEX
   for ((tu, tv) in topLoop) {
     verts.addVertex(toWorld(tu, tv, topHeight), n, CUBE_3D_MATERIAL_STICKER, slots)

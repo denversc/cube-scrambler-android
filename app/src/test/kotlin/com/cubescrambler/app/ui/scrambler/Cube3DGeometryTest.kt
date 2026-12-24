@@ -9,6 +9,7 @@ import io.kotest.matchers.floats.shouldBeGreaterThan
 import io.kotest.matchers.floats.shouldBeLessThan
 import io.kotest.matchers.floats.shouldBeLessThanOrEqual
 import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import kotlin.math.sqrt
 import org.junit.Test
@@ -138,7 +139,8 @@ class Cube3DGeometryTest {
         val area2 = sqrt(cx * cx + cy * cy + cz * cz)
         area2 shouldBeGreaterThan 1e-8f
 
-        val dot = cx * mesh.vertices[b0 + 3] + cy * mesh.vertices[b0 + 4] + cz * mesh.vertices[b0 + 5]
+        val dot =
+          cx * mesh.vertices[b0 + 3] + cy * mesh.vertices[b0 + 4] + cz * mesh.vertices[b0 + 5]
         dot shouldBeGreaterThan 0f
       }
     }
@@ -156,7 +158,8 @@ class Cube3DGeometryTest {
       for (v in 0 until stickeredMesh.vertexCount) {
         val base = v * CUBE_3D_FLOATS_PER_VERTEX
         val slot =
-          if (stickeredMesh.vertices[base + 7] >= 0f) (stickeredMesh.vertices[base + 7] + 0.5f).toInt()
+          if (stickeredMesh.vertices[base + 7] >= 0f)
+            (stickeredMesh.vertices[base + 7] + 0.5f).toInt()
           else -1
         if (slot != centerSlot) continue
         val dx = stickeredMesh.vertices[base] - expectedX

@@ -36,6 +36,7 @@ V3.0 Signer: certificate MD5 digest: 20ed1798b48e5af8b0244b9808e2b507```
 
 If the "DN" and "SHA-256 digest" are equal to the values above then this verifies
 that it was signed by the official release signing key.
+```
 
 ### Verifying with GitHub build provenance attestation
 

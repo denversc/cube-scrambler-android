@@ -8,7 +8,6 @@
     <string name="action_fullscreen">Enter fullscreen</string>
     <string name="navigate_back">Back</string>
     <string name="version_label">Cube Scrambler v%1$s</string>
-    <string name="scrambler_card_header">SCRAMBLE</string>
     <string name="scrambler_copy_cd">Copy scramble</string>
     <string name="scrambler_copied_cd">Scramble copied</string>
     <string name="scrambler_generate_button">Generate New Scramble</string>

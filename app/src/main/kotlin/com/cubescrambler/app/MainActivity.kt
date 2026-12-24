@@ -67,7 +67,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.cubescrambler.app.ui.algorithms.AlgorithmsScreen
 import com.cubescrambler.app.ui.algorithms.AlgorithmsViewModel
+import com.cubescrambler.app.ui.components.CopyIconButton
+import com.cubescrambler.app.ui.components.CopyPayload
 import com.cubescrambler.app.ui.scrambler.ScramblerScreen
+import com.cubescrambler.app.ui.scrambler.ScramblerTestTags
 import com.cubescrambler.app.ui.scrambler.ScramblerViewModel
 import com.cubescrambler.app.ui.settings.SettingsScreen
 import com.cubescrambler.app.ui.settings.SettingsViewModel
@@ -170,10 +173,13 @@ fun CubeScramblerApp(
   val currentDestination = navBackStackEntry?.destination
   val currentRoute = currentDestination?.route
   val isSettingsScreen = currentRoute == SETTINGS_ROUTE
+  val isScramblerScreen = currentRoute == AppDestination.Scrambler.route
   val isTimerScreen = currentRoute == AppDestination.Timer.route
 
   var isTimerFullscreen by rememberSaveable { mutableStateOf(false) }
   var isTimerChromeHidden by remember { mutableStateOf(false) }
+  var scramblerCopyPayload by remember { mutableStateOf<CopyPayload?>(null) }
+  var timerCopyPayload by remember { mutableStateOf<CopyPayload?>(null) }
 
   LaunchedEffect(currentRoute) {
     if (currentRoute != null && currentRoute != AppDestination.Timer.route) {
@@ -242,7 +248,35 @@ fun CubeScramblerApp(
               Text(text = stringResource(R.string.app_name), modifier = hideChromeSemantics)
             },
             actions = {
+              if (isScramblerScreen) {
+                val payload = scramblerCopyPayload
+                if (payload != null) {
+                  CopyIconButton(
+                    text = payload.text,
+                    resetKey = payload.resetKey,
+                    clipLabel = stringResource(R.string.nav_scrambler),
+                    copyContentDescription = stringResource(R.string.scrambler_copy_cd),
+                    copiedContentDescription = stringResource(R.string.scrambler_copied_cd),
+                    isDarkTheme = isDarkTheme,
+                    testTag = ScramblerTestTags.COPY_BUTTON,
+                  )
+                }
+              }
               if (isTimerScreen) {
+                val payload = timerCopyPayload
+                if (payload != null) {
+                  CopyIconButton(
+                    text = payload.text,
+                    resetKey = payload.resetKey,
+                    clipLabel = stringResource(R.string.timer_clip_label),
+                    copyContentDescription = stringResource(R.string.timer_copy_cd),
+                    copiedContentDescription = stringResource(R.string.timer_copied_cd),
+                    isDarkTheme = isDarkTheme,
+                    testTag = TimerTestTags.COPY_BUTTON,
+                    enabled = !hideChromeInPlace,
+                    modifier = hideChromeSemantics,
+                  )
+                }
                 IconButton(
                   onClick = { isTimerFullscreen = true },
                   enabled = !hideChromeInPlace,
@@ -309,6 +343,7 @@ fun CubeScramblerApp(
         ScramblerScreen(
           viewModel = scramblerViewModel,
           isDarkTheme = isDarkTheme,
+          onCopyPayloadChanged = { scramblerCopyPayload = it },
           modifier = Modifier.padding(innerPadding),
         )
       }
@@ -329,6 +364,7 @@ fun CubeScramblerApp(
           isFullscreen = isTimerFullscreen,
           onExitFullscreen = { isTimerFullscreen = false },
           onChromeHiddenChanged = { isTimerChromeHidden = it },
+          onCopyPayloadChanged = { timerCopyPayload = it },
           modifier =
             if (isTimerFullscreen) {
               Modifier.fillMaxSize()

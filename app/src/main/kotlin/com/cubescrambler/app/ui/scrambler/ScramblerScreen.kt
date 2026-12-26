@@ -498,7 +498,6 @@ private fun PortraitScramblerLayout(
                 CubeNetCard(
                   cubeState = uiState.cubeState,
                   generationId = uiState.generationId,
-                  cubeScale = uiState.cubeScale,
                   cubeViewMode = uiState.cubeViewMode,
                   cubeStyle = uiState.cubeStyle,
                   cube3DAngleState = cube3DAngleState,
@@ -594,7 +593,6 @@ private fun LandscapeScramblerLayout(
         CubeNetCard(
           cubeState = uiState.cubeState,
           generationId = uiState.generationId,
-          cubeScale = uiState.cubeScale,
           cubeViewMode = uiState.cubeViewMode,
           cubeStyle = uiState.cubeStyle,
           cube3DAngleState = cube3DAngleState,
@@ -760,7 +758,6 @@ private fun ScrambleMoveGrid(
 private fun CubeNetCard(
   cubeState: CubeState,
   generationId: Long,
-  cubeScale: Int,
   cubeViewMode: ScramblerCubeViewMode,
   cubeStyle: ScramblerCubeStyle = ScramblerCubeStyle.STICKERED,
   cube3DAngleState: Cube3DAngleState,
@@ -789,7 +786,6 @@ private fun CubeNetCard(
             ) {
               CubeNetCanvas(
                 cubeState = cubeState,
-                cubeScale = cubeScale,
                 isDarkTheme = isDarkTheme,
                 availableWidth = innerWidth,
                 availableHeight = availableHeight,
@@ -801,7 +797,6 @@ private fun CubeNetCard(
           CubeSingleFaceCanvas(
             cubeState = cubeState,
             generationId = generationId,
-            cubeScale = cubeScale,
             isDarkTheme = isDarkTheme,
             availableWidth = innerWidth,
             availableHeight = availableHeight,

@@ -30,7 +30,6 @@ data class ScramblerUiState(
   val moves: List<Move> = emptyList(),
   val cubeState: CubeState = CubeState.solved(),
   val textScale: Int = AppSettings.DEFAULT_SCALE,
-  val cubeScale: Int = AppSettings.DEFAULT_SCALE,
   val cubeViewMode: ScramblerCubeViewMode = ScramblerCubeViewMode.NET,
   val cubeStyle: ScramblerCubeStyle = ScramblerCubeStyle.STICKERED,
   val generationId: Long = 0L,
@@ -70,7 +69,6 @@ class ScramblerViewModel(
               moves = savedScramble,
               cubeState = CubeState.solved().apply(savedScramble),
               textScale = initial.scramblerTextScale,
-              cubeScale = initial.scramblerCubeScale,
               cubeViewMode = initial.scramblerCubeViewMode,
               cubeStyle = initial.scramblerCubeStyle,
             )
@@ -83,7 +81,6 @@ class ScramblerViewModel(
               moves = generated.moves,
               cubeState = generated.cube,
               textScale = initial.scramblerTextScale,
-              cubeScale = initial.scramblerCubeScale,
               cubeViewMode = initial.scramblerCubeViewMode,
               cubeStyle = initial.scramblerCubeStyle,
               generationId = 1L,
@@ -95,7 +92,6 @@ class ScramblerViewModel(
         _uiState.update { current ->
           current.copy(
             textScale = initial.scramblerTextScale,
-            cubeScale = initial.scramblerCubeScale,
             cubeViewMode = initial.scramblerCubeViewMode,
             cubeStyle = initial.scramblerCubeStyle,
           )
@@ -134,7 +130,6 @@ class ScramblerViewModel(
               moves = externalScramble,
               cubeState = CubeState.solved().apply(externalScramble),
               textScale = settings.scramblerTextScale,
-              cubeScale = settings.scramblerCubeScale,
               cubeViewMode = settings.scramblerCubeViewMode,
               cubeStyle = settings.scramblerCubeStyle,
               generationId = current.generationId + 1L,
@@ -142,7 +137,6 @@ class ScramblerViewModel(
           } else {
             current.copy(
               textScale = settings.scramblerTextScale,
-              cubeScale = settings.scramblerCubeScale,
               cubeViewMode = settings.scramblerCubeViewMode,
               cubeStyle = settings.scramblerCubeStyle,
             )

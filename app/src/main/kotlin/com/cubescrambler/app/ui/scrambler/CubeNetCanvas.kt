@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.cubescrambler.app.R
-import com.cubescrambler.app.data.AppSettings
 import com.cubescrambler.app.ui.theme.CubeFrameColors
 import com.cubescrambler.app.ui.theme.CubeStickerColors
 import com.cubescrambler.cube.CubeColor
@@ -70,7 +69,6 @@ private data class CubeNetGeometry(
 private fun calculateGeometry(
   availableWidth: Dp,
   availableHeight: Dp,
-  cubeScale: Int,
 ): CubeNetGeometry {
   val widthFraction =
     ((availableWidth - COMPACT_AVAILABLE_WIDTH) / (WIDE_AVAILABLE_WIDTH - COMPACT_AVAILABLE_WIDTH))
@@ -100,8 +98,7 @@ private fun calculateGeometry(
     } else {
       1f
     }
-  val userScale = cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
-  val scale = minOf(widthFit, heightFit) * userScale
+  val scale = minOf(widthFit, heightFit)
   return CubeNetGeometry(
     stickerSize = base.stickerSize * scale,
     stickerGap = base.stickerGap * scale,
@@ -175,15 +172,14 @@ internal fun DrawScope.drawCubeFace(
 @Composable
 fun CubeNetCanvas(
   cubeState: CubeState,
-  cubeScale: Int,
   isDarkTheme: Boolean,
   modifier: Modifier = Modifier,
   availableWidth: Dp = COMPACT_AVAILABLE_WIDTH,
   availableHeight: Dp = Dp.Unspecified,
 ) {
   val geometry =
-    remember(availableWidth, availableHeight, cubeScale) {
-      calculateGeometry(availableWidth, availableHeight, cubeScale)
+    remember(availableWidth, availableHeight) {
+      calculateGeometry(availableWidth, availableHeight)
     }
   val stickerCodes = remember(cubeState) { cubeState.toStickerCodes() }
   val description = stringResource(R.string.scrambler_cube_net_cd)

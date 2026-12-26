@@ -48,7 +48,6 @@ data class AppSettings(
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
   val lastScramble: List<Move>? = null,
   val scramblerTextScale: Int = DEFAULT_SCALE,
-  val scramblerCubeScale: Int = DEFAULT_SCALE,
   val scramblerCubeViewMode: ScramblerCubeViewMode = ScramblerCubeViewMode.NET,
   val scramblerCubeStyle: ScramblerCubeStyle = ScramblerCubeStyle.STICKERED,
   val algorithmCubeScale: Int = DEFAULT_SCALE,

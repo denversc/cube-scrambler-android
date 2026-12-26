@@ -42,7 +42,6 @@ class SettingsRepositoryTest {
     settings.themeMode shouldBe ThemeMode.SYSTEM
     settings.lastScramble.shouldBeNull()
     settings.scramblerTextScale shouldBe 100
-    settings.scramblerCubeScale shouldBe 100
     settings.scramblerCubeViewMode shouldBe ScramblerCubeViewMode.NET
     settings.scramblerCubeStyle shouldBe ScramblerCubeStyle.STICKERED
     settings.algorithmCubeScale shouldBe 100
@@ -62,7 +61,7 @@ class SettingsRepositoryTest {
   }
 
   @Test
-  fun roundTripsAllNineteenFields() = runTest {
+  fun roundTripsAllEighteenFields() = runTest {
     val dataStore = createDataStore()
     val repository = SettingsRepository(dataStore)
     val scramble =
@@ -71,7 +70,6 @@ class SettingsRepositoryTest {
     repository.setThemeMode(ThemeMode.DARK)
     repository.setLastScramble(scramble)
     repository.setScramblerTextScale(75)
-    repository.setScramblerCubeScale(125)
     repository.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
     repository.setScramblerCubeStyle(ScramblerCubeStyle.GHOST)
     repository.setAlgorithmCubeScale(150)
@@ -95,7 +93,6 @@ class SettingsRepositoryTest {
         themeMode = ThemeMode.DARK,
         lastScramble = scramble,
         scramblerTextScale = 75,
-        scramblerCubeScale = 125,
         scramblerCubeViewMode = ScramblerCubeViewMode.SINGLE_FACE,
         scramblerCubeStyle = ScramblerCubeStyle.GHOST,
         algorithmCubeScale = 150,
@@ -143,7 +140,6 @@ class SettingsRepositoryTest {
     val repository = SettingsRepository(dataStore)
 
     repository.setScramblerTextScale(10)
-    repository.setScramblerCubeScale(999)
     repository.setAlgorithmCubeScale(49)
     repository.setAlgorithmTextScale(201)
     repository.setTimerHoldTimeMillis(-500)
@@ -151,7 +147,6 @@ class SettingsRepositoryTest {
 
     val lowRaw = dataStore.data.first()
     lowRaw[SettingsRepository.Keys.SCRAMBLER_TEXT_SCALE] shouldBe AppSettings.MIN_SCALE
-    lowRaw[SettingsRepository.Keys.SCRAMBLER_CUBE_SCALE] shouldBe AppSettings.MAX_SCALE
     lowRaw[SettingsRepository.Keys.ALGORITHM_CUBE_SCALE] shouldBe AppSettings.MIN_SCALE
     lowRaw[SettingsRepository.Keys.ALGORITHM_TEXT_SCALE] shouldBe AppSettings.MAX_SCALE
     lowRaw[SettingsRepository.Keys.TIMER_HOLD_TIME_MILLIS] shouldBe
@@ -172,7 +167,6 @@ class SettingsRepositoryTest {
     val dataStore = createDataStore()
     dataStore.edit { prefs ->
       prefs[SettingsRepository.Keys.SCRAMBLER_TEXT_SCALE] = -10
-      prefs[SettingsRepository.Keys.SCRAMBLER_CUBE_SCALE] = 500
       prefs[SettingsRepository.Keys.ALGORITHM_CUBE_SCALE] = 0
       prefs[SettingsRepository.Keys.ALGORITHM_TEXT_SCALE] = 250
       prefs[SettingsRepository.Keys.TIMER_HOLD_TIME_MILLIS] = 99_999
@@ -182,7 +176,6 @@ class SettingsRepositoryTest {
     val repository = SettingsRepository(dataStore)
     val high = repository.settings.first()
     high.scramblerTextScale shouldBe AppSettings.MIN_SCALE
-    high.scramblerCubeScale shouldBe AppSettings.MAX_SCALE
     high.algorithmCubeScale shouldBe AppSettings.MIN_SCALE
     high.algorithmTextScale shouldBe AppSettings.MAX_SCALE
     high.timerHoldTimeMillis shouldBe AppSettings.MAX_TIMER_HOLD_TIME_MILLIS
@@ -268,7 +261,6 @@ class SettingsRepositoryTest {
         themeMode = ThemeMode.LIGHT,
         lastScramble = scramble,
         scramblerTextScale = 60,
-        scramblerCubeScale = 180,
         scramblerCubeViewMode = ScramblerCubeViewMode.SINGLE_FACE,
         algorithmCubeScale = 70,
         algorithmTextScale = 190,
@@ -289,7 +281,6 @@ class SettingsRepositoryTest {
     repository.setThemeMode(ThemeMode.LIGHT)
     repository.setLastScramble(scramble)
     repository.setScramblerTextScale(60)
-    repository.setScramblerCubeScale(180)
     repository.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
     repository.setAlgorithmCubeScale(70)
     repository.setAlgorithmTextScale(190)
@@ -337,7 +328,6 @@ class SettingsRepositoryTest {
         themeMode = ThemeMode.DARK,
         lastScramble = snapshotScramble,
         scramblerTextScale = 75,
-        scramblerCubeScale = 125,
         scramblerCubeViewMode = ScramblerCubeViewMode.SINGLE_FACE,
         algorithmCubeScale = 150,
         algorithmTextScale = 175,
@@ -387,7 +377,6 @@ class SettingsRepositoryTest {
     repository.restoreSettings(
       AppSettings(
         scramblerTextScale = 10,
-        scramblerCubeScale = 999,
         algorithmCubeScale = -5,
         algorithmTextScale = 250,
         timerHoldTimeMillis = -100,
@@ -397,7 +386,6 @@ class SettingsRepositoryTest {
 
     val lowRaw = dataStore.data.first()
     lowRaw[SettingsRepository.Keys.SCRAMBLER_TEXT_SCALE] shouldBe AppSettings.MIN_SCALE
-    lowRaw[SettingsRepository.Keys.SCRAMBLER_CUBE_SCALE] shouldBe AppSettings.MAX_SCALE
     lowRaw[SettingsRepository.Keys.ALGORITHM_CUBE_SCALE] shouldBe AppSettings.MIN_SCALE
     lowRaw[SettingsRepository.Keys.ALGORITHM_TEXT_SCALE] shouldBe AppSettings.MAX_SCALE
     lowRaw[SettingsRepository.Keys.TIMER_HOLD_TIME_MILLIS] shouldBe

@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cubescrambler.app.R
-import com.cubescrambler.app.data.AppSettings
 import com.cubescrambler.app.ui.theme.CubeFrameColors
 import com.cubescrambler.cube.CubeColor
 import com.cubescrambler.cube.CubeState
@@ -721,10 +720,8 @@ private data class SingleFaceGeometry(
 private fun calculateSingleFaceGeometry(
   availableWidth: Dp,
   availableHeight: Dp,
-  cubeScale: Int,
   reservedHeaderHeight: Dp,
 ): SingleFaceGeometry {
-  val userScale = cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
   val baseTotal = BASE_MAX_FACE_SIZE_DP.dp + (BASE_PEEK_THICKNESS_DP.dp + BASE_PEEK_GAP_DP.dp) * 2
   val widthBound = if (availableWidth > 0.dp) availableWidth else baseTotal
   val heightBound =
@@ -734,8 +731,7 @@ private fun calculateSingleFaceGeometry(
       baseTotal
     }
   val maxTotal = minOf(widthBound, heightBound)
-  val fitScale = if (baseTotal > maxTotal) maxTotal / baseTotal else 1f
-  val effectiveScale = (fitScale * userScale).coerceAtMost(maxTotal / baseTotal)
+  val effectiveScale = if (baseTotal > maxTotal) maxTotal / baseTotal else 1f
 
   val peekThickness = BASE_PEEK_THICKNESS_DP.dp * effectiveScale
   val peekGap = BASE_PEEK_GAP_DP.dp * effectiveScale
@@ -767,7 +763,6 @@ private fun calculateSingleFaceGeometry(
 fun CubeSingleFaceCanvas(
   cubeState: CubeState,
   generationId: Long,
-  cubeScale: Int,
   isDarkTheme: Boolean,
   modifier: Modifier = Modifier,
   availableWidth: Dp = 300.dp,
@@ -863,12 +858,11 @@ fun CubeSingleFaceCanvas(
   val stackedHeaderHeight =
     maxOf(CUBE_HEADER_RESET_BUTTON_SIZE, hintSize.height) + CUBE_HEADER_STACKED_GAP
   val (geometry, overlayHeader) =
-    remember(availableWidth, availableHeight, cubeScale, hintSize, stackedHeaderHeight) {
+    remember(availableWidth, availableHeight, hintSize, stackedHeaderHeight) {
       val overlaidGeometry =
         calculateSingleFaceGeometry(
           availableWidth = availableWidth,
           availableHeight = availableHeight,
-          cubeScale = cubeScale,
           reservedHeaderHeight = 0.dp,
         )
       if (
@@ -883,7 +877,6 @@ fun CubeSingleFaceCanvas(
         calculateSingleFaceGeometry(
           availableWidth = availableWidth,
           availableHeight = availableHeight,
-          cubeScale = cubeScale,
           reservedHeaderHeight = stackedHeaderHeight,
         ) to false
       }

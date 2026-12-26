@@ -100,7 +100,6 @@ class ScramblerViewModelTest {
       val savedScramble = listOf(Move.R, Move.U_PRIME, Move.F2, Move.D, Move.L2)
       seedRepository.setLastScramble(savedScramble)
       seedRepository.setScramblerTextScale(125)
-      seedRepository.setScramblerCubeScale(75)
       seedRepository.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
 
       val writeCount = AtomicInteger(0)
@@ -130,7 +129,6 @@ class ScramblerViewModelTest {
       loaded.moves shouldBe savedScramble
       loaded.cubeState shouldBe CubeState.solved().apply(savedScramble)
       loaded.textScale shouldBe 125
-      loaded.cubeScale shouldBe 75
       loaded.cubeViewMode shouldBe ScramblerCubeViewMode.SINGLE_FACE
       loaded.generationId shouldBe 0L
       generatorCalls shouldBe 0
@@ -205,14 +203,11 @@ class ScramblerViewModelTest {
       viewModel.uiState.first { it.isLoaded }
 
       repository.setScramblerTextScale(150)
-      repository.setScramblerCubeScale(175)
       repository.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
 
       val updated =
         viewModel.uiState.first {
-          it.textScale == 150 &&
-            it.cubeScale == 175 &&
-            it.cubeViewMode == ScramblerCubeViewMode.SINGLE_FACE
+          it.textScale == 150 && it.cubeViewMode == ScramblerCubeViewMode.SINGLE_FACE
         }
       updated.moves shouldBe savedScramble
       updated.generationId shouldBe 0L
@@ -446,7 +441,6 @@ class ScramblerViewModelTest {
         preferencesOf(
           SettingsRepository.Keys.LAST_SCRAMBLE to Move.formatMoves(savedScramble),
           SettingsRepository.Keys.SCRAMBLER_TEXT_SCALE to 125,
-          SettingsRepository.Keys.SCRAMBLER_CUBE_SCALE to 75,
         ),
       )
       advanceUntilIdle()
@@ -457,7 +451,6 @@ class ScramblerViewModelTest {
       state.cubeState shouldBe CubeState.solved().apply(generatedScramble)
       state.generationId shouldBe 1L
       state.textScale shouldBe 125
-      state.cubeScale shouldBe 75
       repository.settings.first().lastScramble shouldBe generatedScramble
     }
 

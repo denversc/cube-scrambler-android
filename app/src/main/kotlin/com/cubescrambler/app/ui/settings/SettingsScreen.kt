@@ -80,7 +80,6 @@ internal object SettingsTestTags {
   const val THEME_DARK: String = "settings_theme_dark"
   const val THEME_AUTO: String = "settings_theme_auto"
   const val SCRAMBLER_MOVES_SCALE_PREFIX: String = "settings_scrambler_moves_scale"
-  const val SCRAMBLER_CUBE_SCALE_PREFIX: String = "settings_scrambler_cube_scale"
   const val SCRAMBLER_CUBE_VIEW_NET: String = "settings_scrambler_cube_view_net"
   const val SCRAMBLER_CUBE_VIEW_SINGLE_FACE: String = "settings_scrambler_cube_view_single_face"
   const val SCRAMBLER_CUBE_VIEW_3D: String = "settings_scrambler_cube_view_3d"
@@ -243,7 +242,6 @@ fun SettingsScreen(
     settings = settings,
     onThemeModeSelected = viewModel::setThemeMode,
     onScramblerTextScaleChanged = viewModel::setScramblerTextScale,
-    onScramblerCubeScaleChanged = viewModel::setScramblerCubeScale,
     onScramblerCubeViewModeSelected = viewModel::setScramblerCubeViewMode,
     onScramblerCubeStyleSelected = viewModel::setScramblerCubeStyle,
     onAlgorithmCubeScaleChanged = viewModel::setAlgorithmCubeScale,
@@ -269,7 +267,6 @@ fun SettingsScreenContent(
   settings: AppSettings,
   onThemeModeSelected: (ThemeMode) -> Unit,
   onScramblerTextScaleChanged: (Int) -> Unit,
-  onScramblerCubeScaleChanged: (Int) -> Unit,
   onScramblerCubeViewModeSelected: (ScramblerCubeViewMode) -> Unit,
   onScramblerCubeStyleSelected: (ScramblerCubeStyle) -> Unit,
   onAlgorithmCubeScaleChanged: (Int) -> Unit,
@@ -371,12 +368,6 @@ fun SettingsScreenContent(
           value = settings.scramblerTextScale,
           onValueChange = onScramblerTextScaleChanged,
           testTagPrefix = SettingsTestTags.SCRAMBLER_MOVES_SCALE_PREFIX,
-        )
-        ScaleSettingRow(
-          label = stringResource(R.string.settings_scrambler_cube_label),
-          value = settings.scramblerCubeScale,
-          onValueChange = onScramblerCubeScaleChanged,
-          testTagPrefix = SettingsTestTags.SCRAMBLER_CUBE_SCALE_PREFIX,
         )
         SegmentedSettingRow(
           label = stringResource(R.string.settings_scrambler_cube_view_label),

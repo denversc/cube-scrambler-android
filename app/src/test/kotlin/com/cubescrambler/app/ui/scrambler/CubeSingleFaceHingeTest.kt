@@ -106,8 +106,8 @@ class CubeSingleFaceHingeTest {
 
   @Test
   fun flowInlineAndOrbitPerpendicularStripsMatchStatesAndStaggerCorrectly() {
-    val peekThickness = 4.5f
-    val peekGap = 5.0f
+    val peekThickness = 8f
+    val peekGap = 6f
     val faceOffset = peekThickness + peekGap
     val faceSize = 180f
     val facePadding = 9.9f

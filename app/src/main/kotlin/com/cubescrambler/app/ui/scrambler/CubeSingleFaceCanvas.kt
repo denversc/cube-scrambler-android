@@ -49,9 +49,9 @@ import kotlinx.coroutines.launch
 
 private const val FACE_GRID_SIZE = 3
 private const val BASE_MAX_FACE_SIZE_DP = 180f
-private const val BASE_PEEK_THICKNESS_DP = 4.5f
-private const val BASE_PEEK_GAP_DP = 5.0f
-private const val PEEK_BASE_ALPHA = 0.58f
+private const val BASE_PEEK_THICKNESS_DP = 8f
+private const val BASE_PEEK_GAP_DP = 6f
+private const val PEEK_BASE_ALPHA = 1f
 private const val DRAG_LOCK_THRESHOLD_DP = 6f
 private const val SWIPE_COMMIT_FRACTION = 0.22f
 internal const val PEEK_FLOW_LEADING_OUT_END = 0.16f
@@ -1031,7 +1031,7 @@ fun CubeSingleFaceCanvas(
         val centerY = size.height / 2f
 
         if (dir == null || progress <= 0.001f) {
-          // Subtle resting peek strips around the flat face.
+          // Resting peek strips around the flat face.
           val radius = peekThicknessPx / 2f
           for (edge in PeekEdge.entries) {
             val colors = neighborEdgeColors(orientedState, edge)

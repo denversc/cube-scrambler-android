@@ -82,6 +82,7 @@ object ScramblerTestTags {
   const val COPY_BUTTON: String = "scrambler_copy_button"
   const val CUBE_NET_CARD: String = "scrambler_cube_net_card"
   const val CUBE_NET: String = "scrambler_cube_net"
+  const val CUBE_NET_RESET: String = "scrambler_cube_net_reset"
   const val CUBE_SINGLE_FACE: String = "scrambler_cube_single_face"
   const val CUBE_SINGLE_FACE_RESET: String = "scrambler_cube_single_face_reset"
   const val CUBE_3D: String = "scrambler_cube_3d"
@@ -152,6 +153,7 @@ fun ScramblerScreenContent(
   }
 
   val cube3DAngleState = rememberCube3DAngleState()
+  val cubeNetZoomState = rememberCubeNetZoomState()
   val precomputedStates = remember(uiState.moves) { precomputeScrambleStates(uiState.moves) }
   var playbackStatus by remember { mutableStateOf(ScramblePlaybackStatus.IDLE) }
   var stepDirection by remember { mutableStateOf<ScramblePlaybackStepDirection?>(null) }
@@ -160,6 +162,13 @@ fun ScramblerScreenContent(
   val currentPlaybackSpeed by rememberUpdatedState(playbackSpeed)
   var playbackFrame by remember {
     mutableStateOf(Cube3DPlaybackFrame.static(uiState.cubeState))
+  }
+
+  // Keep Net zoom and pan across new scrambles, resetting only when leaving Net mode.
+  LaunchedEffect(uiState.cubeViewMode) {
+    if (uiState.cubeViewMode != ScramblerCubeViewMode.NET) {
+      cubeNetZoomState.reset()
+    }
   }
 
   // Cancel playback and show final scrambled state on new scramble or leaving 3D mode.
@@ -411,6 +420,7 @@ fun ScramblerScreenContent(
       LandscapeScramblerLayout(
         uiState = uiState,
         cube3DAngleState = cube3DAngleState,
+        cubeNetZoomState = cubeNetZoomState,
         playbackFrame = playbackFrame,
         playbackStatus = effectivePlaybackStatus,
         activeMoveIndex = activeMoveIndex,
@@ -423,6 +433,7 @@ fun ScramblerScreenContent(
       PortraitScramblerLayout(
         uiState = uiState,
         cube3DAngleState = cube3DAngleState,
+        cubeNetZoomState = cubeNetZoomState,
         playbackFrame = playbackFrame,
         playbackStatus = effectivePlaybackStatus,
         activeMoveIndex = activeMoveIndex,
@@ -453,6 +464,7 @@ private fun cubeCardVerticalPadding(
 private fun PortraitScramblerLayout(
   uiState: ScramblerUiState,
   cube3DAngleState: Cube3DAngleState,
+  cubeNetZoomState: CubeNetZoomState,
   playbackFrame: Cube3DPlaybackFrame,
   playbackStatus: ScramblePlaybackStatus,
   activeMoveIndex: Int?,
@@ -501,6 +513,7 @@ private fun PortraitScramblerLayout(
                   cubeViewMode = uiState.cubeViewMode,
                   cubeStyle = uiState.cubeStyle,
                   cube3DAngleState = cube3DAngleState,
+                  cubeNetZoomState = cubeNetZoomState,
                   playbackFrame = playbackFrame,
                   playbackStatus = playbackStatus,
                   playbackEnabled = uiState.moves.isNotEmpty(),
@@ -529,6 +542,7 @@ private fun PortraitScramblerLayout(
 private fun LandscapeScramblerLayout(
   uiState: ScramblerUiState,
   cube3DAngleState: Cube3DAngleState,
+  cubeNetZoomState: CubeNetZoomState,
   playbackFrame: Cube3DPlaybackFrame,
   playbackStatus: ScramblePlaybackStatus,
   activeMoveIndex: Int?,
@@ -596,6 +610,7 @@ private fun LandscapeScramblerLayout(
           cubeViewMode = uiState.cubeViewMode,
           cubeStyle = uiState.cubeStyle,
           cube3DAngleState = cube3DAngleState,
+          cubeNetZoomState = cubeNetZoomState,
           playbackFrame = playbackFrame,
           playbackStatus = playbackStatus,
           playbackEnabled = uiState.moves.isNotEmpty(),
@@ -761,6 +776,7 @@ private fun CubeNetCard(
   cubeViewMode: ScramblerCubeViewMode,
   cubeStyle: ScramblerCubeStyle = ScramblerCubeStyle.STICKERED,
   cube3DAngleState: Cube3DAngleState,
+  cubeNetZoomState: CubeNetZoomState,
   playbackFrame: Cube3DPlaybackFrame,
   playbackStatus: ScramblePlaybackStatus,
   playbackEnabled: Boolean,
@@ -779,19 +795,13 @@ private fun CubeNetCard(
       val innerWidth = maxWidth
       when (cubeViewMode) {
         ScramblerCubeViewMode.NET -> {
-          Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            Box(
-              modifier = Modifier.widthIn(min = innerWidth),
-              contentAlignment = Alignment.Center,
-            ) {
-              CubeNetCanvas(
-                cubeState = cubeState,
-                isDarkTheme = isDarkTheme,
-                availableWidth = innerWidth,
-                availableHeight = availableHeight,
-              )
-            }
-          }
+          CubeNetCanvas(
+            cubeState = cubeState,
+            zoomState = cubeNetZoomState,
+            isDarkTheme = isDarkTheme,
+            availableWidth = innerWidth,
+            availableHeight = availableHeight,
+          )
         }
         ScramblerCubeViewMode.SINGLE_FACE -> {
           CubeSingleFaceCanvas(

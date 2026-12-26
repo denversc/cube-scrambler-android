@@ -28,6 +28,7 @@ layout(location = 1) in vec3 aNormal;
 layout(location = 2) in float aMaterialId;
 layout(location = 3) in vec3 aStickerSlots;
 layout(location = 4) in vec3 aCubieGrid;
+layout(location = 5) in float aAo;
 
 uniform mat4 uMvpMatrix;
 uniform mat4 uModelViewMatrix;
@@ -40,6 +41,7 @@ out vec3 vViewPos;
 out vec3 vViewNormal;
 flat out int vMaterialId;
 out vec3 vStickerColorLinear;
+out float vAo;
 
 vec3 srgbToLinear(vec3 c) {
   return pow(max(c, vec3(0.0)), vec3(2.2));
@@ -59,6 +61,7 @@ void main() {
   vViewPos = viewPos.xyz;
   vViewNormal = normalize(uNormalMatrix * localNormal);
   vMaterialId = int(aMaterialId + 0.5);
+  vAo = clamp(aAo, 0.0, 1.0);
 
   vec3 accum = vec3(0.0);
   float count = 0.0;
@@ -88,6 +91,7 @@ in vec3 vViewPos;
 in vec3 vViewNormal;
 flat in int vMaterialId;
 in vec3 vStickerColorLinear;
+in float vAo;
 
 uniform vec3 uKeyLightDir;
 uniform vec3 uPlasticColor;
@@ -125,6 +129,9 @@ void main() {
   float alpha = 1.0;
 
   bool isGhost = (uStyleMode == 2);
+  // Keep translucent frosted acrylic bright and clean without seam darkening.
+  float ao = isGhost ? 1.0 : vAo;
+  float directAo = mix(0.45, 1.0, ao);
 
   if (vMaterialId == 1) {
     albedo = vStickerColorLinear;
@@ -194,16 +201,16 @@ void main() {
   }
 
   float hemi = 0.5 + 0.5 * N.y;
-  vec3 ambient = albedo * ambientStrength * mix(0.88, 1.08, hemi);
+  vec3 ambient = albedo * ambientStrength * mix(0.88, 1.08, hemi) * ao;
 
   float ndotl = max(dot(N, L), 0.0);
   float fill = max(dot(N, fillDir), 0.0);
-  vec3 diffuse = albedo * (ndotl * diffuseStrength + fill * fillStrength);
+  vec3 diffuse = albedo * (ndotl * diffuseStrength * directAo + fill * fillStrength * ao);
 
   float spec = (ndotl > 0.0 && specStrength > 0.0) ? pow(max(dot(N, H), 0.0), shininess) : 0.0;
-  vec3 specular = vec3(spec * specStrength);
+  vec3 specular = vec3(spec * specStrength * directAo);
 
-  float rim = fresnel * max(dot(N, rimDir) * 0.5 + 0.5, 0.0) * rimStrength;
+  float rim = fresnel * max(dot(N, rimDir) * 0.5 + 0.5, 0.0) * rimStrength * ao;
   vec3 rimLight = vec3(rim);
 
   vec3 colorLinear = ambient + diffuse + specular + rimLight;
@@ -636,6 +643,10 @@ internal class Cube3DGLRenderer(
     // location 4: cubieGrid (vec3)
     GLES30.glEnableVertexAttribArray(4)
     GLES30.glVertexAttribPointer(4, 3, GLES30.GL_FLOAT, false, stride, 10 * BYTES_PER_FLOAT)
+
+    // location 5: ao (float)
+    GLES30.glEnableVertexAttribArray(5)
+    GLES30.glVertexAttribPointer(5, 1, GLES30.GL_FLOAT, false, stride, 13 * BYTES_PER_FLOAT)
 
     GLES30.glBindVertexArray(0)
     return MeshBuffers(

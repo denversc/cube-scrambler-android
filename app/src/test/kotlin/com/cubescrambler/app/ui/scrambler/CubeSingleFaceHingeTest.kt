@@ -103,4 +103,85 @@ class CubeSingleFaceHingeTest {
       }
     }
   }
+
+  @Test
+  fun flowInlineAndOrbitPerpendicularStripsMatchStatesAndStaggerCorrectly() {
+    val peekThickness = 4.5f
+    val peekGap = 5.0f
+    val faceOffset = peekThickness + peekGap
+    val faceSize = 180f
+    val facePadding = 9.9f
+    val stickerSize = 49.2f
+    val stickerGap = 6.3f
+    val center = faceOffset + faceSize / 2f
+
+    fun inlineAt(dir: CubeSwipeDirection, progress: Float): List<ProjectedPeekStrip> =
+      computeFlowInlineStrips(
+        cubeState = scrambled,
+        direction = dir,
+        progress = progress,
+        faceOffsetPx = faceOffset,
+        faceSizePx = faceSize,
+        facePaddingPx = facePadding,
+        stickerSizePx = stickerSize,
+        stickerGapPx = stickerGap,
+        peekThicknessPx = peekThickness,
+        peekGapPx = peekGap,
+      )
+
+    fun orbitAt(dir: CubeSwipeDirection, progress: Float): List<ProjectedPeekStrip> =
+      computeOrbitPerpendicularStrips(
+        cubeState = scrambled,
+        direction = dir,
+        progress = progress,
+        faceSizePx = faceSize,
+        canvasCenterX = center,
+        canvasCenterY = center,
+        facePaddingPx = facePadding,
+        stickerSizePx = stickerSize,
+        stickerGapPx = stickerGap,
+        peekThicknessPx = peekThickness,
+        peekGapPx = peekGap,
+      )
+
+    for (dir in CubeSwipeDirection.entries) {
+      val leading = leadingInlineEdge(dir)
+      val inlineEdges = inlineEdgesForSwipe(dir)
+      val trailing = inlineEdges.first { it != leading }
+      val nextState = scrambled.apply(swipeDirectionToRotation(dir))
+
+      // Flow departure stagger: leading hides before trailing.
+      val earlyOut = inlineAt(dir, progress = PEEK_FLOW_LEADING_OUT_END)
+      earlyOut.any { it.edge == leading } shouldBe false
+      earlyOut.any { it.edge == trailing } shouldBe true
+
+      // Midpoint: both in-line strips are cleanly hidden behind the rolling cube.
+      inlineAt(dir, progress = 0.5f) shouldHaveSize 0
+
+      // Flow arrival stagger: trailing glides out before leading, carrying the new face colors.
+      val earlyIn = inlineAt(dir, progress = PEEK_FLOW_LEADING_IN_START)
+      earlyIn.any { it.edge == trailing } shouldBe true
+      earlyIn.any { it.edge == leading } shouldBe false
+
+      // At progress = 1f, both Flow inline strips and Orbit perpendicular strips match the rotated
+      // state completely with 6 stickers each.
+      val endInline = inlineAt(dir, progress = 1f)
+      endInline shouldHaveSize 6
+      endInline.map { it.edge }.toSet() shouldBe inlineEdges.toSet()
+
+      val endOrbit = orbitAt(dir, progress = 1f)
+      endOrbit shouldHaveSize 6
+      endOrbit.map { it.edge }.toSet() shouldBe perpendicularEdgesForSwipe(dir).toSet()
+      endOrbit.all { it.isPerpendicular && it.shade == 1f } shouldBe true
+
+      // Verify Orbit perpendicular strips rest colors match nextState right after landing.
+      val expectedTop = nextState.face(Face.UP).let { listOf(it[6], it[7], it[8]) }
+      val expectedLeft = nextState.face(Face.LEFT).let { listOf(it[2], it[5], it[8]) }
+      if (PeekEdge.TOP in perpendicularEdgesForSwipe(dir)) {
+        endOrbit.filter { it.edge == PeekEdge.TOP }.map { it.color } shouldBe expectedTop
+      } else {
+        endOrbit.filter { it.edge == PeekEdge.LEFT }.map { it.color } shouldBe expectedLeft
+      }
+    }
+  }
 }

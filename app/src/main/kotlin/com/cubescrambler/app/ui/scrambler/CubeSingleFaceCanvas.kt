@@ -17,9 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -37,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.cubescrambler.app.R
 import com.cubescrambler.app.data.AppSettings
 import com.cubescrambler.app.ui.theme.CubeFrameColors
+import com.cubescrambler.cube.CubeColor
 import com.cubescrambler.cube.CubeState
 import com.cubescrambler.cube.Face
 import com.cubescrambler.cube.Move
@@ -50,11 +49,16 @@ import kotlinx.coroutines.launch
 
 private const val FACE_GRID_SIZE = 3
 private const val BASE_MAX_FACE_SIZE_DP = 180f
-private const val BASE_PEEK_THICKNESS_DP = 8f
-private const val BASE_PEEK_GAP_DP = 6f
+private const val BASE_PEEK_THICKNESS_DP = 4.5f
+private const val BASE_PEEK_GAP_DP = 5.0f
+private const val PEEK_BASE_ALPHA = 0.58f
 private const val DRAG_LOCK_THRESHOLD_DP = 6f
 private const val SWIPE_COMMIT_FRACTION = 0.22f
-private const val PEEK_FADE_END_PROGRESS = 0.25f
+internal const val PEEK_FLOW_LEADING_OUT_END = 0.16f
+internal const val PEEK_FLOW_TRAILING_OUT_END = 0.24f
+internal const val PEEK_FLOW_TRAILING_IN_START = 0.68f
+internal const val PEEK_FLOW_LEADING_IN_START = 0.78f
+private const val PEEK_INLINE_MIN_THICKNESS_FACTOR = 0.7f
 private const val HINGE_MIN_SHADE = 0.68f
 internal const val SINGLE_FACE_HINGE_CAMERA_DISTANCE = 5.0f
 
@@ -365,6 +369,330 @@ private fun DrawScope.drawProjectedHingeFace(
     scratchPath.buildProjectedRoundedQuad(sticker.corners)
     drawPath(path = scratchPath, color = sticker.color.toStickerColor().shaded(projectedFace.shade))
   }
+}
+
+/** Edge around the single cube face where a peek strip sits. */
+internal enum class PeekEdge {
+  TOP,
+  BOTTOM,
+  LEFT,
+  RIGHT,
+}
+
+/** Single projected peek-strip sticker ready for rendering behind the rolling 3D faces. */
+internal data class ProjectedPeekStrip(
+  val edge: PeekEdge,
+  val index: Int,
+  val color: CubeColor,
+  val shade: Float,
+  val alpha: Float,
+  val corners: List<ProjectedRoundedCorner>,
+  val isPerpendicular: Boolean,
+)
+
+private fun smoothStep(edge0: Float, edge1: Float, x: Float): Float {
+  if (edge1 <= edge0) return if (x >= edge1) 1f else 0f
+  val u = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+  return u * u * (3f - 2f * u)
+}
+
+private fun roundedRectCorners(
+  left: Float,
+  top: Float,
+  right: Float,
+  bottom: Float,
+  radius: Float,
+): List<ProjectedRoundedCorner> {
+  val span = minOf((right - left).coerceAtLeast(0f), (bottom - top).coerceAtLeast(0f))
+  val r = radius.coerceIn(0f, span / 2f)
+  return listOf(
+    ProjectedRoundedCorner(
+      before = Point2D(left, top + r),
+      control = Point2D(left, top),
+      after = Point2D(left + r, top),
+    ),
+    ProjectedRoundedCorner(
+      before = Point2D(right - r, top),
+      control = Point2D(right, top),
+      after = Point2D(right, top + r),
+    ),
+    ProjectedRoundedCorner(
+      before = Point2D(right, bottom - r),
+      control = Point2D(right, bottom),
+      after = Point2D(right - r, bottom),
+    ),
+    ProjectedRoundedCorner(
+      before = Point2D(left + r, bottom),
+      control = Point2D(left, bottom),
+      after = Point2D(left, bottom - r),
+    ),
+  )
+}
+
+private fun neighborEdgeColors(state: CubeState, edge: PeekEdge): List<CubeColor> =
+  when (edge) {
+    PeekEdge.TOP -> state.face(Face.UP).let { listOf(it[6], it[7], it[8]) }
+    PeekEdge.BOTTOM -> state.face(Face.DOWN).let { listOf(it[0], it[1], it[2]) }
+    PeekEdge.LEFT -> state.face(Face.LEFT).let { listOf(it[2], it[5], it[8]) }
+    PeekEdge.RIGHT -> state.face(Face.RIGHT).let { listOf(it[0], it[3], it[6]) }
+  }
+
+internal fun leadingInlineEdge(direction: CubeSwipeDirection): PeekEdge =
+  when (direction) {
+    CubeSwipeDirection.LEFT -> PeekEdge.RIGHT
+    CubeSwipeDirection.RIGHT -> PeekEdge.LEFT
+    CubeSwipeDirection.UP -> PeekEdge.BOTTOM
+    CubeSwipeDirection.DOWN -> PeekEdge.TOP
+  }
+
+internal fun inlineEdgesForSwipe(direction: CubeSwipeDirection): List<PeekEdge> =
+  when (direction) {
+    CubeSwipeDirection.LEFT,
+    CubeSwipeDirection.RIGHT -> listOf(PeekEdge.LEFT, PeekEdge.RIGHT)
+    CubeSwipeDirection.UP,
+    CubeSwipeDirection.DOWN -> listOf(PeekEdge.TOP, PeekEdge.BOTTOM)
+  }
+
+internal fun perpendicularEdgesForSwipe(direction: CubeSwipeDirection): List<PeekEdge> =
+  when (direction) {
+    CubeSwipeDirection.LEFT,
+    CubeSwipeDirection.RIGHT -> listOf(PeekEdge.TOP, PeekEdge.BOTTOM)
+    CubeSwipeDirection.UP,
+    CubeSwipeDirection.DOWN -> listOf(PeekEdge.LEFT, PeekEdge.RIGHT)
+  }
+
+/**
+ * Computes **Flow** in-line peek strips:
+ * - Outgoing strips retract smoothly behind the cube edges at the start of the swipe (leading edge
+ *   slightly faster than trailing edge so motion carries across the cube).
+ * - Incoming strips glide smoothly out from behind the new face edges near the end of the roll
+ *   (trailing edge slightly earlier than leading edge), landing pixel-identically at `progress =
+ *   1f`.
+ */
+internal fun computeFlowInlineStrips(
+  cubeState: CubeState,
+  direction: CubeSwipeDirection,
+  progress: Float,
+  faceOffsetPx: Float,
+  faceSizePx: Float,
+  facePaddingPx: Float,
+  stickerSizePx: Float,
+  stickerGapPx: Float,
+  peekThicknessPx: Float,
+  peekGapPx: Float,
+  baseAlpha: Float = PEEK_BASE_ALPHA,
+): List<ProjectedPeekStrip> {
+  val clampedProgress = progress.coerceIn(0f, 1f)
+  val inlineEdges = inlineEdgesForSwipe(direction)
+  val leadingEdge = leadingInlineEdge(direction)
+  val nextState = cubeState.apply(swipeDirectionToRotation(direction))
+  val maxShiftPx = peekGapPx + peekThicknessPx
+
+  return buildList(inlineEdges.size * FACE_GRID_SIZE) {
+    for (edge in inlineEdges) {
+      val isLeading = edge == leadingEdge
+      val showIncoming = clampedProgress > 0.5f
+      val visibility =
+        if (!showIncoming) {
+          val outEnd = if (isLeading) PEEK_FLOW_LEADING_OUT_END else PEEK_FLOW_TRAILING_OUT_END
+          1f - smoothStep(0f, outEnd, clampedProgress)
+        } else {
+          val inStart = if (isLeading) PEEK_FLOW_LEADING_IN_START else PEEK_FLOW_TRAILING_IN_START
+          smoothStep(inStart, 1f, clampedProgress)
+        }
+      if (visibility <= 0.005f) continue
+
+      val colors = neighborEdgeColors(if (showIncoming) nextState else cubeState, edge)
+      val shift = maxShiftPx * (1f - visibility)
+      val thickness =
+        peekThicknessPx *
+          (PEEK_INLINE_MIN_THICKNESS_FACTOR + (1f - PEEK_INLINE_MIN_THICKNESS_FACTOR) * visibility)
+      val radius = thickness / 2f
+
+      for (i in 0 until FACE_GRID_SIZE) {
+        val track = faceOffsetPx + facePaddingPx + i * (stickerSizePx + stickerGapPx)
+        val corners =
+          when (edge) {
+            PeekEdge.TOP -> {
+              val top = shift
+              roundedRectCorners(track, top, track + stickerSizePx, top + thickness, radius)
+            }
+            PeekEdge.BOTTOM -> {
+              val bottom = faceOffsetPx + faceSizePx + peekGapPx + peekThicknessPx - shift
+              roundedRectCorners(track, bottom - thickness, track + stickerSizePx, bottom, radius)
+            }
+            PeekEdge.LEFT -> {
+              val left = shift
+              roundedRectCorners(left, track, left + thickness, track + stickerSizePx, radius)
+            }
+            PeekEdge.RIGHT -> {
+              val right = faceOffsetPx + faceSizePx + peekGapPx + peekThicknessPx - shift
+              roundedRectCorners(right - thickness, track, right, track + stickerSizePx, radius)
+            }
+          }
+        add(
+          ProjectedPeekStrip(
+            edge = edge,
+            index = i,
+            color = colors[i],
+            shade = 1f,
+            alpha = baseAlpha,
+            corners = corners,
+            isPerpendicular = false,
+          ),
+        )
+      }
+    }
+  }
+}
+
+/**
+ * Computes 3D **Orbit** perpendicular peek strips rigidly attached to the edges of the outgoing
+ * `FRONT` face and incoming adjacent face along the axis of rotation, cross-fading smoothly across
+ * the midpoint so there is never a hard swap or double silhouette.
+ */
+internal fun computeOrbitPerpendicularStrips(
+  cubeState: CubeState,
+  direction: CubeSwipeDirection,
+  progress: Float,
+  faceSizePx: Float,
+  canvasCenterX: Float,
+  canvasCenterY: Float,
+  facePaddingPx: Float,
+  stickerSizePx: Float,
+  stickerGapPx: Float,
+  peekThicknessPx: Float,
+  peekGapPx: Float,
+  baseAlpha: Float = PEEK_BASE_ALPHA,
+): List<ProjectedPeekStrip> {
+  if (faceSizePx <= 0f) return emptyList()
+  val clampedProgress = progress.coerceIn(0f, 1f)
+  val halfFacePx = faceSizePx / 2f
+  val focalLengthPx = halfFacePx * (SINGLE_FACE_HINGE_CAMERA_DISTANCE - 1f)
+  val pxToLocal = 2f / faceSizePx
+
+  val thickLocal = peekThicknessPx * pxToLocal
+  val gapLocal = peekGapPx * pxToLocal
+  val padLocal = facePaddingPx * pxToLocal
+  val stickerSizeLocal = stickerSizePx * pxToLocal
+  val stickerGapLocal = stickerGapPx * pxToLocal
+  val radiusLocal = thickLocal / 2f
+
+  val perpEdges = perpendicularEdgesForSwipe(direction)
+  val nextState = cubeState.apply(swipeDirectionToRotation(direction))
+  val participating =
+    listOf(
+        requireNotNull(HINGE_FACE_BASES[Face.FRONT]) to cubeState,
+        requireNotNull(HINGE_FACE_BASES[incomingFaceForSwipe(direction)]) to nextState,
+      )
+      .sortedBy { (basis, _) -> rotateForHinge(basis.center, direction, clampedProgress).z }
+
+  return buildList(participating.size * perpEdges.size * FACE_GRID_SIZE) {
+    for ((basis, stateForFace) in participating) {
+      val rotatedNormal = rotateForHinge(basis.normal, direction, clampedProgress)
+      if (rotatedNormal.z <= 0.02f) continue
+      val shade = HINGE_MIN_SHADE + (1f - HINGE_MIN_SHADE) * rotatedNormal.z.coerceIn(0f, 1f)
+
+      val faceWeight =
+        if (clampedProgress > 0.001f && clampedProgress < 0.999f) {
+          if (basis.face == Face.FRONT) {
+            (1f - clampedProgress * 1.4f + 0.3f).coerceIn(0f, 1f)
+          } else {
+            (clampedProgress * 1.4f - 0.1f).coerceIn(0f, 1f)
+          }
+        } else if (basis.face == Face.FRONT) {
+          if (clampedProgress <= 0.001f) 1f else 0f
+        } else {
+          if (clampedProgress >= 0.999f) 1f else 0f
+        }
+
+      val finalAlpha = baseAlpha * faceWeight
+      if (finalAlpha <= 0.02f) continue
+
+      for (edge in perpEdges) {
+        val colors = neighborEdgeColors(stateForFace, edge)
+        for (i in 0 until FACE_GRID_SIZE) {
+          val track = -1f + padLocal + i * (stickerSizeLocal + stickerGapLocal)
+          val corners =
+            when (edge) {
+              PeekEdge.TOP ->
+                projectRoundedRectOnHingeFace(
+                  basis = basis,
+                  direction = direction,
+                  progress = clampedProgress,
+                  left = track,
+                  top = -1f - gapLocal - thickLocal,
+                  right = track + stickerSizeLocal,
+                  bottom = -1f - gapLocal,
+                  cornerRadius = radiusLocal,
+                  focalLengthPx = focalLengthPx,
+                  canvasCenterX = canvasCenterX,
+                  canvasCenterY = canvasCenterY,
+                )
+              PeekEdge.BOTTOM ->
+                projectRoundedRectOnHingeFace(
+                  basis = basis,
+                  direction = direction,
+                  progress = clampedProgress,
+                  left = track,
+                  top = 1f + gapLocal,
+                  right = track + stickerSizeLocal,
+                  bottom = 1f + gapLocal + thickLocal,
+                  cornerRadius = radiusLocal,
+                  focalLengthPx = focalLengthPx,
+                  canvasCenterX = canvasCenterX,
+                  canvasCenterY = canvasCenterY,
+                )
+              PeekEdge.LEFT ->
+                projectRoundedRectOnHingeFace(
+                  basis = basis,
+                  direction = direction,
+                  progress = clampedProgress,
+                  left = -1f - gapLocal - thickLocal,
+                  top = track,
+                  right = -1f - gapLocal,
+                  bottom = track + stickerSizeLocal,
+                  cornerRadius = radiusLocal,
+                  focalLengthPx = focalLengthPx,
+                  canvasCenterX = canvasCenterX,
+                  canvasCenterY = canvasCenterY,
+                )
+              PeekEdge.RIGHT ->
+                projectRoundedRectOnHingeFace(
+                  basis = basis,
+                  direction = direction,
+                  progress = clampedProgress,
+                  left = 1f + gapLocal,
+                  top = track,
+                  right = 1f + gapLocal + thickLocal,
+                  bottom = track + stickerSizeLocal,
+                  cornerRadius = radiusLocal,
+                  focalLengthPx = focalLengthPx,
+                  canvasCenterX = canvasCenterX,
+                  canvasCenterY = canvasCenterY,
+                )
+            }
+          add(
+            ProjectedPeekStrip(
+              edge = edge,
+              index = i,
+              color = colors[i],
+              shade = shade,
+              alpha = finalAlpha,
+              corners = corners,
+              isPerpendicular = true,
+            ),
+          )
+        }
+      }
+    }
+  }
+}
+
+private fun DrawScope.drawProjectedPeekStrip(strip: ProjectedPeekStrip, scratchPath: Path) {
+  scratchPath.buildProjectedRoundedQuad(strip.corners)
+  val base = strip.color.toStickerColor().shaded(strip.shade)
+  drawPath(path = scratchPath, color = base.copy(alpha = strip.alpha))
 }
 
 private data class SingleFaceGeometry(
@@ -696,56 +1024,60 @@ fun CubeSingleFaceCanvas(
         val stickerGapPx = geometry.stickerGap.toPx()
         val faceCornerPx = geometry.faceCornerRadius.toPx()
         val stickerCornerPx = geometry.stickerCornerRadius.toPx()
-        val peekCorner = CornerRadius(peekThicknessPx / 2f, peekThicknessPx / 2f)
         val borderStroke = if (isDarkTheme) Stroke(width = 1.dp.toPx()) else null
-
         val dir = activeSwipeDirection
         val progress = hingeProgressAnim.value
-        val peekAlpha = (1f - progress / PEEK_FADE_END_PROGRESS).coerceIn(0f, 1f)
-
-        if (peekAlpha > 0.01f) {
-          // Adjacent face edge peek strips so users can see neighboring sticker colors before
-          // swiping; fade out smoothly as the 3D hinge opens.
-          val upFace = orientedState.face(Face.UP)
-          val downFace = orientedState.face(Face.DOWN)
-          val leftFace = orientedState.face(Face.LEFT)
-          val rightFace = orientedState.face(Face.RIGHT)
-
-          for (i in 0 until FACE_GRID_SIZE) {
-            val trackOffset = faceOffsetPx + facePaddingPx + i * (stickerSizePx + stickerGapPx)
-
-            // Top edge: UP face bottom row (6, 7, 8)
-            drawRoundRect(
-              color = upFace[6 + i].toStickerColor().copy(alpha = peekAlpha),
-              topLeft = Offset(trackOffset, 0f),
-              size = Size(stickerSizePx, peekThicknessPx),
-              cornerRadius = peekCorner,
-            )
-            // Bottom edge: DOWN face top row (0, 1, 2)
-            drawRoundRect(
-              color = downFace[i].toStickerColor().copy(alpha = peekAlpha),
-              topLeft = Offset(trackOffset, faceOffsetPx + faceSizePxLocal + peekGapPx),
-              size = Size(stickerSizePx, peekThicknessPx),
-              cornerRadius = peekCorner,
-            )
-            // Left edge: LEFT face right column (2, 5, 8)
-            drawRoundRect(
-              color = leftFace[i * FACE_GRID_SIZE + 2].toStickerColor().copy(alpha = peekAlpha),
-              topLeft = Offset(0f, trackOffset),
-              size = Size(peekThicknessPx, stickerSizePx),
-              cornerRadius = peekCorner,
-            )
-            // Right edge: RIGHT face left column (0, 3, 6)
-            drawRoundRect(
-              color = rightFace[i * FACE_GRID_SIZE].toStickerColor().copy(alpha = peekAlpha),
-              topLeft = Offset(faceOffsetPx + faceSizePxLocal + peekGapPx, trackOffset),
-              size = Size(peekThicknessPx, stickerSizePx),
-              cornerRadius = peekCorner,
-            )
-          }
-        }
+        val centerX = size.width / 2f
+        val centerY = size.height / 2f
 
         if (dir == null || progress <= 0.001f) {
+          // Subtle resting peek strips around the flat face.
+          val radius = peekThicknessPx / 2f
+          for (edge in PeekEdge.entries) {
+            val colors = neighborEdgeColors(orientedState, edge)
+            for (i in 0 until FACE_GRID_SIZE) {
+              val track = faceOffsetPx + facePaddingPx + i * (stickerSizePx + stickerGapPx)
+              val corners =
+                when (edge) {
+                  PeekEdge.TOP ->
+                    roundedRectCorners(track, 0f, track + stickerSizePx, peekThicknessPx, radius)
+                  PeekEdge.BOTTOM -> {
+                    val bottom = faceOffsetPx + faceSizePxLocal + peekGapPx + peekThicknessPx
+                    roundedRectCorners(
+                      track,
+                      bottom - peekThicknessPx,
+                      track + stickerSizePx,
+                      bottom,
+                      radius,
+                    )
+                  }
+                  PeekEdge.LEFT ->
+                    roundedRectCorners(0f, track, peekThicknessPx, track + stickerSizePx, radius)
+                  PeekEdge.RIGHT -> {
+                    val right = faceOffsetPx + faceSizePxLocal + peekGapPx + peekThicknessPx
+                    roundedRectCorners(
+                      right - peekThicknessPx,
+                      track,
+                      right,
+                      track + stickerSizePx,
+                      radius,
+                    )
+                  }
+                }
+              drawProjectedPeekStrip(
+                ProjectedPeekStrip(
+                  edge = edge,
+                  index = i,
+                  color = colors[i],
+                  shade = 1f,
+                  alpha = PEEK_BASE_ALPHA,
+                  corners = corners,
+                  isPerpendicular = false,
+                ),
+                scratchPath,
+              )
+            }
+          }
           drawCubeFace(
             stickers = orientedState.face(Face.FRONT),
             topLeft = Offset(faceOffsetPx, faceOffsetPx),
@@ -759,14 +1091,52 @@ fun CubeSingleFaceCanvas(
             borderStroke = borderStroke,
           )
         } else {
+          // 1. In-line Flow strips tucked cleanly behind the cube edges.
+          val inlineStrips =
+            computeFlowInlineStrips(
+              cubeState = orientedState,
+              direction = dir,
+              progress = progress,
+              faceOffsetPx = faceOffsetPx,
+              faceSizePx = faceSizePxLocal,
+              facePaddingPx = facePaddingPx,
+              stickerSizePx = stickerSizePx,
+              stickerGapPx = stickerGapPx,
+              peekThicknessPx = peekThicknessPx,
+              peekGapPx = peekGapPx,
+            )
+          for (strip in inlineStrips) {
+            drawProjectedPeekStrip(strip, scratchPath)
+          }
+
+          // 2. Perpendicular Orbit strips rotating in 3D along the turn axis.
+          val orbitStrips =
+            computeOrbitPerpendicularStrips(
+              cubeState = orientedState,
+              direction = dir,
+              progress = progress,
+              faceSizePx = faceSizePxLocal,
+              canvasCenterX = centerX,
+              canvasCenterY = centerY,
+              facePaddingPx = facePaddingPx,
+              stickerSizePx = stickerSizePx,
+              stickerGapPx = stickerGapPx,
+              peekThicknessPx = peekThicknessPx,
+              peekGapPx = peekGapPx,
+            )
+          for (strip in orbitStrips) {
+            drawProjectedPeekStrip(strip, scratchPath)
+          }
+
+          // 3. The two 3D rolling cube faces on top.
           val projectedFaces =
             projectHingeFaces(
               cubeState = orientedState,
               direction = dir,
               progress = progress,
               faceSizePx = faceSizePxLocal,
-              canvasCenterX = size.width / 2f,
-              canvasCenterY = size.height / 2f,
+              canvasCenterX = centerX,
+              canvasCenterY = centerY,
               faceCornerRadiusPx = faceCornerPx,
               facePaddingPx = facePaddingPx,
               stickerSizePx = stickerSizePx,

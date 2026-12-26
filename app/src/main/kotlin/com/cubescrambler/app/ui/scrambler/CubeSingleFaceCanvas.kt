@@ -689,10 +689,20 @@ internal fun computeOrbitPerpendicularStrips(
   }
 }
 
-private fun DrawScope.drawProjectedPeekStrip(strip: ProjectedPeekStrip, scratchPath: Path) {
+private fun DrawScope.drawProjectedPeekStrip(
+  strip: ProjectedPeekStrip,
+  scratchPath: Path,
+  peekBorderColor: Color,
+  peekBorderStroke: Stroke,
+) {
   scratchPath.buildProjectedRoundedQuad(strip.corners)
   val base = strip.color.toStickerColor().shaded(strip.shade)
   drawPath(path = scratchPath, color = base.copy(alpha = strip.alpha))
+  drawPath(
+    path = scratchPath,
+    color = peekBorderColor.shaded(strip.shade).copy(alpha = peekBorderColor.alpha * strip.alpha),
+    style = peekBorderStroke,
+  )
 }
 
 private data class SingleFaceGeometry(
@@ -1025,6 +1035,10 @@ fun CubeSingleFaceCanvas(
         val faceCornerPx = geometry.faceCornerRadius.toPx()
         val stickerCornerPx = geometry.stickerCornerRadius.toPx()
         val borderStroke = if (isDarkTheme) Stroke(width = 1.dp.toPx()) else null
+        val peekBorderColor =
+          if (isDarkTheme) CubeFrameColors.DarkBorder
+          else CubeFrameColors.LightFrame.copy(alpha = 0.26f)
+        val peekBorderStroke = Stroke(width = 1.dp.toPx())
         val dir = activeSwipeDirection
         val progress = hingeProgressAnim.value
         val centerX = size.width / 2f
@@ -1075,6 +1089,8 @@ fun CubeSingleFaceCanvas(
                   isPerpendicular = false,
                 ),
                 scratchPath,
+                peekBorderColor,
+                peekBorderStroke,
               )
             }
           }
@@ -1106,7 +1122,7 @@ fun CubeSingleFaceCanvas(
               peekGapPx = peekGapPx,
             )
           for (strip in inlineStrips) {
-            drawProjectedPeekStrip(strip, scratchPath)
+            drawProjectedPeekStrip(strip, scratchPath, peekBorderColor, peekBorderStroke)
           }
 
           // 2. Perpendicular Orbit strips rotating in 3D along the turn axis.
@@ -1125,7 +1141,7 @@ fun CubeSingleFaceCanvas(
               peekGapPx = peekGapPx,
             )
           for (strip in orbitStrips) {
-            drawProjectedPeekStrip(strip, scratchPath)
+            drawProjectedPeekStrip(strip, scratchPath, peekBorderColor, peekBorderStroke)
           }
 
           // 3. The two 3D rolling cube faces on top.

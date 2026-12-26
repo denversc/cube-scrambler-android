@@ -10,7 +10,7 @@ import kotlin.math.sqrt
 internal const val CUBE_3D_GRID_SIZE: Int = 3
 internal const val CUBE_3D_CUBIE_COUNT: Int = 27
 internal const val CUBE_3D_STICKER_COUNT: Int = 54
-internal const val CUBE_3D_FLOATS_PER_VERTEX: Int = 13
+internal const val CUBE_3D_FLOATS_PER_VERTEX: Int = 14
 
 internal const val CUBE_3D_CUBIE_GAP: Float = 0.016f
 internal const val CUBE_3D_CUBIE_SIZE: Float =
@@ -27,6 +27,14 @@ internal const val CUBE_3D_STICKER_BASE_LIFT: Float = 0.001f
 internal const val CUBE_3D_STICKER_BEVEL_INSET: Float = 0.009f
 internal const val CUBE_3D_STICKER_CORNER_SEGMENTS: Int = 5
 
+internal const val CUBE_3D_AO_MIN_INTERNAL: Float = 0.22f
+internal const val CUBE_3D_AO_INTERNAL_OPENING: Float = 0.62f
+internal const val CUBE_3D_AO_INTERNAL_DEPTH_DROP: Float = 0.36f
+internal const val CUBE_3D_AO_INTERNAL_CORNER_DROP: Float = 0.06f
+internal const val CUBE_3D_AO_EXTERIOR_SEAM_DROP: Float = 0.07f
+internal const val CUBE_3D_AO_EXTERIOR_MIN: Float = 0.84f
+internal const val CUBE_3D_AO_STICKER_BASE: Float = 0.86f
+
 internal const val CUBE_3D_MATERIAL_PLASTIC: Float = 0f
 internal const val CUBE_3D_MATERIAL_STICKER: Float = 1f
 internal const val CUBE_3D_MATERIAL_CORE: Float = 2f
@@ -35,11 +43,12 @@ internal const val CUBE_3D_MATERIAL_STICKERLESS: Float = 3f
 /**
  * Pure Kotlin indexed triangle mesh for the 3D Rubik's cube.
  *
- * Each vertex packs 13 floats: `position (x, y, z)`, `normal (nx, ny, nz)`, `materialId` (`0f` =
+ * Each vertex packs 14 floats: `position (x, y, z)`, `normal (nx, ny, nz)`, `materialId` (`0f` =
  * satin dark plastic, `1f` = vinyl/frosted sticker, `2f` = deep matte inner core, `3f` = satin
  * molded ABS stickerless body/bevel), up to three `stickerSlots (s0, s1, s2)` (`0..53` for active
- * sticker color lookup, `-1f` when unused), and `cubieGrid (gx, gy, gz)` (`-1f, 0f, 1f` for
- * outer-slice animation masking; `(0, 0, 0)` for the stationary inner core).
+ * sticker color lookup, `-1f` when unused), `cubieGrid (gx, gy, gz)` (`-1f, 0f, 1f` for outer-slice
+ * animation masking; `(0, 0, 0)` for the stationary inner core), and procedural seam `ao` in `[0f,
+ * 1f]` (`1f` = fully exposed).
  */
 internal class Cube3DMesh(
   val vertices: FloatArray,
@@ -93,6 +102,7 @@ private class FloatBufferList(initialCapacity: Int = 16_384) {
     materialId: Float,
     slots: StickerSlots = StickerSlots.None,
     cubieGrid: Vec3 = CORE_GRID,
+    ao: Float = 1f,
   ): Int {
     val vertexIndex = size / CUBE_3D_FLOATS_PER_VERTEX
     ensureCapacity(size + CUBE_3D_FLOATS_PER_VERTEX)
@@ -109,6 +119,7 @@ private class FloatBufferList(initialCapacity: Int = 16_384) {
     data[size++] = cubieGrid.x
     data[size++] = cubieGrid.y
     data[size++] = cubieGrid.z
+    data[size++] = ao
     return vertexIndex
   }
 
@@ -156,18 +167,21 @@ private fun addOrientedTriangle(
   s0: StickerSlots = StickerSlots.None,
   s1: StickerSlots = s0,
   s2: StickerSlots = s0,
+  ao0: Float = 1f,
+  ao1: Float = ao0,
+  ao2: Float = ao0,
 ) {
   val n = normal.normalized()
   val geometric = (p1 - p0).cross(p2 - p0)
-  val i0 = verts.addVertex(p0, n, materialId, s0, cubieGrid)
+  val i0 = verts.addVertex(p0, n, materialId, s0, cubieGrid, ao0)
   val i1: Int
   val i2: Int
   if (geometric.dot(n) >= 0f) {
-    i1 = verts.addVertex(p1, n, materialId, s1, cubieGrid)
-    i2 = verts.addVertex(p2, n, materialId, s2, cubieGrid)
+    i1 = verts.addVertex(p1, n, materialId, s1, cubieGrid, ao1)
+    i2 = verts.addVertex(p2, n, materialId, s2, cubieGrid, ao2)
   } else {
-    i1 = verts.addVertex(p2, n, materialId, s2, cubieGrid)
-    i2 = verts.addVertex(p1, n, materialId, s1, cubieGrid)
+    i1 = verts.addVertex(p2, n, materialId, s2, cubieGrid, ao2)
+    i2 = verts.addVertex(p1, n, materialId, s1, cubieGrid, ao1)
   }
   idxs.addTriangle(i0, i1, i2)
 }
@@ -186,13 +200,17 @@ private fun addOrientedQuad(
   s1: StickerSlots = s0,
   s2: StickerSlots = s0,
   s3: StickerSlots = s0,
+  ao0: Float = 1f,
+  ao1: Float = ao0,
+  ao2: Float = ao0,
+  ao3: Float = ao0,
 ) {
   val n = normal.normalized()
   val geometric = (p1 - p0).cross(p2 - p0)
-  val i0 = verts.addVertex(p0, n, materialId, s0, cubieGrid)
-  val i1 = verts.addVertex(p1, n, materialId, s1, cubieGrid)
-  val i2 = verts.addVertex(p2, n, materialId, s2, cubieGrid)
-  val i3 = verts.addVertex(p3, n, materialId, s3, cubieGrid)
+  val i0 = verts.addVertex(p0, n, materialId, s0, cubieGrid, ao0)
+  val i1 = verts.addVertex(p1, n, materialId, s1, cubieGrid, ao1)
+  val i2 = verts.addVertex(p2, n, materialId, s2, cubieGrid, ao2)
+  val i3 = verts.addVertex(p3, n, materialId, s3, cubieGrid, ao3)
   if (geometric.dot(n) >= 0f) {
     idxs.addTriangle(i0, i1, i2)
     idxs.addTriangle(i0, i2, i3)
@@ -239,6 +257,69 @@ private fun exteriorStickerSlot(ix: Int, iy: Int, iz: Int, normal: Vec3): Int? {
   return basis.face.startIndex + row * CUBE_3D_GRID_SIZE + col
 }
 
+/**
+ * Computes a deterministic procedural ambient-occlusion multiplier in `[0f, 1f]` for a cubie vertex
+ * at [localPos] (relative to the cubie center) lying on the face with axis normal [faceNormal].
+ *
+ * Vertices shared by a flat face, an edge bevel strip, and a corner triangle always pass the exact
+ * same `(cubieGrid, localPos, faceNormal)` triple so AO stays continuous across adjacent triangles.
+ */
+private fun computeCubieFaceVertexAo(
+  cubieGrid: Vec3,
+  localPos: Vec3,
+  faceNormal: Vec3,
+): Float {
+  val isInternalFace = cubieGrid.dot(faceNormal) < 0.5f
+  val center = cubieGrid * CUBE_3D_CUBIE_PITCH
+  val worldPos = center + localPos
+
+  val gx = cubieGrid.x.roundToInt()
+  val gy = cubieGrid.y.roundToInt()
+  val gz = cubieGrid.z.roundToInt()
+  val nx = faceNormal.x.roundToInt()
+  val ny = faceNormal.y.roundToInt()
+  val nz = faceNormal.z.roundToInt()
+
+  var tangentNeighborOcclusion = 0f
+  var minShellDepth = 1f
+  var hasExteriorTangent = false
+
+  fun inspectAxis(g: Int, n: Int, lc: Float, wc: Float) {
+    if (n != 0) return
+    if (g != 0) {
+      hasExteriorTangent = true
+      val distFromOuterFace = (1f - g * wc).coerceAtLeast(0f)
+      val normDepth = (distFromOuterFace / CUBE_3D_CUBIE_SIZE).coerceIn(0f, 1f)
+      if (normDepth < minShellDepth) minShellDepth = normDepth
+    }
+    val side =
+      when {
+        lc > 1e-4f -> 1
+        lc < -1e-4f -> -1
+        else -> 0
+      }
+    if (side != 0 && (g + side) in -1..1) {
+      tangentNeighborOcclusion += 1f
+    }
+  }
+
+  inspectAxis(gx, nx, localPos.x, worldPos.x)
+  inspectAxis(gy, ny, localPos.y, worldPos.y)
+  inspectAxis(gz, nz, localPos.z, worldPos.z)
+
+  return if (isInternalFace) {
+    val depth = if (hasExteriorTangent) minShellDepth else 1f
+    val baseAo = CUBE_3D_AO_INTERNAL_OPENING - CUBE_3D_AO_INTERNAL_DEPTH_DROP * depth
+    val cornerPenalty = CUBE_3D_AO_INTERNAL_CORNER_DROP * tangentNeighborOcclusion
+    (baseAo - cornerPenalty).coerceIn(CUBE_3D_AO_MIN_INTERNAL, 0.68f)
+  } else {
+    (1f - CUBE_3D_AO_EXTERIOR_SEAM_DROP * tangentNeighborOcclusion).coerceIn(
+      CUBE_3D_AO_EXTERIOR_MIN,
+      1f,
+    )
+  }
+}
+
 private fun appendBeveledBox(
   verts: FloatBufferList,
   idxs: IntBufferList,
@@ -261,18 +342,93 @@ private fun appendBeveledBox(
     val slot = stickerSlotForNormal?.invoke(n)
     val faceMaterial = if (slot != null) CUBE_3D_MATERIAL_STICKERLESS else materialId
     val faceSlots = if (slot != null) StickerSlots.single(slot) else StickerSlots.None
-    addOrientedQuad(
-      verts = verts,
-      idxs = idxs,
-      p0 = fc - t1 * a - t2 * a,
-      p1 = fc + t1 * a - t2 * a,
-      p2 = fc + t1 * a + t2 * a,
-      p3 = fc - t1 * a + t2 * a,
-      normal = n,
-      materialId = faceMaterial,
-      cubieGrid = cubieGrid,
-      s0 = faceSlots,
-    )
+    val p0 = fc - t1 * a - t2 * a
+    val p1 = fc + t1 * a - t2 * a
+    val p2 = fc + t1 * a + t2 * a
+    val p3 = fc - t1 * a + t2 * a
+    val ao0 = computeCubieFaceVertexAo(cubieGrid, p0 - center, n)
+    val ao1 = computeCubieFaceVertexAo(cubieGrid, p1 - center, n)
+    val ao2 = computeCubieFaceVertexAo(cubieGrid, p2 - center, n)
+    val ao3 = computeCubieFaceVertexAo(cubieGrid, p3 - center, n)
+    val isExteriorFace = cubieGrid.dot(n) >= 0.5f
+    if (isExteriorFace) {
+      // Fan from the exposed center (ao = 1f) so center/edge cubies keep vivid flat-face centers
+      // while tapering smoothly toward adjacent seams.
+      val centerAo = computeCubieFaceVertexAo(cubieGrid, n * h, n)
+      addOrientedTriangle(
+        verts,
+        idxs,
+        fc,
+        p0,
+        p1,
+        n,
+        faceMaterial,
+        cubieGrid,
+        faceSlots,
+        ao0 = centerAo,
+        ao1 = ao0,
+        ao2 = ao1,
+      )
+      addOrientedTriangle(
+        verts,
+        idxs,
+        fc,
+        p1,
+        p2,
+        n,
+        faceMaterial,
+        cubieGrid,
+        faceSlots,
+        ao0 = centerAo,
+        ao1 = ao1,
+        ao2 = ao2,
+      )
+      addOrientedTriangle(
+        verts,
+        idxs,
+        fc,
+        p2,
+        p3,
+        n,
+        faceMaterial,
+        cubieGrid,
+        faceSlots,
+        ao0 = centerAo,
+        ao1 = ao2,
+        ao2 = ao3,
+      )
+      addOrientedTriangle(
+        verts,
+        idxs,
+        fc,
+        p3,
+        p0,
+        n,
+        faceMaterial,
+        cubieGrid,
+        faceSlots,
+        ao0 = centerAo,
+        ao1 = ao3,
+        ao2 = ao0,
+      )
+    } else {
+      addOrientedQuad(
+        verts = verts,
+        idxs = idxs,
+        p0 = p0,
+        p1 = p1,
+        p2 = p2,
+        p3 = p3,
+        normal = n,
+        materialId = faceMaterial,
+        cubieGrid = cubieGrid,
+        s0 = faceSlots,
+        ao0 = ao0,
+        ao1 = ao1,
+        ao2 = ao2,
+        ao3 = ao3,
+      )
+    }
   }
 
   if (bevelSize <= 0f) return
@@ -308,13 +464,17 @@ private fun appendBeveledBox(
         edgeSlots2 = StickerSlots.None
       }
     }
+    val p0 = center + n1 * h + n2 * a - edgeDir * a
+    val p1 = center + n2 * h + n1 * a - edgeDir * a
+    val p2 = center + n2 * h + n1 * a + edgeDir * a
+    val p3 = center + n1 * h + n2 * a + edgeDir * a
     addOrientedQuad(
       verts = verts,
       idxs = idxs,
-      p0 = center + n1 * h + n2 * a - edgeDir * a,
-      p1 = center + n2 * h + n1 * a - edgeDir * a,
-      p2 = center + n2 * h + n1 * a + edgeDir * a,
-      p3 = center + n1 * h + n2 * a + edgeDir * a,
+      p0 = p0,
+      p1 = p1,
+      p2 = p2,
+      p3 = p3,
       normal = bevelNormal,
       materialId = edgeMaterial,
       cubieGrid = cubieGrid,
@@ -322,6 +482,10 @@ private fun appendBeveledBox(
       s1 = edgeSlots2,
       s2 = edgeSlots2,
       s3 = edgeSlots1,
+      ao0 = computeCubieFaceVertexAo(cubieGrid, p0 - center, n1),
+      ao1 = computeCubieFaceVertexAo(cubieGrid, p1 - center, n2),
+      ao2 = computeCubieFaceVertexAo(cubieGrid, p2 - center, n2),
+      ao3 = computeCubieFaceVertexAo(cubieGrid, p3 - center, n1),
     )
   }
 
@@ -330,9 +494,12 @@ private fun appendBeveledBox(
     for (sy in intArrayOf(-1, 1)) {
       for (sz in intArrayOf(-1, 1)) {
         val cornerNormal = Vec3(sx.toFloat(), sy.toFloat(), sz.toFloat()).normalized()
-        val slotX = stickerSlotForNormal?.invoke(Vec3(sx.toFloat(), 0f, 0f))
-        val slotY = stickerSlotForNormal?.invoke(Vec3(0f, sy.toFloat(), 0f))
-        val slotZ = stickerSlotForNormal?.invoke(Vec3(0f, 0f, sz.toFloat()))
+        val nxVec = Vec3(sx.toFloat(), 0f, 0f)
+        val nyVec = Vec3(0f, sy.toFloat(), 0f)
+        val nzVec = Vec3(0f, 0f, sz.toFloat())
+        val slotX = stickerSlotForNormal?.invoke(nxVec)
+        val slotY = stickerSlotForNormal?.invoke(nyVec)
+        val slotZ = stickerSlotForNormal?.invoke(nzVec)
         val activeSlots = listOfNotNull(slotX, slotY, slotZ)
         val cornerMaterial =
           if (activeSlots.isNotEmpty()) CUBE_3D_MATERIAL_STICKERLESS else materialId
@@ -345,18 +512,24 @@ private fun appendBeveledBox(
         val c0 = if (slotX != null) StickerSlots.single(slotX) else fallback
         val c1 = if (slotY != null) StickerSlots.single(slotY) else fallback
         val c2 = if (slotZ != null) StickerSlots.single(slotZ) else fallback
+        val p0 = center + Vec3(sx * h, sy * a, sz * a)
+        val p1 = center + Vec3(sx * a, sy * h, sz * a)
+        val p2 = center + Vec3(sx * a, sy * a, sz * h)
         addOrientedTriangle(
           verts = verts,
           idxs = idxs,
-          p0 = center + Vec3(sx * h, sy * a, sz * a),
-          p1 = center + Vec3(sx * a, sy * h, sz * a),
-          p2 = center + Vec3(sx * a, sy * a, sz * h),
+          p0 = p0,
+          p1 = p1,
+          p2 = p2,
           normal = cornerNormal,
           materialId = cornerMaterial,
           cubieGrid = cubieGrid,
           s0 = c0,
           s1 = c1,
           s2 = c2,
+          ao0 = computeCubieFaceVertexAo(cubieGrid, p0 - center, nxVec),
+          ao1 = computeCubieFaceVertexAo(cubieGrid, p1 - center, nyVec),
+          ao2 = computeCubieFaceVertexAo(cubieGrid, p2 - center, nzVec),
         )
       }
     }
@@ -464,6 +637,10 @@ private fun appendRaisedRoundedSticker(
       materialId = CUBE_3D_MATERIAL_STICKER,
       cubieGrid = cubieGrid,
       s0 = slots,
+      ao0 = CUBE_3D_AO_STICKER_BASE,
+      ao1 = CUBE_3D_AO_STICKER_BASE,
+      ao2 = 1f,
+      ao3 = 1f,
     )
   }
 }

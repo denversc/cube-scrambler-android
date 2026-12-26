@@ -217,6 +217,73 @@ class Cube3DGeometryTest {
     slTopLeft.y shouldBeGreaterThan slBottomRight.y
   }
 
+  @Test
+  fun proceduralSeamAoDarkensInternalWallsWhileKeepingExposedCentersBright() {
+    for (mesh in listOf(stickeredMesh, stickerlessMesh, ghostMesh)) {
+      for (v in 0 until mesh.vertexCount) {
+        val ao = mesh.vertices[v * CUBE_3D_FLOATS_PER_VERTEX + 13]
+        ao.isFinite().shouldBeTrue()
+        (ao in 0f..1f).shouldBeTrue()
+      }
+    }
+
+    for (mesh in listOf(stickeredMesh, stickerlessMesh)) {
+      var minInternalAo = 1f
+      var internalAoSum = 0f
+      var internalCount = 0
+      var exteriorAoSum = 0f
+      var exteriorCount = 0
+      var maxAo = 0f
+
+      for (v in 0 until mesh.vertexCount) {
+        val base = v * CUBE_3D_FLOATS_PER_VERTEX
+        val nx = mesh.vertices[base + 3]
+        val ny = mesh.vertices[base + 4]
+        val nz = mesh.vertices[base + 5]
+        val materialId = (mesh.vertices[base + 6] + 0.5f).toInt()
+        val gx = mesh.vertices[base + 10]
+        val gy = mesh.vertices[base + 11]
+        val gz = mesh.vertices[base + 12]
+        val ao = mesh.vertices[base + 13]
+        if (ao > maxAo) maxAo = ao
+
+        if (materialId == 2) {
+          // Inner core uses its own matte material shading and stays unoccluded (ao == 1f).
+          ao shouldBe 1f
+          continue
+        }
+
+        val dotGridNormal = gx * nx + gy * ny + gz * nz
+        val isAxisAligned =
+          (kotlin.math.abs(nx) > 0.99f &&
+            kotlin.math.abs(ny) < 0.01f &&
+            kotlin.math.abs(nz) < 0.01f) ||
+            (kotlin.math.abs(ny) > 0.99f &&
+              kotlin.math.abs(nx) < 0.01f &&
+              kotlin.math.abs(nz) < 0.01f) ||
+            (kotlin.math.abs(nz) > 0.99f &&
+              kotlin.math.abs(nx) < 0.01f &&
+              kotlin.math.abs(ny) < 0.01f)
+        if (!isAxisAligned) continue
+
+        if (dotGridNormal < 0.5f && materialId == 0) {
+          if (ao < minInternalAo) minInternalAo = ao
+          internalAoSum += ao
+          internalCount++
+        } else if (dotGridNormal >= 0.5f) {
+          exteriorAoSum += ao
+          exteriorCount++
+        }
+      }
+
+      internalCount shouldBeGreaterThan 0
+      exteriorCount shouldBeGreaterThan 0
+      maxAo shouldBe (1f plusOrMinus 1e-4f)
+      minInternalAo shouldBeLessThan 0.5f
+      (internalAoSum / internalCount) shouldBeLessThan (exteriorAoSum / exteriorCount)
+    }
+  }
+
   private fun averageStickerPos(mesh: Cube3DMesh, slot: Int): Vec3 {
     var sx = 0f
     var sy = 0f

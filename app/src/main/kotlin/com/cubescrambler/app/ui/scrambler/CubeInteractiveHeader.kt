@@ -105,6 +105,7 @@ internal fun CubeInteractiveHeaderLayout(
   overlayHeader: Boolean,
   modifier: Modifier = Modifier,
   overlayTopPadding: Dp = CUBE_HEADER_OVERLAY_TOP_PADDING,
+  extraAction: (@Composable () -> Unit)? = null,
   content: @Composable () -> Unit,
 ) {
   val headerRow: @Composable (Modifier) -> Unit = { rowModifier ->
@@ -119,16 +120,19 @@ internal fun CubeInteractiveHeaderLayout(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
       )
-      IconButton(
-        onClick = onResetClick,
-        enabled = resetEnabled,
-        modifier = Modifier.size(CUBE_HEADER_RESET_BUTTON_SIZE).testTag(resetTestTag),
-      ) {
-        Icon(
-          imageVector = Icons.Rounded.RestartAlt,
-          contentDescription = resetContentDescription,
-          modifier = Modifier.size(18.dp),
-        )
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        extraAction?.invoke()
+        IconButton(
+          onClick = onResetClick,
+          enabled = resetEnabled,
+          modifier = Modifier.size(CUBE_HEADER_RESET_BUTTON_SIZE).testTag(resetTestTag),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.RestartAlt,
+            contentDescription = resetContentDescription,
+            modifier = Modifier.size(18.dp),
+          )
+        }
       }
     }
   }

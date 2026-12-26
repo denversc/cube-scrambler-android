@@ -44,6 +44,7 @@ class SettingsRepositoryTest {
     settings.scramblerTextScale shouldBe 100
     settings.scramblerCubeScale shouldBe 100
     settings.scramblerCubeViewMode shouldBe ScramblerCubeViewMode.NET
+    settings.scramblerCubeStyle shouldBe ScramblerCubeStyle.STICKERED
     settings.algorithmCubeScale shouldBe 100
     settings.algorithmTextScale shouldBe 100
     settings.algOllEdgesCollapsed.shouldBeFalse()
@@ -72,6 +73,7 @@ class SettingsRepositoryTest {
     repository.setScramblerTextScale(75)
     repository.setScramblerCubeScale(125)
     repository.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
+    repository.setScramblerCubeStyle(ScramblerCubeStyle.GHOST)
     repository.setAlgorithmCubeScale(150)
     repository.setAlgorithmTextScale(175)
     repository.setAlgOllEdgesCollapsed(true)
@@ -95,6 +97,7 @@ class SettingsRepositoryTest {
         scramblerTextScale = 75,
         scramblerCubeScale = 125,
         scramblerCubeViewMode = ScramblerCubeViewMode.SINGLE_FACE,
+        scramblerCubeStyle = ScramblerCubeStyle.GHOST,
         algorithmCubeScale = 150,
         algorithmTextScale = 175,
         algOllEdgesCollapsed = true,
@@ -122,6 +125,15 @@ class SettingsRepositoryTest {
     for (mode in ScramblerCubeViewMode.entries) {
       repository.setScramblerCubeViewMode(mode)
       repository.settings.first().scramblerCubeViewMode shouldBe mode
+    }
+  }
+
+  @Test
+  fun roundTripsAllScramblerCubeStyles() = runTest {
+    val repository = SettingsRepository(createDataStore())
+    for (style in ScramblerCubeStyle.entries) {
+      repository.setScramblerCubeStyle(style)
+      repository.settings.first().scramblerCubeStyle shouldBe style
     }
   }
 
@@ -192,6 +204,7 @@ class SettingsRepositoryTest {
     dataStore.edit { prefs ->
       prefs[SettingsRepository.Keys.THEME_MODE] = "SEPIA"
       prefs[SettingsRepository.Keys.SCRAMBLER_CUBE_VIEW_MODE] = "ISOMETRIC"
+      prefs[SettingsRepository.Keys.SCRAMBLER_CUBE_STYLE] = "HOLOGRAM"
       prefs[SettingsRepository.Keys.TIMER_START_MODE] = "VOICE"
       prefs[SettingsRepository.Keys.TIMER_LAYOUT] = "COMPACT"
       prefs[SettingsRepository.Keys.TIMER_ROTATION] = 45
@@ -202,6 +215,7 @@ class SettingsRepositoryTest {
     val invalid = repository.settings.first()
     invalid.themeMode shouldBe ThemeMode.SYSTEM
     invalid.scramblerCubeViewMode shouldBe ScramblerCubeViewMode.NET
+    invalid.scramblerCubeStyle shouldBe ScramblerCubeStyle.STICKERED
     invalid.timerStartMode shouldBe TimerStartMode.HOLD
     invalid.timerLayout shouldBe TimerLayout.PADS
     invalid.timerRotation shouldBe TimerRotation.DEG_0

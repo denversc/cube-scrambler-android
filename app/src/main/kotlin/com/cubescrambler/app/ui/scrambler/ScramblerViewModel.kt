@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.cubescrambler.app.data.AppSettings
+import com.cubescrambler.app.data.ScramblerCubeStyle
 import com.cubescrambler.app.data.ScramblerCubeViewMode
 import com.cubescrambler.app.data.SettingsRepository
 import com.cubescrambler.cube.CubeState
@@ -31,6 +32,7 @@ data class ScramblerUiState(
   val textScale: Int = AppSettings.DEFAULT_SCALE,
   val cubeScale: Int = AppSettings.DEFAULT_SCALE,
   val cubeViewMode: ScramblerCubeViewMode = ScramblerCubeViewMode.NET,
+  val cubeStyle: ScramblerCubeStyle = ScramblerCubeStyle.STICKERED,
   val generationId: Long = 0L,
 )
 
@@ -70,6 +72,7 @@ class ScramblerViewModel(
               textScale = initial.scramblerTextScale,
               cubeScale = initial.scramblerCubeScale,
               cubeViewMode = initial.scramblerCubeViewMode,
+              cubeStyle = initial.scramblerCubeStyle,
             )
           }
         } else {
@@ -82,6 +85,7 @@ class ScramblerViewModel(
               textScale = initial.scramblerTextScale,
               cubeScale = initial.scramblerCubeScale,
               cubeViewMode = initial.scramblerCubeViewMode,
+              cubeStyle = initial.scramblerCubeStyle,
               generationId = 1L,
             )
           }
@@ -93,6 +97,7 @@ class ScramblerViewModel(
             textScale = initial.scramblerTextScale,
             cubeScale = initial.scramblerCubeScale,
             cubeViewMode = initial.scramblerCubeViewMode,
+            cubeStyle = initial.scramblerCubeStyle,
           )
         }
       }
@@ -131,6 +136,7 @@ class ScramblerViewModel(
               textScale = settings.scramblerTextScale,
               cubeScale = settings.scramblerCubeScale,
               cubeViewMode = settings.scramblerCubeViewMode,
+              cubeStyle = settings.scramblerCubeStyle,
               generationId = current.generationId + 1L,
             )
           } else {
@@ -138,6 +144,7 @@ class ScramblerViewModel(
               textScale = settings.scramblerTextScale,
               cubeScale = settings.scramblerCubeScale,
               cubeViewMode = settings.scramblerCubeViewMode,
+              cubeStyle = settings.scramblerCubeStyle,
             )
           }
         }

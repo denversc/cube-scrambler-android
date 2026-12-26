@@ -10,6 +10,13 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 internal const val CUBE_3D_CAMERA_DISTANCE: Float = 5.0f
+internal const val CUBE_3D_MIN_ZOOM_CAMERA_DISTANCE: Float = 3.2f
+internal const val CUBE_3D_DEFAULT_ZOOM: Float = 1.0f
+internal const val CUBE_3D_MIN_ZOOM: Float = 0.15f
+internal const val CUBE_3D_MAX_ZOOM: Float = 10.0f
+internal const val CUBE_3D_ZOOM_EPSILON: Float = 0.01f
+internal const val CUBE_3D_DEFAULT_YAW_DEGREES: Float = -14f
+internal const val CUBE_3D_DEFAULT_PITCH_DEGREES: Float = 24f
 internal const val CUBE_3D_MIN_PITCH_DEGREES: Float = -90f
 internal const val CUBE_3D_MAX_PITCH_DEGREES: Float = 90f
 internal const val CUBE_3D_ROTATED_EPSILON_DEGREES: Float = 0.5f
@@ -67,7 +74,7 @@ internal data class ProjectedCubeFace(
  * along increasing sticker columns (`0 -> 2`), `v` points along increasing sticker rows (`0 -> 2`),
  * and `normal = v x u` points outward.
  */
-private data class FaceBasis(
+internal data class FaceBasis(
   val face: Face,
   val center: Vec3,
   val u: Vec3,
@@ -75,7 +82,7 @@ private data class FaceBasis(
   val normal: Vec3,
 )
 
-private val CUBE_FACE_BASES: List<FaceBasis> =
+internal val CUBE_FACE_BASES: List<FaceBasis> =
   listOf(
     FaceBasis(
       face = Face.FRONT,
@@ -122,7 +129,7 @@ private val CUBE_FACE_BASES: List<FaceBasis> =
   )
 
 /** Soft viewer-relative upper-front-right directional light for subtle face separation. */
-private val LIGHT_DIRECTION: Vec3 = Vec3(0.22f, 0.48f, 0.85f).normalized()
+internal val LIGHT_DIRECTION: Vec3 = Vec3(0.22f, 0.48f, 0.85f).normalized()
 
 private class OrbitRotation(yawDegrees: Float, pitchDegrees: Float) {
   private val sinYaw: Float
@@ -161,10 +168,18 @@ internal fun normalizeYawDegrees(yawDegrees: Float): Float {
 internal fun clampPitchDegrees(pitchDegrees: Float): Float =
   pitchDegrees.coerceIn(CUBE_3D_MIN_PITCH_DEGREES, CUBE_3D_MAX_PITCH_DEGREES)
 
-/** Returns `true` when the cube is rotated noticeably away from canonical front (`0°, 0°`). */
-internal fun isCube3DRotated(yawDegrees: Float, pitchDegrees: Float): Boolean =
-  abs(normalizeYawDegrees(yawDegrees)) > CUBE_3D_ROTATED_EPSILON_DEGREES ||
-    abs(pitchDegrees) > CUBE_3D_ROTATED_EPSILON_DEGREES
+/**
+ * Returns `true` when the cube is rotated noticeably away from ([homeYawDegrees],
+ * [homePitchDegrees]).
+ */
+internal fun isCube3DRotated(
+  yawDegrees: Float,
+  pitchDegrees: Float,
+  homeYawDegrees: Float = 0f,
+  homePitchDegrees: Float = 0f,
+): Boolean =
+  abs(normalizeYawDegrees(yawDegrees - homeYawDegrees)) > CUBE_3D_ROTATED_EPSILON_DEGREES ||
+    abs(pitchDegrees - homePitchDegrees) > CUBE_3D_ROTATED_EPSILON_DEGREES
 
 /**
  * Computes the perspective focal length so the cube's circumscribed sphere (radius `sqrt(3)`) stays
@@ -180,6 +195,48 @@ internal fun calculateCube3DFocalLength(
   val cornerRadiusSquared = 3f
   val cornerRadius = sqrt(cornerRadiusSquared)
   return usableRadius * sqrt(cameraDistance * cameraDistance - cornerRadiusSquared) / cornerRadius
+}
+
+/** Synchronized OpenGL camera distance and perspective focal length for a given zoom level. */
+internal data class Cube3DCameraParams(
+  val cameraDistance: Float,
+  val focalLengthPx: Float,
+)
+
+/**
+ * Clamps [zoom] to `[CUBE_3D_MIN_ZOOM, CUBE_3D_MAX_ZOOM]`, returning `1.0f` for non-finite input.
+ */
+internal fun clampCube3DZoom(zoom: Float): Float =
+  if (!zoom.isFinite()) CUBE_3D_DEFAULT_ZOOM else zoom.coerceIn(CUBE_3D_MIN_ZOOM, CUBE_3D_MAX_ZOOM)
+
+/** Returns `true` when [zoom] differs noticeably from `1.0f`. */
+internal fun isCube3DZoomed(zoom: Float): Boolean =
+  abs(clampCube3DZoom(zoom) - CUBE_3D_DEFAULT_ZOOM) > CUBE_3D_ZOOM_EPSILON
+
+/**
+ * Computes synchronized camera distance and focal length for [zoom], blending a gentle camera
+ * pull-in (`5.0f` -> `3.2f`) with focal length so close-ups gain natural bevel perspective while
+ * preserving exact magnification `zoom` at the cube center (`z = 0`).
+ */
+internal fun calculateCube3DCameraParams(
+  zoom: Float,
+  canvasSizePx: Float,
+  strokeMarginPx: Float = 0f,
+): Cube3DCameraParams {
+  val safeZoom = clampCube3DZoom(zoom)
+  val baseFocal =
+    calculateCube3DFocalLength(
+      canvasSizePx = canvasSizePx,
+      strokeMarginPx = strokeMarginPx,
+      cameraDistance = CUBE_3D_CAMERA_DISTANCE,
+    )
+  val pullInFraction =
+    ((safeZoom - CUBE_3D_DEFAULT_ZOOM) / (CUBE_3D_MAX_ZOOM - CUBE_3D_DEFAULT_ZOOM)).coerceIn(0f, 1f)
+  val cameraDistance =
+    CUBE_3D_CAMERA_DISTANCE +
+      (CUBE_3D_MIN_ZOOM_CAMERA_DISTANCE - CUBE_3D_CAMERA_DISTANCE) * pullInFraction
+  val focalLengthPx = baseFocal * safeZoom * (cameraDistance / CUBE_3D_CAMERA_DISTANCE)
+  return Cube3DCameraParams(cameraDistance = cameraDistance, focalLengthPx = focalLengthPx)
 }
 
 /**

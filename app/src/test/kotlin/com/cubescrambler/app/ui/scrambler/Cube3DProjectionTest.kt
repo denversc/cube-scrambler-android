@@ -308,4 +308,89 @@ class Cube3DProjectionTest {
       reservedHeaderHeight = 0.dp,
     ) shouldBe 131.dp
   }
+
+  @Test
+  fun clampAndDetectCube3DZoomRespectsBoundsAndNonFiniteValues() {
+    clampCube3DZoom(Float.NaN) shouldBe CUBE_3D_DEFAULT_ZOOM
+    clampCube3DZoom(Float.POSITIVE_INFINITY) shouldBe CUBE_3D_DEFAULT_ZOOM
+    clampCube3DZoom(CUBE_3D_MIN_ZOOM - 0.1f) shouldBe CUBE_3D_MIN_ZOOM
+    clampCube3DZoom(1.0f) shouldBe 1.0f
+    clampCube3DZoom(CUBE_3D_MAX_ZOOM + 5.0f) shouldBe CUBE_3D_MAX_ZOOM
+
+    isCube3DZoomed(1.0f).shouldBeFalse()
+    isCube3DZoomed(1.005f).shouldBeFalse()
+    isCube3DZoomed(1.1f).shouldBeTrue()
+    isCube3DZoomed(0.8f).shouldBeTrue()
+  }
+
+  @Test
+  fun cameraParamsBlendPullInWhilePreservingCenterMagnification() {
+    val size = 300f
+    val base = calculateCube3DCameraParams(zoom = 1.0f, canvasSizePx = size)
+    base.cameraDistance shouldBe (CUBE_3D_CAMERA_DISTANCE plusOrMinus 1e-4f)
+    base.focalLengthPx shouldBe (calculateCube3DFocalLength(size) plusOrMinus 1e-4f)
+
+    val baseCenterScale = base.focalLengthPx / base.cameraDistance
+    val mid = calculateCube3DCameraParams(zoom = 2.5f, canvasSizePx = size)
+    val max = calculateCube3DCameraParams(zoom = CUBE_3D_MAX_ZOOM, canvasSizePx = size)
+    val out = calculateCube3DCameraParams(zoom = CUBE_3D_MIN_ZOOM, canvasSizePx = size)
+
+    // Camera stays at 5.0 when zooming out, and pulls in smoothly from 5.0 -> 3.2 when zooming in.
+    out.cameraDistance shouldBe (CUBE_3D_CAMERA_DISTANCE plusOrMinus 1e-4f)
+    mid.cameraDistance shouldBeLessThan base.cameraDistance
+    max.cameraDistance shouldBe (CUBE_3D_MIN_ZOOM_CAMERA_DISTANCE plusOrMinus 1e-4f)
+    // Always safely outside the cube's circumscribed sphere (sqrt(3) ~ 1.732) plus near plane
+    // (0.5).
+    max.cameraDistance shouldBeGreaterThanOrEqual (kotlin.math.sqrt(3f) + 0.5f)
+
+    // Exact magnification at z = 0 matches zoom factor across the full range.
+    (out.focalLengthPx / out.cameraDistance) shouldBe
+      ((baseCenterScale * CUBE_3D_MIN_ZOOM) plusOrMinus 1e-3f)
+    (mid.focalLengthPx / mid.cameraDistance) shouldBe ((baseCenterScale * 2.5f) plusOrMinus 1e-3f)
+    (max.focalLengthPx / max.cameraDistance) shouldBe
+      ((baseCenterScale * CUBE_3D_MAX_ZOOM) plusOrMinus 1e-3f)
+  }
+
+  @Test
+  fun defaultTiltedPoseRevealsTopPeekAndResetsOrientationAndZoom() {
+    val solved = CubeState.solved()
+    val faces =
+      projectVisibleCubeFaces(
+        cubeState = solved,
+        yawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
+        pitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+        canvasSizePx = 260f,
+      )
+    faces.map { it.face } shouldContainExactlyInAnyOrder listOf(Face.FRONT, Face.UP, Face.RIGHT)
+
+    isCube3DRotated(
+        yawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
+        pitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+        homeYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
+        homePitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+      )
+      .shouldBeFalse()
+    isCube3DRotated(
+        yawDegrees = 0f,
+        pitchDegrees = 0f,
+        homeYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
+        homePitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+      )
+      .shouldBeTrue()
+
+    val state =
+      Cube3DAngleState(
+        initialYawDegrees = 40f,
+        initialPitchDegrees = -20f,
+        defaultYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
+        defaultPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
+        initialZoom = 2.5f,
+        defaultZoom = CUBE_3D_DEFAULT_ZOOM,
+      )
+    state.zoom shouldBe (2.5f plusOrMinus 1e-4f)
+    state.reset()
+    state.yawDegrees shouldBe (CUBE_3D_DEFAULT_YAW_DEGREES plusOrMinus 1e-4f)
+    state.pitchDegrees shouldBe (CUBE_3D_DEFAULT_PITCH_DEGREES plusOrMinus 1e-4f)
+    state.zoom shouldBe (CUBE_3D_DEFAULT_ZOOM plusOrMinus 1e-4f)
+  }
 }

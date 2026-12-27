@@ -121,7 +121,7 @@ import com.cubescrambler.app.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-private const val GITHUB_REPO_URL = "https://github.com/denversc/cube-scrambler"
+private const val GITHUB_REPO_URL = "https://github.com/denversc/cube-scrambler-android"
 private const val WEB_APP_URL = "https://denversc.github.io/cube-scrambler/"
 private const val APACHE_LICENSE_URL = "https://www.apache.org/licenses/LICENSE-2.0"
 private const val HUB_ROUTE = "settings_hub"

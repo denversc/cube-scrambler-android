@@ -479,7 +479,7 @@ class ScramblerAndSettingsUiTest {
 
       composeTestRule.onNodeWithTag(SettingsTestTags.LINK_MENU_COPY).performClick()
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
-        readClipboardText(clipboardManager) == "https://github.com/denversc/cube-scrambler"
+        readClipboardText(clipboardManager) == "https://github.com/denversc/cube-scrambler-android"
       }
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
         runCatching {

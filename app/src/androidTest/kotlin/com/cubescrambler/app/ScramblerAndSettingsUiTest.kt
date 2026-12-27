@@ -222,7 +222,18 @@ class ScramblerAndSettingsUiTest {
         runBlocking { settingsRepository.settings.first().lastScramble == initialMoves }
       }
 
+      val navigateBackCd = activity.getString(R.string.navigate_back)
       composeTestRule.onNodeWithContentDescription(settingsCd).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_SCRAMBLER).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+
+      // Moves scale inside Scrambler subpage: 100% -> 125% -> slider 150% -> 125% -> 100% -> 125%
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_SCRAMBLER).performClick()
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
         runCatching {
             composeTestRule.onNodeWithTag("${movesPrefix}_value").assertIsDisplayed()
@@ -230,8 +241,6 @@ class ScramblerAndSettingsUiTest {
           }
           .getOrDefault(false)
       }
-
-      // Moves scale: 100% -> 125% -> slider 150% -> 125% -> inline reset 100% -> 125%
       composeTestRule.onNodeWithTag("${movesPrefix}_value").performScrollTo()
       waitForText("${movesPrefix}_value", "100%")
       composeTestRule.onNodeWithTag("${movesPrefix}_reset").performScrollTo().assertIsNotEnabled()
@@ -253,8 +262,24 @@ class ScramblerAndSettingsUiTest {
       composeTestRule.onNodeWithTag("${movesPrefix}_reset").assertIsNotEnabled()
       composeTestRule.onNodeWithTag("${movesPrefix}_increase").performScrollTo().performClick()
       waitForText("${movesPrefix}_value", "125%")
+      composeTestRule.onNodeWithContentDescription(navigateBackCd).performClick()
 
-      // Theme -> Dark
+      // Theme -> Dark inside Appearance subpage
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.THEME_DARK).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       composeTestRule.onNodeWithTag(SettingsTestTags.THEME_DARK).performScrollTo().performClick()
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
         runCatching {
@@ -263,11 +288,26 @@ class ScramblerAndSettingsUiTest {
           }
           .getOrDefault(false)
       }
+      composeTestRule.onNodeWithContentDescription(navigateBackCd).performClick()
 
-      // Verify About section displays BuildConfig.VERSION_NAME and GitHub link row
+      // Verify About subpage displays BuildConfig.VERSION_NAME and GitHub link row
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ABOUT).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ABOUT).performClick()
       BuildConfig.VERSION_NAME.shouldNotBeBlank()
       expectedVersionLabel shouldContain "v${BuildConfig.VERSION_NAME}"
-      composeTestRule.onNodeWithText(expectedVersionLabel).performScrollTo().assertIsDisplayed()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithText(expectedVersionLabel).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       composeTestRule
         .onNodeWithTag(SettingsTestTags.GITHUB_LINK_ROW)
         .performScrollTo()
@@ -275,8 +315,26 @@ class ScramblerAndSettingsUiTest {
       composeTestRule
         .onNodeWithText(activity.getString(R.string.settings_about_github_title))
         .assertIsDisplayed()
+      composeTestRule.onNodeWithContentDescription(navigateBackCd).performClick()
 
-      // Reset to Defaults: scale & theme reset while lastScramble is preserved
+      // Reset to Defaults inside Advanced subpage: scale & theme reset while lastScramble is kept
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule
+              .onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON)
+              .assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       composeTestRule
         .onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON)
         .performScrollTo()
@@ -305,10 +363,42 @@ class ScramblerAndSettingsUiTest {
       }
       runBlocking { settingsRepository.settings.first().lastScramble } shouldBe initialMoves
 
+      composeTestRule.onNodeWithContentDescription(navigateBackCd).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_SCRAMBLER).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_SCRAMBLER).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag("${movesPrefix}_value").assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       composeTestRule
         .onNodeWithTag("${movesPrefix}_value")
         .performScrollTo()
         .assertTextEquals("125%")
+      composeTestRule.onNodeWithContentDescription(navigateBackCd).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.THEME_DARK).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       composeTestRule
         .onNodeWithTag(SettingsTestTags.THEME_DARK)
         .performScrollTo()

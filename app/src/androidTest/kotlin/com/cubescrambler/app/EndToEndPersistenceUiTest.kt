@@ -95,18 +95,47 @@ class EndToEndPersistenceUiTest {
       runBlocking { settingsRepository.settings.first().lastScramble == expectedMoves }
     }
 
-    // 2. Open Settings and update theme, scales, and timer options.
+    // 2. Open Settings and update theme, scales, and timer options across subpages.
+    val backCd = activity.getString(R.string.navigate_back)
     composeTestRule
       .onNodeWithContentDescription(activity.getString(R.string.settings))
       .performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertIsDisplayed()
+    }
+    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).performClick()
     waitUntilNode { composeTestRule.onNodeWithTag(SettingsTestTags.THEME_DARK).assertIsDisplayed() }
-
     composeTestRule.onNodeWithTag(SettingsTestTags.THEME_DARK).performScrollTo().performClick()
+    composeTestRule.onNodeWithContentDescription(backCd).performClick()
+
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_SCRAMBLER).assertIsDisplayed()
+    }
+    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_SCRAMBLER).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag("${movesPrefix}_increase").assertIsDisplayed()
+    }
     composeTestRule.onNodeWithTag("${movesPrefix}_increase").performScrollTo().performClick()
     waitUntilNode { composeTestRule.onNodeWithTag("${movesPrefix}_value").assertTextEquals("125%") }
+    composeTestRule.onNodeWithContentDescription(backCd).performClick()
+
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ALGORITHMS).assertIsDisplayed()
+    }
+    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ALGORITHMS).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag("${algCubePrefix}_increase").assertIsDisplayed()
+    }
     composeTestRule.onNodeWithTag("${algCubePrefix}_increase").performScrollTo().performClick()
     waitUntilNode {
       composeTestRule.onNodeWithTag("${algCubePrefix}_value").assertTextEquals("125%")
+    }
+    composeTestRule.onNodeWithContentDescription(backCd).performClick()
+
+    waitUntilNode { composeTestRule.onNodeWithTag(SettingsTestTags.HUB_TIMER).assertIsDisplayed() }
+    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_TIMER).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.TIMER_LAYOUT_MINIMAL).assertIsDisplayed()
     }
     composeTestRule
       .onNodeWithTag(SettingsTestTags.TIMER_LAYOUT_MINIMAL)
@@ -131,9 +160,11 @@ class EndToEndPersistenceUiTest {
         saved.timerDecimals == 2
     }
 
-    composeTestRule
-      .onNodeWithContentDescription(activity.getString(R.string.navigate_back))
-      .performClick()
+    composeTestRule.onNodeWithContentDescription(backCd).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertIsDisplayed()
+    }
+    composeTestRule.onNodeWithContentDescription(backCd).performClick()
     waitForScramblerLoaded()
 
     // 3. Switch to Algorithms and collapse OLL_EDGES.
@@ -202,21 +233,50 @@ class EndToEndPersistenceUiTest {
     val surfaceBounds = unclippedBoundsInRoot(TimerTestTags.MINIMAL_SURFACE)
     surfaceBounds.assertContainedIn(rootBounds, tolerancePx)
 
-    // 8. Verify Settings retains theme, scales, and timer values.
+    // 8. Verify Settings retains theme, scales, and timer values across subpages.
     composeTestRule
       .onNodeWithContentDescription(activity.getString(R.string.settings))
       .performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertIsDisplayed()
+    }
+    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).performClick()
     waitUntilNode {
       composeTestRule
         .onNodeWithTag(SettingsTestTags.THEME_DARK)
         .performScrollTo()
         .assertIsSelected()
     }
+    composeTestRule.onNodeWithContentDescription(backCd).performClick()
+
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_SCRAMBLER).assertIsDisplayed()
+    }
+    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_SCRAMBLER).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag("${movesPrefix}_value").assertIsDisplayed()
+    }
     composeTestRule.onNodeWithTag("${movesPrefix}_value").performScrollTo().assertTextEquals("125%")
+    composeTestRule.onNodeWithContentDescription(backCd).performClick()
+
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ALGORITHMS).assertIsDisplayed()
+    }
+    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ALGORITHMS).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag("${algCubePrefix}_value").assertIsDisplayed()
+    }
     composeTestRule
       .onNodeWithTag("${algCubePrefix}_value")
       .performScrollTo()
       .assertTextEquals("125%")
+    composeTestRule.onNodeWithContentDescription(backCd).performClick()
+
+    waitUntilNode { composeTestRule.onNodeWithTag(SettingsTestTags.HUB_TIMER).assertIsDisplayed() }
+    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_TIMER).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.TIMER_LAYOUT_MINIMAL).assertIsDisplayed()
+    }
     composeTestRule
       .onNodeWithTag(SettingsTestTags.TIMER_LAYOUT_MINIMAL)
       .performScrollTo()
@@ -229,8 +289,16 @@ class EndToEndPersistenceUiTest {
       .onNodeWithTag(SettingsTestTags.timerDecimalsTag(2))
       .performScrollTo()
       .assertIsSelected()
+    composeTestRule.onNodeWithContentDescription(backCd).performClick()
 
-    // 9. Reset to defaults restores defaults while preserving lastScramble.
+    // 9. Reset to defaults inside Advanced subpage restores defaults while keeping lastScramble.
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).assertIsDisplayed()
+    }
+    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON).assertIsDisplayed()
+    }
     composeTestRule
       .onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON)
       .performScrollTo()
@@ -240,9 +308,11 @@ class EndToEndPersistenceUiTest {
       current.copy(lastScramble = null) == AppSettings() && current.lastScramble == expectedMoves
     }
 
-    composeTestRule
-      .onNodeWithContentDescription(activity.getString(R.string.navigate_back))
-      .performClick()
+    composeTestRule.onNodeWithContentDescription(backCd).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertIsDisplayed()
+    }
+    composeTestRule.onNodeWithContentDescription(backCd).performClick()
     waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.LEFT_PAD).assertIsDisplayed()
       composeTestRule.onNodeWithTag(TimerTestTags.DIGITS).assertTextEquals("0.000")

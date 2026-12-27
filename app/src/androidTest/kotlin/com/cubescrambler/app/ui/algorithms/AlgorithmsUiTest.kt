@@ -178,14 +178,23 @@ class AlgorithmsUiTest {
       }
 
       openSettings()
-      composeTestRule
-        .onNodeWithText(activity.getString(R.string.settings_section_algorithms))
-        .performScrollTo()
-        .assertIsDisplayed()
-      composeTestRule
-        .onNodeWithText(activity.getString(R.string.settings_algorithm_cube_scale))
-        .performScrollTo()
-        .assertIsDisplayed()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ALGORITHMS).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ALGORITHMS).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule
+              .onNodeWithText(activity.getString(R.string.settings_algorithm_cube_scale))
+              .assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       composeTestRule
         .onNodeWithText(activity.getString(R.string.settings_algorithm_text_scale))
         .performScrollTo()
@@ -199,6 +208,14 @@ class AlgorithmsUiTest {
           current.algorithmTextScale == AppSettings.MAX_SCALE
       }
 
+      navigateBackFromSettings()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ALGORITHMS).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       navigateBackFromSettings()
       waitUntilTabSelected(AlgorithmsTestTags.TAB_OLL)
       composeTestRule
@@ -232,6 +249,23 @@ class AlgorithmsUiTest {
       }
 
       openSettings()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule
+              .onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON)
+              .assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       composeTestRule
         .onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON)
         .performScrollTo()
@@ -243,14 +277,6 @@ class AlgorithmsUiTest {
           current.algorithmTextScale == AppSettings.DEFAULT_SCALE &&
           !current.algOllEdgesCollapsed
       }
-      composeTestRule
-        .onNodeWithTag("${cubePrefix}_value")
-        .performScrollTo()
-        .assertTextEquals("100%")
-      composeTestRule
-        .onNodeWithTag("${textPrefix}_value")
-        .performScrollTo()
-        .assertTextEquals("100%")
 
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
         runCatching {
@@ -267,6 +293,23 @@ class AlgorithmsUiTest {
           current.algorithmTextScale == AppSettings.MAX_SCALE &&
           current.algOllEdgesCollapsed
       }
+
+      navigateBackFromSettings()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ALGORITHMS).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ALGORITHMS).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag("${cubePrefix}_value").assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       composeTestRule
         .onNodeWithTag("${cubePrefix}_value")
         .performScrollTo()
@@ -281,6 +324,14 @@ class AlgorithmsUiTest {
       restored.algorithmTextScale shouldBe AppSettings.MAX_SCALE
       restored.algOllEdgesCollapsed.shouldBeTrue()
 
+      navigateBackFromSettings()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ALGORITHMS).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       navigateBackFromSettings()
       waitUntilTabSelected(AlgorithmsTestTags.TAB_PLL)
       composeTestRule.onNodeWithTag(AlgorithmsTestTags.TAB_OLL).performClick()

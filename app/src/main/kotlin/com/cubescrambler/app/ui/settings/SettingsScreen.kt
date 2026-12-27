@@ -2,9 +2,17 @@ package com.cubescrambler.app.ui.settings
 
 import android.content.ActivityNotFoundException
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,15 +25,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Monitor
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -41,6 +57,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -58,8 +75,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import com.cubescrambler.app.BuildConfig
 import com.cubescrambler.app.R
 import com.cubescrambler.app.data.AppSettings
@@ -74,8 +96,74 @@ import com.cubescrambler.app.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.collectLatest
 
 private const val GITHUB_REPO_URL = "https://github.com/denversc/cube-scrambler"
+private const val HUB_ROUTE = "settings_hub"
+private const val SLIDE_DURATION_MS = 280
+private const val TITLE_FADE_DURATION_MS = 180
+
+private val HUB_CARD_SHAPE = RoundedCornerShape(16.dp)
+
+internal enum class SettingsSubpage(
+  val route: String,
+  @param:StringRes val titleRes: Int,
+  val icon: ImageVector,
+) {
+  APPEARANCE(
+    route = "settings_appearance",
+    titleRes = R.string.settings_section_appearance,
+    icon = Icons.Rounded.Palette,
+  ),
+  SCRAMBLER(
+    route = "settings_scrambler",
+    titleRes = R.string.settings_section_scrambler,
+    icon = Icons.Rounded.Shuffle,
+  ),
+  ALGORITHMS(
+    route = "settings_algorithms",
+    titleRes = R.string.settings_section_algorithms,
+    icon = Icons.AutoMirrored.Rounded.MenuBook,
+  ),
+  TIMER(
+    route = "settings_timer",
+    titleRes = R.string.settings_section_timer,
+    icon = Icons.Rounded.Timer,
+  ),
+  ADVANCED(
+    route = "settings_advanced",
+    titleRes = R.string.settings_section_advanced,
+    icon = Icons.Rounded.Tune,
+  ),
+  ABOUT(
+    route = "settings_about",
+    titleRes = R.string.settings_section_about,
+    icon = Icons.Rounded.Info,
+  );
+
+  companion object {
+    fun fromRoute(route: String?): SettingsSubpage? = entries.firstOrNull { it.route == route }
+  }
+}
+
+private val PRIMARY_HUB_SUBPAGES: List<SettingsSubpage> =
+  listOf(
+    SettingsSubpage.APPEARANCE,
+    SettingsSubpage.SCRAMBLER,
+    SettingsSubpage.ALGORITHMS,
+    SettingsSubpage.TIMER,
+  )
+
+private val META_HUB_SUBPAGES: List<SettingsSubpage> =
+  listOf(
+    SettingsSubpage.ADVANCED,
+    SettingsSubpage.ABOUT,
+  )
 
 internal object SettingsTestTags {
+  const val HUB_APPEARANCE: String = "settings_hub_appearance"
+  const val HUB_SCRAMBLER: String = "settings_hub_scrambler"
+  const val HUB_ALGORITHMS: String = "settings_hub_algorithms"
+  const val HUB_TIMER: String = "settings_hub_timer"
+  const val HUB_ADVANCED: String = "settings_hub_advanced"
+  const val HUB_ABOUT: String = "settings_hub_about"
   const val THEME_LIGHT: String = "settings_theme_light"
   const val THEME_DARK: String = "settings_theme_dark"
   const val THEME_AUTO: String = "settings_theme_auto"
@@ -103,6 +191,16 @@ internal object SettingsTestTags {
   const val TIMER_HAPTICS_ENABLED: String = "settings_timer_haptics_enabled"
   const val RESET_DEFAULTS_BUTTON: String = "settings_reset_defaults"
   const val GITHUB_LINK_ROW: String = "settings_github_link"
+
+  fun hubRowTag(subpage: SettingsSubpage): String =
+    when (subpage) {
+      SettingsSubpage.APPEARANCE -> HUB_APPEARANCE
+      SettingsSubpage.SCRAMBLER -> HUB_SCRAMBLER
+      SettingsSubpage.ALGORITHMS -> HUB_ALGORITHMS
+      SettingsSubpage.TIMER -> HUB_TIMER
+      SettingsSubpage.ADVANCED -> HUB_ADVANCED
+      SettingsSubpage.ABOUT -> HUB_ABOUT
+    }
 
   fun themeOptionTag(mode: ThemeMode): String =
     when (mode) {
@@ -284,16 +382,39 @@ fun SettingsScreenContent(
   modifier: Modifier = Modifier,
   snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-  val uriHandler = LocalUriHandler.current
-  val layoutDirection = LocalLayoutDirection.current
+  val navController = rememberNavController()
+  val backStackEntry by navController.currentBackStackEntryAsState()
+  val activeSubpage = SettingsSubpage.fromRoute(backStackEntry?.destination?.route)
+  val titleRes = activeSubpage?.titleRes ?: R.string.settings
+  val slideSpec = tween<IntOffset>(SLIDE_DURATION_MS, easing = FastOutSlowInEasing)
+  val fadeSpec = tween<Float>(SLIDE_DURATION_MS, easing = FastOutSlowInEasing)
 
   Scaffold(
     modifier = modifier.fillMaxSize(),
     topBar = {
       TopAppBar(
-        title = { Text(text = stringResource(R.string.settings)) },
+        title = {
+          AnimatedContent(
+            targetState = titleRes,
+            transitionSpec = {
+              fadeIn(tween(TITLE_FADE_DURATION_MS)) togetherWith
+                fadeOut(tween(TITLE_FADE_DURATION_MS))
+            },
+            label = "settings_title",
+          ) { targetTitleRes ->
+            Text(text = stringResource(targetTitleRes))
+          }
+        },
         navigationIcon = {
-          IconButton(onClick = onNavigateBack) {
+          IconButton(
+            onClick = {
+              if (activeSubpage != null) {
+                navController.popBackStack()
+              } else {
+                onNavigateBack()
+              }
+            },
+          ) {
             Icon(
               imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
               contentDescription = stringResource(R.string.navigate_back),
@@ -304,192 +425,378 @@ fun SettingsScreenContent(
     },
     snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
   ) { innerPadding ->
-    Column(
-      modifier =
-        Modifier.fillMaxSize()
-          .padding(
-            top = innerPadding.calculateTopPadding(),
-            start = innerPadding.calculateStartPadding(layoutDirection),
-            end = innerPadding.calculateEndPadding(layoutDirection),
-          )
-          .verticalScroll(rememberScrollState())
-          .padding(
-            start = 16.dp,
-            end = 16.dp,
-            top = 12.dp,
-            bottom = 12.dp + innerPadding.calculateBottomPadding(),
-          ),
-      verticalArrangement = Arrangement.spacedBy(24.dp),
+    NavHost(
+      navController = navController,
+      startDestination = HUB_ROUTE,
+      modifier = Modifier.fillMaxSize(),
+      enterTransition = {
+        slideIntoContainer(SlideDirection.Start, animationSpec = slideSpec) +
+          fadeIn(animationSpec = fadeSpec)
+      },
+      exitTransition = {
+        slideOutOfContainer(
+          SlideDirection.Start,
+          animationSpec = slideSpec,
+          targetOffset = { it / 4 },
+        ) + fadeOut(animationSpec = fadeSpec)
+      },
+      popEnterTransition = {
+        slideIntoContainer(
+          SlideDirection.End,
+          animationSpec = slideSpec,
+          initialOffset = { it / 4 },
+        ) + fadeIn(animationSpec = fadeSpec)
+      },
+      popExitTransition = {
+        slideOutOfContainer(SlideDirection.End, animationSpec = slideSpec) +
+          fadeOut(animationSpec = fadeSpec)
+      },
     ) {
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-          text = stringResource(R.string.settings_section_appearance),
-          style = MaterialTheme.typography.titleSmall,
-          color = MaterialTheme.colorScheme.primary,
+      composable(route = HUB_ROUTE) {
+        SettingsHubPage(
+          innerPadding = innerPadding,
+          onSubpageClick = { subpage ->
+            navController.navigate(subpage.route) { launchSingleTop = true }
+          },
         )
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text(
-            text = stringResource(R.string.settings_theme_label),
-            style = MaterialTheme.typography.bodyLarge,
+      }
+      composable(route = SettingsSubpage.APPEARANCE.route) {
+        AppearanceSettingsPage(
+          settings = settings,
+          innerPadding = innerPadding,
+          onThemeModeSelected = onThemeModeSelected,
+        )
+      }
+      composable(route = SettingsSubpage.SCRAMBLER.route) {
+        ScramblerSettingsPage(
+          settings = settings,
+          innerPadding = innerPadding,
+          onScramblerTextScaleChanged = onScramblerTextScaleChanged,
+          onScramblerCubeViewModeSelected = onScramblerCubeViewModeSelected,
+          onScramblerCubeStyleSelected = onScramblerCubeStyleSelected,
+        )
+      }
+      composable(route = SettingsSubpage.ALGORITHMS.route) {
+        AlgorithmsSettingsPage(
+          settings = settings,
+          innerPadding = innerPadding,
+          onAlgorithmCubeScaleChanged = onAlgorithmCubeScaleChanged,
+          onAlgorithmTextScaleChanged = onAlgorithmTextScaleChanged,
+        )
+      }
+      composable(route = SettingsSubpage.TIMER.route) {
+        TimerSettingsPage(
+          settings = settings,
+          innerPadding = innerPadding,
+          onTimerStartModeSelected = onTimerStartModeSelected,
+          onTimerHoldTimeMillisChanged = onTimerHoldTimeMillisChanged,
+          onTimerLayoutSelected = onTimerLayoutSelected,
+          onTimerRotationSelected = onTimerRotationSelected,
+          onTimerDecimalsSelected = onTimerDecimalsSelected,
+          onTimerHideWhileRunningChanged = onTimerHideWhileRunningChanged,
+          onTimerKeepScreenOnChanged = onTimerKeepScreenOnChanged,
+          onTimerHapticsEnabledChanged = onTimerHapticsEnabledChanged,
+        )
+      }
+      composable(route = SettingsSubpage.ADVANCED.route) {
+        AdvancedSettingsPage(
+          innerPadding = innerPadding,
+          onResetToDefaults = onResetToDefaults,
+        )
+      }
+      composable(route = SettingsSubpage.ABOUT.route) {
+        AboutSettingsPage(innerPadding = innerPadding)
+      }
+    }
+  }
+}
+
+@Composable
+private fun SettingsSubpageColumn(
+  innerPadding: PaddingValues,
+  content: @Composable ColumnScope.() -> Unit,
+) {
+  val layoutDirection = LocalLayoutDirection.current
+  Column(
+    modifier =
+      Modifier.fillMaxSize()
+        .padding(
+          top = innerPadding.calculateTopPadding(),
+          start = innerPadding.calculateStartPadding(layoutDirection),
+          end = innerPadding.calculateEndPadding(layoutDirection),
+        )
+        .verticalScroll(rememberScrollState())
+        .padding(
+          start = 16.dp,
+          end = 16.dp,
+          top = 12.dp,
+          bottom = 16.dp + innerPadding.calculateBottomPadding(),
+        ),
+    verticalArrangement = Arrangement.spacedBy(20.dp),
+    content = content,
+  )
+}
+
+@Composable
+private fun SettingsHubPage(
+  innerPadding: PaddingValues,
+  onSubpageClick: (SettingsSubpage) -> Unit,
+) {
+  SettingsSubpageColumn(innerPadding = innerPadding) {
+    SettingsHubCard(subpages = PRIMARY_HUB_SUBPAGES, onSubpageClick = onSubpageClick)
+    SettingsHubCard(subpages = META_HUB_SUBPAGES, onSubpageClick = onSubpageClick)
+  }
+}
+
+@Composable
+private fun SettingsHubCard(
+  subpages: List<SettingsSubpage>,
+  onSubpageClick: (SettingsSubpage) -> Unit,
+) {
+  Surface(
+    modifier = Modifier.fillMaxWidth(),
+    shape = HUB_CARD_SHAPE,
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
+  ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+      subpages.forEachIndexed { index, subpage ->
+        Row(
+          modifier =
+            Modifier.fillMaxWidth()
+              .heightIn(min = 60.dp)
+              .clickable(role = Role.Button) { onSubpageClick(subpage) }
+              .padding(horizontal = 16.dp, vertical = 14.dp)
+              .testTag(SettingsTestTags.hubRowTag(subpage)),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+          Icon(
+            imageVector = subpage.icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
           )
-          SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            THEME_OPTIONS.forEachIndexed { index, option ->
-              SegmentedButton(
-                shape =
-                  SegmentedButtonDefaults.itemShape(index = index, count = THEME_OPTIONS.size),
-                onClick = { onThemeModeSelected(option.mode) },
-                selected = settings.themeMode == option.mode,
-                icon = {
-                  Icon(
-                    imageVector = option.icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(SegmentedButtonDefaults.IconSize),
-                  )
-                },
-                modifier = Modifier.testTag(SettingsTestTags.themeOptionTag(option.mode)),
-              ) {
-                Text(text = stringResource(option.labelRes), maxLines = 1)
-              }
-            }
+          Text(
+            text = stringResource(subpage.titleRes),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+          )
+          Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        if (index < subpages.lastIndex) {
+          HorizontalDivider(
+            modifier = Modifier.padding(start = 56.dp, end = 16.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun AppearanceSettingsPage(
+  settings: AppSettings,
+  innerPadding: PaddingValues,
+  onThemeModeSelected: (ThemeMode) -> Unit,
+) {
+  SettingsSubpageColumn(innerPadding = innerPadding) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      SettingLabelAndSubtitle(
+        label = stringResource(R.string.settings_theme_label),
+        subtitle = stringResource(R.string.settings_theme_subtitle),
+      )
+      SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        THEME_OPTIONS.forEachIndexed { index, option ->
+          SegmentedButton(
+            shape = SegmentedButtonDefaults.itemShape(index = index, count = THEME_OPTIONS.size),
+            onClick = { onThemeModeSelected(option.mode) },
+            selected = settings.themeMode == option.mode,
+            icon = {
+              Icon(
+                imageVector = option.icon,
+                contentDescription = null,
+                modifier = Modifier.size(SegmentedButtonDefaults.IconSize),
+              )
+            },
+            modifier = Modifier.testTag(SettingsTestTags.themeOptionTag(option.mode)),
+          ) {
+            Text(text = stringResource(option.labelRes), maxLines = 1)
           }
         }
       }
+    }
+  }
+}
 
-      HorizontalDivider()
+@Composable
+private fun ScramblerSettingsPage(
+  settings: AppSettings,
+  innerPadding: PaddingValues,
+  onScramblerTextScaleChanged: (Int) -> Unit,
+  onScramblerCubeViewModeSelected: (ScramblerCubeViewMode) -> Unit,
+  onScramblerCubeStyleSelected: (ScramblerCubeStyle) -> Unit,
+) {
+  SettingsSubpageColumn(innerPadding = innerPadding) {
+    ScaleSettingRow(
+      label = stringResource(R.string.settings_scrambler_moves_label),
+      subtitle = stringResource(R.string.settings_scrambler_moves_subtitle),
+      value = settings.scramblerTextScale,
+      onValueChange = onScramblerTextScaleChanged,
+      testTagPrefix = SettingsTestTags.SCRAMBLER_MOVES_SCALE_PREFIX,
+    )
+    SegmentedSettingRow(
+      label = stringResource(R.string.settings_scrambler_cube_view_label),
+      subtitle = stringResource(R.string.settings_scrambler_cube_view_subtitle),
+      options = ScramblerCubeViewMode.entries,
+      selectedOption = settings.scramblerCubeViewMode,
+      onOptionSelected = onScramblerCubeViewModeSelected,
+      optionLabel = { mode -> stringResource(scramblerCubeViewModeLabelRes(mode)) },
+      optionTestTag = SettingsTestTags::scramblerCubeViewModeTag,
+    )
+    SegmentedSettingRow(
+      label = stringResource(R.string.settings_scrambler_cube_style_label),
+      subtitle = stringResource(R.string.settings_scrambler_cube_style_subtitle),
+      options = ScramblerCubeStyle.entries,
+      selectedOption = settings.scramblerCubeStyle,
+      onOptionSelected = onScramblerCubeStyleSelected,
+      optionLabel = { style -> stringResource(scramblerCubeStyleLabelRes(style)) },
+      optionTestTag = SettingsTestTags::scramblerCubeStyleTag,
+    )
+  }
+}
 
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-          text = stringResource(R.string.settings_section_scrambler),
-          style = MaterialTheme.typography.titleSmall,
-          color = MaterialTheme.colorScheme.primary,
-        )
-        ScaleSettingRow(
-          label = stringResource(R.string.settings_scrambler_moves_label),
-          value = settings.scramblerTextScale,
-          onValueChange = onScramblerTextScaleChanged,
-          testTagPrefix = SettingsTestTags.SCRAMBLER_MOVES_SCALE_PREFIX,
-        )
-        SegmentedSettingRow(
-          label = stringResource(R.string.settings_scrambler_cube_view_label),
-          options = ScramblerCubeViewMode.entries,
-          selectedOption = settings.scramblerCubeViewMode,
-          onOptionSelected = onScramblerCubeViewModeSelected,
-          optionLabel = { mode -> stringResource(scramblerCubeViewModeLabelRes(mode)) },
-          optionTestTag = SettingsTestTags::scramblerCubeViewModeTag,
-        )
-        SegmentedSettingRow(
-          label = stringResource(R.string.settings_scrambler_cube_style_label),
-          options = ScramblerCubeStyle.entries,
-          selectedOption = settings.scramblerCubeStyle,
-          onOptionSelected = onScramblerCubeStyleSelected,
-          optionLabel = { style -> stringResource(scramblerCubeStyleLabelRes(style)) },
-          optionTestTag = SettingsTestTags::scramblerCubeStyleTag,
-        )
-      }
+@Composable
+private fun AlgorithmsSettingsPage(
+  settings: AppSettings,
+  innerPadding: PaddingValues,
+  onAlgorithmCubeScaleChanged: (Int) -> Unit,
+  onAlgorithmTextScaleChanged: (Int) -> Unit,
+) {
+  SettingsSubpageColumn(innerPadding = innerPadding) {
+    ScaleSettingRow(
+      label = stringResource(R.string.settings_algorithm_cube_scale),
+      subtitle = stringResource(R.string.settings_algorithm_cube_scale_subtitle),
+      value = settings.algorithmCubeScale,
+      onValueChange = onAlgorithmCubeScaleChanged,
+      testTagPrefix = SettingsTestTags.ALGORITHM_CUBE_SCALE_PREFIX,
+    )
+    ScaleSettingRow(
+      label = stringResource(R.string.settings_algorithm_text_scale),
+      subtitle = stringResource(R.string.settings_algorithm_text_scale_subtitle),
+      value = settings.algorithmTextScale,
+      onValueChange = onAlgorithmTextScaleChanged,
+      testTagPrefix = SettingsTestTags.ALGORITHM_TEXT_SCALE_PREFIX,
+    )
+  }
+}
 
-      HorizontalDivider()
+@Composable
+private fun TimerSettingsPage(
+  settings: AppSettings,
+  innerPadding: PaddingValues,
+  onTimerStartModeSelected: (TimerStartMode) -> Unit,
+  onTimerHoldTimeMillisChanged: (Int) -> Unit,
+  onTimerLayoutSelected: (TimerLayout) -> Unit,
+  onTimerRotationSelected: (TimerRotation) -> Unit,
+  onTimerDecimalsSelected: (Int) -> Unit,
+  onTimerHideWhileRunningChanged: (Boolean) -> Unit,
+  onTimerKeepScreenOnChanged: (Boolean) -> Unit,
+  onTimerHapticsEnabledChanged: (Boolean) -> Unit,
+) {
+  SettingsSubpageColumn(innerPadding = innerPadding) {
+    SegmentedSettingRow(
+      label = stringResource(R.string.settings_timer_start_mode_label),
+      subtitle = stringResource(R.string.settings_timer_start_mode_subtitle),
+      options = TimerStartMode.entries,
+      selectedOption = settings.timerStartMode,
+      onOptionSelected = onTimerStartModeSelected,
+      optionLabel = { mode -> stringResource(timerStartModeLabelRes(mode)) },
+      optionTestTag = SettingsTestTags::timerStartModeTag,
+    )
+    HoldTimeSettingRow(
+      label = stringResource(R.string.settings_timer_hold_time_label),
+      subtitle = stringResource(R.string.settings_timer_hold_time_subtitle),
+      valueMillis = settings.timerHoldTimeMillis,
+      onValueMillisChange = onTimerHoldTimeMillisChanged,
+      enabled = settings.timerStartMode == TimerStartMode.HOLD,
+      testTagPrefix = SettingsTestTags.TIMER_HOLD_TIME_PREFIX,
+      disabledHelperText = stringResource(R.string.settings_timer_hold_time_disabled_hint),
+    )
+    SegmentedSettingRow(
+      label = stringResource(R.string.settings_timer_layout_label),
+      subtitle = stringResource(R.string.settings_timer_layout_subtitle),
+      options = TimerLayout.entries,
+      selectedOption = settings.timerLayout,
+      onOptionSelected = onTimerLayoutSelected,
+      optionLabel = { layout -> stringResource(timerLayoutLabelRes(layout)) },
+      optionTestTag = SettingsTestTags::timerLayoutTag,
+    )
+    SegmentedSettingRow(
+      label = stringResource(R.string.settings_timer_rotation_label),
+      subtitle = stringResource(R.string.settings_timer_rotation_subtitle),
+      options = TimerRotation.entries,
+      selectedOption = settings.timerRotation,
+      onOptionSelected = onTimerRotationSelected,
+      optionLabel = { rotation ->
+        stringResource(R.string.settings_timer_rotation_degrees, rotation.degrees)
+      },
+      optionTestTag = SettingsTestTags::timerRotationTag,
+      contentPadding = COMPACT_SEGMENTED_CONTENT_PADDING,
+    )
+    SegmentedSettingRow(
+      label = stringResource(R.string.settings_timer_decimals_label),
+      subtitle = stringResource(R.string.settings_timer_decimals_subtitle),
+      options = TIMER_DECIMALS_OPTIONS,
+      selectedOption = settings.timerDecimals,
+      onOptionSelected = onTimerDecimalsSelected,
+      optionLabel = { decimals ->
+        stringResource(R.string.settings_timer_decimals_value, decimals)
+      },
+      optionTestTag = SettingsTestTags::timerDecimalsTag,
+      contentPadding = COMPACT_SEGMENTED_CONTENT_PADDING,
+    )
+    HorizontalDivider()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      SwitchSettingRow(
+        title = stringResource(R.string.settings_timer_hide_while_running_title),
+        subtitle = stringResource(R.string.settings_timer_hide_while_running_subtitle),
+        checked = settings.timerHideWhileRunning,
+        onCheckedChange = onTimerHideWhileRunningChanged,
+        testTag = SettingsTestTags.TIMER_HIDE_WHILE_RUNNING,
+      )
+      SwitchSettingRow(
+        title = stringResource(R.string.settings_timer_keep_screen_on_title),
+        subtitle = stringResource(R.string.settings_timer_keep_screen_on_subtitle),
+        checked = settings.timerKeepScreenOn,
+        onCheckedChange = onTimerKeepScreenOnChanged,
+        testTag = SettingsTestTags.TIMER_KEEP_SCREEN_ON,
+      )
+      SwitchSettingRow(
+        title = stringResource(R.string.settings_timer_haptics_title),
+        subtitle = stringResource(R.string.settings_timer_haptics_subtitle),
+        checked = settings.timerHapticsEnabled,
+        onCheckedChange = onTimerHapticsEnabledChanged,
+        testTag = SettingsTestTags.TIMER_HAPTICS_ENABLED,
+      )
+    }
+  }
+}
 
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-          text = stringResource(R.string.settings_section_algorithms),
-          style = MaterialTheme.typography.titleSmall,
-          color = MaterialTheme.colorScheme.primary,
-        )
-        ScaleSettingRow(
-          label = stringResource(R.string.settings_algorithm_cube_scale),
-          value = settings.algorithmCubeScale,
-          onValueChange = onAlgorithmCubeScaleChanged,
-          testTagPrefix = SettingsTestTags.ALGORITHM_CUBE_SCALE_PREFIX,
-        )
-        ScaleSettingRow(
-          label = stringResource(R.string.settings_algorithm_text_scale),
-          value = settings.algorithmTextScale,
-          onValueChange = onAlgorithmTextScaleChanged,
-          testTagPrefix = SettingsTestTags.ALGORITHM_TEXT_SCALE_PREFIX,
-        )
-      }
-
-      HorizontalDivider()
-
-      Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-          text = stringResource(R.string.settings_section_timer),
-          style = MaterialTheme.typography.titleSmall,
-          color = MaterialTheme.colorScheme.primary,
-        )
-        SegmentedSettingRow(
-          label = stringResource(R.string.settings_timer_start_mode_label),
-          options = TimerStartMode.entries,
-          selectedOption = settings.timerStartMode,
-          onOptionSelected = onTimerStartModeSelected,
-          optionLabel = { mode -> stringResource(timerStartModeLabelRes(mode)) },
-          optionTestTag = SettingsTestTags::timerStartModeTag,
-        )
-        HoldTimeSettingRow(
-          label = stringResource(R.string.settings_timer_hold_time_label),
-          valueMillis = settings.timerHoldTimeMillis,
-          onValueMillisChange = onTimerHoldTimeMillisChanged,
-          enabled = settings.timerStartMode == TimerStartMode.HOLD,
-          testTagPrefix = SettingsTestTags.TIMER_HOLD_TIME_PREFIX,
-          disabledHelperText = stringResource(R.string.settings_timer_hold_time_disabled_hint),
-        )
-        SegmentedSettingRow(
-          label = stringResource(R.string.settings_timer_layout_label),
-          options = TimerLayout.entries,
-          selectedOption = settings.timerLayout,
-          onOptionSelected = onTimerLayoutSelected,
-          optionLabel = { layout -> stringResource(timerLayoutLabelRes(layout)) },
-          optionTestTag = SettingsTestTags::timerLayoutTag,
-        )
-        SegmentedSettingRow(
-          label = stringResource(R.string.settings_timer_rotation_label),
-          options = TimerRotation.entries,
-          selectedOption = settings.timerRotation,
-          onOptionSelected = onTimerRotationSelected,
-          optionLabel = { rotation ->
-            stringResource(R.string.settings_timer_rotation_degrees, rotation.degrees)
-          },
-          optionTestTag = SettingsTestTags::timerRotationTag,
-          contentPadding = COMPACT_SEGMENTED_CONTENT_PADDING,
-        )
-        SegmentedSettingRow(
-          label = stringResource(R.string.settings_timer_decimals_label),
-          options = TIMER_DECIMALS_OPTIONS,
-          selectedOption = settings.timerDecimals,
-          onOptionSelected = onTimerDecimalsSelected,
-          optionLabel = { decimals ->
-            stringResource(R.string.settings_timer_decimals_value, decimals)
-          },
-          optionTestTag = SettingsTestTags::timerDecimalsTag,
-          contentPadding = COMPACT_SEGMENTED_CONTENT_PADDING,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          SwitchSettingRow(
-            title = stringResource(R.string.settings_timer_hide_while_running_title),
-            subtitle = stringResource(R.string.settings_timer_hide_while_running_subtitle),
-            checked = settings.timerHideWhileRunning,
-            onCheckedChange = onTimerHideWhileRunningChanged,
-            testTag = SettingsTestTags.TIMER_HIDE_WHILE_RUNNING,
-          )
-          SwitchSettingRow(
-            title = stringResource(R.string.settings_timer_keep_screen_on_title),
-            subtitle = stringResource(R.string.settings_timer_keep_screen_on_subtitle),
-            checked = settings.timerKeepScreenOn,
-            onCheckedChange = onTimerKeepScreenOnChanged,
-            testTag = SettingsTestTags.TIMER_KEEP_SCREEN_ON,
-          )
-          SwitchSettingRow(
-            title = stringResource(R.string.settings_timer_haptics_title),
-            subtitle = stringResource(R.string.settings_timer_haptics_subtitle),
-            checked = settings.timerHapticsEnabled,
-            onCheckedChange = onTimerHapticsEnabledChanged,
-            testTag = SettingsTestTags.TIMER_HAPTICS_ENABLED,
-          )
-        }
-      }
-
-      HorizontalDivider()
-
+@Composable
+private fun AdvancedSettingsPage(
+  innerPadding: PaddingValues,
+  onResetToDefaults: () -> Unit,
+) {
+  SettingsSubpageColumn(innerPadding = innerPadding) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      SettingLabelAndSubtitle(
+        label = stringResource(R.string.settings_reset_defaults),
+        subtitle = stringResource(R.string.settings_reset_defaults_subtitle),
+      )
       OutlinedButton(
         onClick = onResetToDefaults,
         modifier = Modifier.fillMaxWidth().testTag(SettingsTestTags.RESET_DEFAULTS_BUTTON),
@@ -502,63 +809,76 @@ fun SettingsScreenContent(
         Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
         Text(text = stringResource(R.string.settings_reset_defaults))
       }
+    }
+  }
+}
 
-      HorizontalDivider()
-
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+@Composable
+private fun AboutSettingsPage(innerPadding: PaddingValues) {
+  val uriHandler = LocalUriHandler.current
+  SettingsSubpageColumn(innerPadding = innerPadding) {
+    Text(
+      text = stringResource(R.string.version_label, BuildConfig.VERSION_NAME),
+      style = MaterialTheme.typography.bodyLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Row(
+      modifier =
+        Modifier.fillMaxWidth()
+          .heightIn(min = 48.dp)
+          .clip(MaterialTheme.shapes.small)
+          .clickable(role = Role.Button) {
+            try {
+              uriHandler.openUri(GITHUB_REPO_URL)
+            } catch (_: IllegalArgumentException) {
+              // AndroidUriHandler rethrows ActivityNotFoundException as IllegalArgumentException.
+            } catch (_: ActivityNotFoundException) {
+              // Ignore when no browser or activity is available to handle the URL.
+            }
+          }
+          .padding(vertical = 8.dp)
+          .testTag(SettingsTestTags.GITHUB_LINK_ROW),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Icon(
+        imageVector = Icons.Rounded.Code,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Column(modifier = Modifier.weight(1f)) {
         Text(
-          text = stringResource(R.string.settings_section_about),
-          style = MaterialTheme.typography.titleSmall,
-          color = MaterialTheme.colorScheme.primary,
+          text = stringResource(R.string.settings_about_github_title),
+          style = MaterialTheme.typography.bodyLarge,
         )
         Text(
-          text = stringResource(R.string.version_label, BuildConfig.VERSION_NAME),
-          style = MaterialTheme.typography.bodyLarge,
+          text = stringResource(R.string.settings_about_github_subtitle),
+          style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(
-          modifier =
-            Modifier.fillMaxWidth()
-              .heightIn(min = 48.dp)
-              .clip(MaterialTheme.shapes.small)
-              .clickable(role = Role.Button) {
-                try {
-                  uriHandler.openUri(GITHUB_REPO_URL)
-                } catch (_: IllegalArgumentException) {
-                  // AndroidUriHandler rethrows ActivityNotFoundException as
-                  // IllegalArgumentException.
-                } catch (_: ActivityNotFoundException) {
-                  // Ignore when no browser or activity is available to handle the URL.
-                }
-              }
-              .padding(vertical = 8.dp)
-              .testTag(SettingsTestTags.GITHUB_LINK_ROW),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-          Icon(
-            imageVector = Icons.Rounded.Code,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          Column(modifier = Modifier.weight(1f)) {
-            Text(
-              text = stringResource(R.string.settings_about_github_title),
-              style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-              text = stringResource(R.string.settings_about_github_subtitle),
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-          Icon(
-            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
       }
+      Icon(
+        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  }
+}
+
+@Composable
+private fun SettingLabelAndSubtitle(
+  label: String,
+  subtitle: String? = null,
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Text(text = label, style = MaterialTheme.typography.bodyLarge)
+    if (subtitle != null) {
+      Text(
+        text = subtitle,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
     }
   }
 }
@@ -572,10 +892,11 @@ private fun <T> SegmentedSettingRow(
   optionLabel: @Composable (T) -> String,
   optionTestTag: (T) -> String,
   modifier: Modifier = Modifier,
+  subtitle: String? = null,
   contentPadding: PaddingValues = SegmentedButtonDefaults.ContentPadding,
 ) {
   Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text(text = label, style = MaterialTheme.typography.bodyLarge)
+    SettingLabelAndSubtitle(label = label, subtitle = subtitle)
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
       options.forEachIndexed { index, option ->
         SegmentedButton(

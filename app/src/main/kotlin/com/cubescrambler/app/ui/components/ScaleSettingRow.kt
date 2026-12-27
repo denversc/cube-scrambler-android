@@ -74,6 +74,7 @@ fun ScaleSettingRow(
   onValueChange: (Int) -> Unit,
   testTagPrefix: String,
   modifier: Modifier = Modifier,
+  subtitle: String? = null,
 ) {
   val clampedValue = value.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE)
   val sliderState =
@@ -106,11 +107,16 @@ fun ScaleSettingRow(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-      Text(
-        text = label,
-        style = MaterialTheme.typography.bodyLarge,
-        modifier = Modifier.weight(1f),
-      )
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+        if (subtitle != null) {
+          Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
       Text(
         text = stringResource(R.string.settings_scale_percent, displayValue),
         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),

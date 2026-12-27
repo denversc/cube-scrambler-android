@@ -112,11 +112,13 @@ class TimerUiTest {
     val settingsCd = activity.getString(R.string.settings)
     val undoLabel = activity.getString(R.string.settings_reset_snackbar_undo)
 
+    val backCd = activity.getString(R.string.navigate_back)
     composeTestRule.onNodeWithContentDescription(settingsCd).performClick()
-    composeTestRule
-      .onNodeWithText(activity.getString(R.string.settings_section_timer))
-      .performScrollTo()
-      .assertIsDisplayed()
+    waitUntilNode { composeTestRule.onNodeWithTag(SettingsTestTags.HUB_TIMER).assertIsDisplayed() }
+    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_TIMER).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag("${holdPrefix}_value").assertIsDisplayed()
+    }
 
     composeTestRule.onNodeWithTag("${holdPrefix}_value").performScrollTo().assertTextEquals("0.8s")
     composeTestRule.onNodeWithTag("${holdPrefix}_decrease").performScrollTo().assertIsEnabled()
@@ -197,7 +199,15 @@ class TimerUiTest {
         !saved.timerHapticsEnabled
     }
 
-    // Reset to Defaults restores defaults in DataStore.
+    // Reset to Defaults inside Advanced subpage restores defaults in DataStore.
+    composeTestRule.onNodeWithContentDescription(backCd).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).assertIsDisplayed()
+    }
+    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON).assertIsDisplayed()
+    }
     composeTestRule
       .onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON)
       .performScrollTo()
@@ -702,7 +712,7 @@ class TimerUiTest {
 
     composeTestRule.onNodeWithContentDescription(settingsCd).performClick()
     waitUntilNode {
-      composeTestRule.onNodeWithTag(SettingsTestTags.THEME_AUTO).assertIsDisplayed()
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertIsDisplayed()
       composeTestRule.onNodeWithTag(TimerTestTags.ROOT).assertDoesNotExist()
     }
 
@@ -710,7 +720,7 @@ class TimerUiTest {
     waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.ROOT).assertIsDisplayed()
       composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsDisplayed()
-      composeTestRule.onNodeWithTag(SettingsTestTags.THEME_AUTO).assertDoesNotExist()
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertDoesNotExist()
     }
   }
 

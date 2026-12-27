@@ -99,6 +99,7 @@ fun HoldTimeSettingRow(
   modifier: Modifier = Modifier,
   defaultMillis: Int = AppSettings.DEFAULT_TIMER_HOLD_TIME_MILLIS,
   disabledHelperText: String? = null,
+  subtitle: String? = null,
 ) {
   val clampedValue =
     valueMillis.coerceIn(
@@ -143,6 +144,13 @@ fun HoldTimeSettingRow(
           style = MaterialTheme.typography.bodyLarge,
           color = MaterialTheme.colorScheme.onSurface.copy(alpha = textAlpha),
         )
+        if (subtitle != null) {
+          Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = textAlpha),
+          )
+        }
         if (!enabled && disabledHelperText != null) {
           Text(
             text = disabledHelperText,

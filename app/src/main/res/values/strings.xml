@@ -69,6 +69,8 @@
     <string name="settings_about_github_subtitle">github.com/denversc/cube-scrambler</string>
     <string name="settings_about_web_title">Web Version</string>
     <string name="settings_about_web_subtitle">denversc.github.io/cube-scrambler</string>
+    <string name="settings_about_license_title">License</string>
+    <string name="settings_about_license_subtitle">Apache License, Version 2.0</string>
     <string name="settings_about_link_more_options">More link options</string>
     <string name="settings_about_link_open_with">Open with…</string>
     <string name="settings_about_link_copy">Copy URL</string>

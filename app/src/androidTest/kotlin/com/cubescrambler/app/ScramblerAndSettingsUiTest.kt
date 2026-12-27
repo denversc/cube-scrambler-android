@@ -331,6 +331,16 @@ class ScramblerAndSettingsUiTest {
       composeTestRule
         .onNodeWithText(activity.getString(R.string.settings_about_web_title))
         .assertIsDisplayed()
+      composeTestRule
+        .onNodeWithTag(SettingsTestTags.LICENSE_LINK_ROW)
+        .performScrollTo()
+        .assertIsDisplayed()
+      composeTestRule
+        .onNodeWithText(activity.getString(R.string.settings_about_license_title))
+        .assertIsDisplayed()
+      composeTestRule
+        .onNodeWithText(activity.getString(R.string.settings_about_license_subtitle))
+        .assertIsDisplayed()
       composeTestRule.onNodeWithContentDescription(navigateBackCd).performClick()
 
       // Reset to Defaults inside Advanced subpage: scale & theme reset while lastScramble is kept

@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
@@ -122,6 +123,7 @@ import kotlinx.coroutines.launch
 
 private const val GITHUB_REPO_URL = "https://github.com/denversc/cube-scrambler"
 private const val WEB_APP_URL = "https://denversc.github.io/cube-scrambler/"
+private const val APACHE_LICENSE_URL = "https://www.apache.org/licenses/LICENSE-2.0"
 private const val HUB_ROUTE = "settings_hub"
 private const val SLIDE_DURATION_MS = 280
 private const val TITLE_FADE_DURATION_MS = 180
@@ -222,6 +224,7 @@ internal object SettingsTestTags {
   const val BUILD_TIME_LABEL: String = "settings_build_time_label"
   const val GITHUB_LINK_ROW: String = "settings_github_link"
   const val WEB_LINK_ROW: String = "settings_web_link"
+  const val LICENSE_LINK_ROW: String = "settings_license_link"
   const val LINK_MENU_OPEN_WITH: String = "settings_link_menu_open_with"
   const val LINK_MENU_COPY: String = "settings_link_menu_copy"
   const val LINK_MENU_SHARE: String = "settings_link_menu_share"
@@ -922,6 +925,14 @@ private fun AboutSettingsPage(
         subtitle = stringResource(R.string.settings_about_web_subtitle),
         url = WEB_APP_URL,
         testTag = SettingsTestTags.WEB_LINK_ROW,
+        onLinkCopied = onLinkCopied,
+      )
+      AboutLinkRow(
+        iconPainter = rememberVectorPainter(Icons.Rounded.Gavel),
+        title = stringResource(R.string.settings_about_license_title),
+        subtitle = stringResource(R.string.settings_about_license_subtitle),
+        url = APACHE_LICENSE_URL,
+        testTag = SettingsTestTags.LICENSE_LINK_ROW,
         onLinkCopied = onLinkCopied,
       )
     }

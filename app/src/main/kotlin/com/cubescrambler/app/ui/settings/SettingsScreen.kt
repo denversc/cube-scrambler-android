@@ -1,6 +1,8 @@
 package com.cubescrambler.app.ui.settings
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
@@ -12,6 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +39,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
@@ -43,10 +47,13 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Monitor
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -68,13 +75,21 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -85,6 +100,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -102,6 +118,7 @@ import com.cubescrambler.app.ui.components.HoldTimeSettingRow
 import com.cubescrambler.app.ui.components.ScaleSettingRow
 import com.cubescrambler.app.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 private const val GITHUB_REPO_URL = "https://github.com/denversc/cube-scrambler"
 private const val WEB_APP_URL = "https://denversc.github.io/cube-scrambler/"
@@ -205,6 +222,9 @@ internal object SettingsTestTags {
   const val BUILD_TIME_LABEL: String = "settings_build_time_label"
   const val GITHUB_LINK_ROW: String = "settings_github_link"
   const val WEB_LINK_ROW: String = "settings_web_link"
+  const val LINK_MENU_OPEN_WITH: String = "settings_link_menu_open_with"
+  const val LINK_MENU_COPY: String = "settings_link_menu_copy"
+  const val LINK_MENU_SHARE: String = "settings_link_menu_share"
 
   fun hubRowTag(subpage: SettingsSubpage): String =
     when (subpage) {
@@ -397,6 +417,8 @@ fun SettingsScreenContent(
   snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
   val navController = rememberNavController()
+  val coroutineScope = rememberCoroutineScope()
+  val linkCopiedMessage = stringResource(R.string.settings_about_link_copied)
   val backStackEntry by navController.currentBackStackEntryAsState()
   val activeSubpage = SettingsSubpage.fromRoute(backStackEntry?.destination?.route)
   val titleRes = activeSubpage?.titleRes ?: R.string.settings
@@ -530,7 +552,18 @@ fun SettingsScreenContent(
         )
       }
       composable(route = SettingsSubpage.ABOUT.route) {
-        AboutSettingsPage(innerPadding = innerPadding)
+        AboutSettingsPage(
+          innerPadding = innerPadding,
+          onLinkCopied = {
+            coroutineScope.launch {
+              snackbarHostState.currentSnackbarData?.dismiss()
+              snackbarHostState.showSnackbar(
+                message = linkCopiedMessage,
+                duration = SnackbarDuration.Short,
+              )
+            }
+          },
+        )
       }
     }
   }
@@ -838,7 +871,10 @@ private fun AdvancedSettingsPage(
 }
 
 @Composable
-private fun AboutSettingsPage(innerPadding: PaddingValues) {
+private fun AboutSettingsPage(
+  innerPadding: PaddingValues,
+  onLinkCopied: () -> Unit,
+) {
   SettingsSubpageColumn(innerPadding = innerPadding) {
     Column(
       modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -878,6 +914,7 @@ private fun AboutSettingsPage(innerPadding: PaddingValues) {
         subtitle = stringResource(R.string.settings_about_github_subtitle),
         url = GITHUB_REPO_URL,
         testTag = SettingsTestTags.GITHUB_LINK_ROW,
+        onLinkCopied = onLinkCopied,
       )
       AboutLinkRow(
         iconPainter = rememberVectorPainter(Icons.Rounded.Language),
@@ -885,6 +922,7 @@ private fun AboutSettingsPage(innerPadding: PaddingValues) {
         subtitle = stringResource(R.string.settings_about_web_subtitle),
         url = WEB_APP_URL,
         testTag = SettingsTestTags.WEB_LINK_ROW,
+        onLinkCopied = onLinkCopied,
       )
     }
   }
@@ -897,46 +935,119 @@ private fun AboutLinkRow(
   subtitle: String,
   url: String,
   testTag: String,
+  onLinkCopied: () -> Unit,
 ) {
   val uriHandler = LocalUriHandler.current
-  Row(
-    modifier =
-      Modifier.fillMaxWidth()
-        .heightIn(min = 48.dp)
-        .clip(MaterialTheme.shapes.small)
-        .clickable(role = Role.Button) {
+  val context = LocalContext.current
+  val clipboard = LocalClipboard.current
+  val hapticFeedback = LocalHapticFeedback.current
+  val coroutineScope = rememberCoroutineScope()
+  val longClickLabel = stringResource(R.string.settings_about_link_more_options)
+  val openWithLabel = stringResource(R.string.settings_about_link_open_with)
+  val copyLabel = stringResource(R.string.settings_about_link_copy)
+  val shareLabel = stringResource(R.string.settings_about_link_share)
+  var menuExpanded by remember { mutableStateOf(false) }
+
+  Box(modifier = Modifier.fillMaxWidth()) {
+    Row(
+      modifier =
+        Modifier.fillMaxWidth()
+          .heightIn(min = 48.dp)
+          .clip(MaterialTheme.shapes.small)
+          .combinedClickable(
+            role = Role.Button,
+            onLongClickLabel = longClickLabel,
+            onLongClick = {
+              hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+              menuExpanded = true
+            },
+            onClick = {
+              try {
+                uriHandler.openUri(url)
+              } catch (_: IllegalArgumentException) {
+                // AndroidUriHandler rethrows ActivityNotFoundException as IllegalArgumentException.
+              } catch (_: ActivityNotFoundException) {
+                // Ignore when no browser or activity is available to handle the URL.
+              }
+            },
+          )
+          .padding(vertical = 8.dp)
+          .testTag(testTag),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Icon(
+        painter = iconPainter,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(24.dp),
+      )
+      Column(modifier = Modifier.weight(1f)) {
+        Text(text = title, style = MaterialTheme.typography.bodyLarge)
+        Text(
+          text = subtitle,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      Icon(
+        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+
+    DropdownMenu(
+      expanded = menuExpanded,
+      onDismissRequest = { menuExpanded = false },
+    ) {
+      DropdownMenuItem(
+        text = { Text(text = openWithLabel) },
+        leadingIcon = {
+          Icon(imageVector = Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null)
+        },
+        onClick = {
+          menuExpanded = false
+          val viewIntent = Intent(Intent.ACTION_VIEW, url.toUri())
           try {
-            uriHandler.openUri(url)
-          } catch (_: IllegalArgumentException) {
-            // AndroidUriHandler rethrows ActivityNotFoundException as IllegalArgumentException.
+            context.startActivity(Intent.createChooser(viewIntent, openWithLabel))
           } catch (_: ActivityNotFoundException) {
             // Ignore when no browser or activity is available to handle the URL.
           }
-        }
-        .padding(vertical = 8.dp)
-        .testTag(testTag),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
-    Icon(
-      painter = iconPainter,
-      contentDescription = null,
-      tint = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.size(24.dp),
-    )
-    Column(modifier = Modifier.weight(1f)) {
-      Text(text = title, style = MaterialTheme.typography.bodyLarge)
-      Text(
-        text = subtitle,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        },
+        modifier = Modifier.testTag(SettingsTestTags.LINK_MENU_OPEN_WITH),
+      )
+      DropdownMenuItem(
+        text = { Text(text = copyLabel) },
+        leadingIcon = { Icon(imageVector = Icons.Rounded.ContentCopy, contentDescription = null) },
+        onClick = {
+          menuExpanded = false
+          coroutineScope.launch {
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(title, url)))
+            onLinkCopied()
+          }
+        },
+        modifier = Modifier.testTag(SettingsTestTags.LINK_MENU_COPY),
+      )
+      DropdownMenuItem(
+        text = { Text(text = shareLabel) },
+        leadingIcon = { Icon(imageVector = Icons.Rounded.Share, contentDescription = null) },
+        onClick = {
+          menuExpanded = false
+          val shareIntent =
+            Intent(Intent.ACTION_SEND).apply {
+              type = "text/plain"
+              putExtra(Intent.EXTRA_TEXT, url)
+            }
+          try {
+            context.startActivity(Intent.createChooser(shareIntent, shareLabel))
+          } catch (_: ActivityNotFoundException) {
+            // Ignore when no activity is available to handle sharing.
+          }
+        },
+        modifier = Modifier.testTag(SettingsTestTags.LINK_MENU_SHARE),
       )
     }
-    Icon(
-      imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-      contentDescription = null,
-      tint = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
   }
 }
 

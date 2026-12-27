@@ -69,6 +69,11 @@
     <string name="settings_about_github_subtitle">github.com/denversc/cube-scrambler</string>
     <string name="settings_about_web_title">Web Version</string>
     <string name="settings_about_web_subtitle">denversc.github.io/cube-scrambler</string>
+    <string name="settings_about_link_more_options">More link options</string>
+    <string name="settings_about_link_open_with">Open with…</string>
+    <string name="settings_about_link_copy">Copy URL</string>
+    <string name="settings_about_link_share">Share</string>
+    <string name="settings_about_link_copied">Link copied</string>
     <string name="settings_timer_start_mode_label">Start Mode</string>
     <string name="settings_timer_start_mode_subtitle">Hold waits until ready; Instant starts right away</string>
     <string name="settings_timer_start_mode_hold">Hold</string>

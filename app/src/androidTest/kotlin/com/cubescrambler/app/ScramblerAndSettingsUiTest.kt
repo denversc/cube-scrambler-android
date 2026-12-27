@@ -12,12 +12,14 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.cubescrambler.app.data.AppSettings
 import com.cubescrambler.app.ui.algorithms.AlgorithmsTestTags
@@ -422,6 +424,62 @@ class ScramblerAndSettingsUiTest {
         settingsRepository.resetToDefaults()
         settingsRepository.setLastScramble(null)
       }
+    }
+  }
+
+  @Test
+  fun aboutLinkLongPressShowsMenuAndCopiesUrl() {
+    val activity = composeTestRule.activity
+    val settingsCd = activity.getString(R.string.settings)
+    val copiedMessage = activity.getString(R.string.settings_about_link_copied)
+    val clipboardManager = activity.getSystemService(ClipboardManager::class.java).shouldNotBeNull()
+
+    try {
+      composeTestRule.onNodeWithContentDescription(settingsCd).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ABOUT).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ABOUT).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.GITHUB_LINK_ROW).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+
+      composeTestRule
+        .onNodeWithTag(SettingsTestTags.GITHUB_LINK_ROW)
+        .performScrollTo()
+        .performTouchInput { longClick() }
+
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.LINK_MENU_OPEN_WITH).assertIsDisplayed()
+            composeTestRule.onNodeWithTag(SettingsTestTags.LINK_MENU_COPY).assertIsDisplayed()
+            composeTestRule.onNodeWithTag(SettingsTestTags.LINK_MENU_SHARE).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+
+      composeTestRule.onNodeWithTag(SettingsTestTags.LINK_MENU_COPY).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        readClipboardText(clipboardManager) == "https://github.com/denversc/cube-scrambler"
+      }
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithText(copiedMessage).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+    } finally {
+      composeTestRule.runOnUiThread { clipboardManager.clearPrimaryClip() }
     }
   }
 

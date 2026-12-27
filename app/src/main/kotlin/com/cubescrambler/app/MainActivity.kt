@@ -13,6 +13,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -170,10 +172,17 @@ fun CubeScramblerApp(
 ) {
   val rootNavController = rememberNavController()
 
+  val fadeSpec = tween<Float>(durationMillis = 700)
   NavHost(
     navController = rootNavController,
     startDestination = MAIN_ROUTE,
     modifier = Modifier.fillMaxSize(),
+    enterTransition = { fadeIn(animationSpec = fadeSpec) },
+    exitTransition = { fadeOut(animationSpec = fadeSpec) },
+    popEnterTransition = { fadeIn(animationSpec = fadeSpec) },
+    popExitTransition = { fadeOut(animationSpec = fadeSpec) },
+    predictivePopEnterTransition = { fadeIn(animationSpec = fadeSpec) },
+    predictivePopExitTransition = { fadeOut(animationSpec = fadeSpec) },
   ) {
     composable(route = MAIN_ROUTE) {
       MainTabsScaffold(

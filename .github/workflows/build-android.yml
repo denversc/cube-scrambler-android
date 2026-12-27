@@ -32,6 +32,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 defaults:
   run:
@@ -85,13 +86,27 @@ jobs:
           key: ${{ github.workflow }}-gradle-${{ github.ref_name }}-${{ github.run_id }}
           restore-keys: ${{ github.workflow }}-gradle-
 
+      - name: fetch workflow run build timestamp
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          build_time_iso="$(gh api "repos/${REPO}/actions/runs/${RUN_ID}" --jq .created_at)"
+          if [[ -z "$build_time_iso" || "$build_time_iso" == "null" ]]; then
+            echo "::error::Failed to fetch created_at for workflow run ${RUN_ID}"
+            exit 1
+          fi
+          echo "Using build timestamp: ${build_time_iso}"
+          echo "BUILD_TIME_SOURCE=${build_time_iso}" >> "$GITHUB_ENV"
+
       - name: build apks
         id: build
         env:
           FORBID_DEV: ${{ inputs.forbid-dev }}
           SIGN_WITH_DEBUG: ${{ inputs.sign-with-debug }}
         run: |
-          gradle_args=(./gradlew --no-daemon)
+          gradle_args=(./gradlew --no-daemon "-PcubeScramblerBuildTime=${BUILD_TIME_SOURCE}")
           if [[ "$SIGN_WITH_DEBUG" == "true" ]]; then
             gradle_args+=(--init-script "${PWD}/scripts/sign_release_with_debug.gradle")
           fi

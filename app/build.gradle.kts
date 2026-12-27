@@ -2,6 +2,11 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.util.Locale
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.provider.Property
@@ -15,6 +20,31 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
 }
+
+val buildTimeSourceRaw = providers.gradleProperty("cubeScramblerBuildTime").orElse("0").get().trim()
+val buildTimeInstant: Instant =
+  when {
+    buildTimeSourceRaw.isEmpty() ->
+      throw GradleException(
+        "cubeScramblerBuildTime must not be blank; expected 'now', epoch millis, or ISO-8601 instant",
+      )
+    buildTimeSourceRaw == "now" -> Instant.now()
+    else ->
+      buildTimeSourceRaw.toLongOrNull()?.let(Instant::ofEpochMilli)
+        ?: try {
+          Instant.parse(buildTimeSourceRaw)
+        } catch (e: DateTimeParseException) {
+          throw GradleException(
+            "Invalid cubeScramblerBuildTime '$buildTimeSourceRaw'; expected 'now', " +
+              "a 64-bit signed epoch millisecond integer, or an ISO-8601 instant (e.g. 2026-12-27T06:20:06Z)",
+            e,
+          )
+        }
+  }
+val formattedBuildTimeUtc: String =
+  DateTimeFormatter.ofPattern("MMM d, yyyy HH:mm 'UTC'", Locale.US)
+    .withZone(ZoneOffset.UTC)
+    .format(buildTimeInstant)
 
 android {
   namespace = "com.cubescrambler.app"
@@ -30,7 +60,8 @@ android {
     minSdk = 37
     targetSdk = 37
     versionCode = 2_001_001
-    versionName = "2.1.1-dev20"
+    versionName = "2.1.1-dev21"
+    buildConfigField("String", "BUILD_TIME_UTC", "\"$formattedBuildTimeUtc\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

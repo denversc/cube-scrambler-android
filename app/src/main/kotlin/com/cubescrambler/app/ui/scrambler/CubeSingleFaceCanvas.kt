@@ -6,6 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -731,7 +732,7 @@ private fun calculateSingleFaceGeometry(
       baseTotal
     }
   val maxTotal = minOf(widthBound, heightBound)
-  val effectiveScale = if (baseTotal > maxTotal) maxTotal / baseTotal else 1f
+  val effectiveScale = (maxTotal / baseTotal).coerceAtLeast(0.1f)
 
   val peekThickness = BASE_PEEK_THICKNESS_DP.dp * effectiveScale
   val peekGap = BASE_PEEK_GAP_DP.dp * effectiveScale
@@ -894,6 +895,13 @@ fun CubeSingleFaceCanvas(
   val resetLabel = stringResource(R.string.scrambler_cube_reset_orientation_cd)
   val faceFrameColor = if (isDarkTheme) CubeFrameColors.DarkFrame else CubeFrameColors.LightFrame
 
+  val headerModifier =
+    if (availableHeight != Dp.Unspecified && availableHeight > 0.dp) {
+      modifier.heightIn(min = availableHeight)
+    } else {
+      modifier
+    }
+
   CubeInteractiveHeaderLayout(
     hintText = hintText,
     hintStyle = hintStyle,
@@ -902,8 +910,9 @@ fun CubeSingleFaceCanvas(
     resetTestTag = ScramblerTestTags.CUBE_SINGLE_FACE_RESET,
     onResetClick = ::resetOrientation,
     overlayHeader = overlayHeader,
-    modifier = modifier,
+    modifier = headerModifier,
     overlayTopPadding = 0.dp,
+    hintHeight = hintSize.height,
   ) {
     Box(
       modifier =

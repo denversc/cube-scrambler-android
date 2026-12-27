@@ -51,7 +51,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import com.cubescrambler.app.R
 import com.cubescrambler.app.ui.theme.CubeFrameColors
 import com.cubescrambler.app.ui.theme.CubeStickerColors
@@ -80,7 +79,6 @@ private const val NET_ROWS = 3
 private const val FACE_GRID_SIZE = 3
 
 private val COMPACT_AVAILABLE_WIDTH = 300.dp
-private val WIDE_AVAILABLE_WIDTH = 440.dp
 
 /** Clamps [zoom] to the supported 2D net zoom range, falling back to default for non-finite. */
 internal fun clampCubeNetZoom(zoom: Float): Float =
@@ -247,35 +245,28 @@ private fun calculateGeometry(
   availableWidth: Dp,
   availableHeight: Dp,
 ): CubeNetGeometry {
-  val widthFraction =
-    ((availableWidth - COMPACT_AVAILABLE_WIDTH) / (WIDE_AVAILABLE_WIDTH - COMPACT_AVAILABLE_WIDTH))
-      .coerceIn(0f, 1f)
   val base =
     CubeNetGeometry(
-      stickerSize = lerp(19.dp, 28.dp, widthFraction),
-      stickerGap = lerp(2.dp, 3.dp, widthFraction),
-      facePadding = lerp(3.dp, 4.5.dp, widthFraction),
-      netGap = lerp(5.dp, 7.dp, widthFraction),
-      faceCornerRadius = lerp(6.dp, 8.dp, widthFraction),
-      stickerCornerRadius = lerp(3.dp, 4.dp, widthFraction),
+      stickerSize = 28.dp,
+      stickerGap = 3.dp,
+      facePadding = 4.5.dp,
+      netGap = 7.dp,
+      faceCornerRadius = 8.dp,
+      stickerCornerRadius = 4.dp,
     )
   val widthFit =
-    if (availableWidth > 0.dp && base.totalWidth > availableWidth) {
+    if (availableWidth > 0.dp) {
       availableWidth / base.totalWidth
     } else {
       1f
     }
   val heightFit =
-    if (
-      availableHeight != Dp.Unspecified &&
-        availableHeight > 0.dp &&
-        base.totalHeight > availableHeight
-    ) {
+    if (availableHeight != Dp.Unspecified && availableHeight > 0.dp) {
       availableHeight / base.totalHeight
     } else {
-      1f
+      widthFit
     }
-  val scale = minOf(widthFit, heightFit)
+  val scale = minOf(widthFit, heightFit).coerceAtLeast(0.1f)
   return CubeNetGeometry(
     stickerSize = base.stickerSize * scale,
     stickerGap = base.stickerGap * scale,
@@ -411,8 +402,15 @@ internal fun CubeNetCanvas(
       Color.Transparent
     }
 
+  val viewportHeight =
+    if (availableHeight != Dp.Unspecified && availableHeight > 0.dp) {
+      maxOf(geometry.totalHeight, availableHeight)
+    } else {
+      geometry.totalHeight
+    }
+
   Box(
-    modifier = modifier.fillMaxWidth().height(geometry.totalHeight),
+    modifier = modifier.fillMaxWidth().height(viewportHeight),
   ) {
     Canvas(
       modifier =

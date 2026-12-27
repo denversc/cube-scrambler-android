@@ -444,6 +444,7 @@ internal fun Cube3DCanvas(
     overlayHeader = overlayHeader,
     modifier = modifier,
     overlayTopPadding = overlayTopPadding,
+    hintHeight = hintSize.height,
     extraAction = {
       IconButton(
         onClick = onPlayPauseClick,

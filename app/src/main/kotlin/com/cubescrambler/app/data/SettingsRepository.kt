@@ -107,8 +107,8 @@ class SettingsRepository(
     dataStore.edit { prefs -> prefs[Keys.TIMER_DECIMALS] = clampTimerDecimals(decimals) }
   }
 
-  suspend fun setTimerHideWhileRunning(hide: Boolean) {
-    dataStore.edit { prefs -> prefs[Keys.TIMER_HIDE_WHILE_RUNNING] = hide }
+  suspend fun setTimerShowWhileRunning(show: Boolean) {
+    dataStore.edit { prefs -> prefs[Keys.TIMER_SHOW_WHILE_RUNNING] = show }
   }
 
   suspend fun setTimerKeepScreenOn(keepScreenOn: Boolean) {
@@ -142,7 +142,7 @@ class SettingsRepository(
       prefs.remove(Keys.TIMER_LAYOUT)
       prefs.remove(Keys.TIMER_ROTATION)
       prefs.remove(Keys.TIMER_DECIMALS)
-      prefs.remove(Keys.TIMER_HIDE_WHILE_RUNNING)
+      prefs.remove(Keys.TIMER_SHOW_WHILE_RUNNING)
       prefs.remove(Keys.TIMER_KEEP_SCREEN_ON)
       prefs.remove(Keys.TIMER_HAPTICS_ENABLED)
     }
@@ -170,7 +170,7 @@ class SettingsRepository(
       prefs[Keys.TIMER_LAYOUT] = snapshot.timerLayout.name
       prefs[Keys.TIMER_ROTATION] = snapshot.timerRotation.degrees
       prefs[Keys.TIMER_DECIMALS] = clampTimerDecimals(snapshot.timerDecimals)
-      prefs[Keys.TIMER_HIDE_WHILE_RUNNING] = snapshot.timerHideWhileRunning
+      prefs[Keys.TIMER_SHOW_WHILE_RUNNING] = snapshot.timerShowWhileRunning
       prefs[Keys.TIMER_KEEP_SCREEN_ON] = snapshot.timerKeepScreenOn
       prefs[Keys.TIMER_HAPTICS_ENABLED] = snapshot.timerHapticsEnabled
     }
@@ -220,7 +220,7 @@ class SettingsRepository(
         ),
       timerDecimals =
         clampTimerDecimals(prefs[Keys.TIMER_DECIMALS] ?: AppSettings.DEFAULT_TIMER_DECIMALS),
-      timerHideWhileRunning = prefs[Keys.TIMER_HIDE_WHILE_RUNNING] ?: false,
+      timerShowWhileRunning = prefs[Keys.TIMER_SHOW_WHILE_RUNNING] ?: true,
       timerKeepScreenOn = prefs[Keys.TIMER_KEEP_SCREEN_ON] ?: true,
       timerHapticsEnabled = prefs[Keys.TIMER_HAPTICS_ENABLED] ?: true,
     )
@@ -259,8 +259,8 @@ class SettingsRepository(
     val TIMER_LAYOUT: Preferences.Key<String> = stringPreferencesKey("timer_layout")
     val TIMER_ROTATION: Preferences.Key<Int> = intPreferencesKey("timer_rotation")
     val TIMER_DECIMALS: Preferences.Key<Int> = intPreferencesKey("timer_decimals")
-    val TIMER_HIDE_WHILE_RUNNING: Preferences.Key<Boolean> =
-      booleanPreferencesKey("timer_hide_while_running")
+    val TIMER_SHOW_WHILE_RUNNING: Preferences.Key<Boolean> =
+      booleanPreferencesKey("timer_show_while_running")
     val TIMER_KEEP_SCREEN_ON: Preferences.Key<Boolean> =
       booleanPreferencesKey("timer_keep_screen_on")
     val TIMER_HAPTICS_ENABLED: Preferences.Key<Boolean> =

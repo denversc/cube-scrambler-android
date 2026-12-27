@@ -89,7 +89,7 @@ class TimerViewModelTest {
           timerStartMode = TimerStartMode.INSTANT,
           timerRotation = TimerRotation.DEG_90,
           timerDecimals = 2,
-          timerHideWhileRunning = true,
+          timerShowWhileRunning = false,
           timerKeepScreenOn = false,
           timerHapticsEnabled = false,
         ),
@@ -104,7 +104,7 @@ class TimerViewModelTest {
     state.startMode shouldBe TimerStartMode.INSTANT
     state.rotation shouldBe TimerRotation.DEG_90
     state.decimals shouldBe 2
-    state.hideWhileRunning.shouldBeTrue()
+    state.showWhileRunning.shouldBeFalse()
     state.keepScreenOn.shouldBeFalse()
     state.hapticsEnabled.shouldBeFalse()
     state.isChromeHidden.shouldBeFalse()
@@ -147,14 +147,14 @@ class TimerViewModelTest {
     }
 
   @Test
-  fun runsFullSolveWithFrameTicksHapticsAndHideWhileRunning() =
+  fun runsFullSolveWithFrameTicksHapticsAndShowWhileRunning() =
     runTest(mainDispatcher) {
       val settings =
         MutableStateFlow(
           AppSettings(
             timerHoldTimeMillis = 300,
             timerDecimals = 2,
-            timerHideWhileRunning = true,
+            timerShowWhileRunning = false,
             timerHapticsEnabled = true,
           ),
         )
@@ -186,9 +186,9 @@ class TimerViewModelTest {
       viewModel.displayText.value shouldBe "-.--"
       uiStateEmissions shouldBe emissionsBeforeHiddenTicks
 
-      // Live toggle off hideWhileRunning immediately reveals current clock time without a tick.
+      // Live toggle on showWhileRunning immediately reveals current clock time without a tick.
       clock.advanceMillis(100L)
-      settings.value = settings.value.copy(timerHideWhileRunning = false)
+      settings.value = settings.value.copy(timerShowWhileRunning = true)
       runCurrent()
       viewModel.displayText.value shouldBe "7.75"
 

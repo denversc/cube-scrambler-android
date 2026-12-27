@@ -112,11 +112,13 @@ class TimerUiTest {
     val settingsCd = activity.getString(R.string.settings)
     val undoLabel = activity.getString(R.string.settings_reset_snackbar_undo)
 
+    val backCd = activity.getString(R.string.navigate_back)
     composeTestRule.onNodeWithContentDescription(settingsCd).performClick()
-    composeTestRule
-      .onNodeWithText(activity.getString(R.string.settings_section_timer))
-      .performScrollTo()
-      .assertIsDisplayed()
+    waitUntilNode { composeTestRule.onNodeWithTag(SettingsTestTags.HUB_TIMER).assertIsDisplayed() }
+    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_TIMER).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag("${holdPrefix}_value").assertIsDisplayed()
+    }
 
     composeTestRule.onNodeWithTag("${holdPrefix}_value").performScrollTo().assertTextEquals("0.8s")
     composeTestRule.onNodeWithTag("${holdPrefix}_decrease").performScrollTo().assertIsEnabled()
@@ -124,7 +126,7 @@ class TimerUiTest {
     composeTestRule.onNodeWithTag("${holdPrefix}_preset_300").performScrollTo().assertIsEnabled()
     composeTestRule.onNodeWithTag("${holdPrefix}_reset").performScrollTo().assertIsNotEnabled()
 
-    // Switch to Instant: Hold Time controls disable and helper text appears.
+    // Switch to Instant: Hold Time controls disable.
     composeTestRule
       .onNodeWithTag(SettingsTestTags.TIMER_START_MODE_INSTANT)
       .performScrollTo()
@@ -132,7 +134,6 @@ class TimerUiTest {
     waitUntilNode {
       composeTestRule.onNodeWithTag(SettingsTestTags.TIMER_START_MODE_INSTANT).assertIsSelected()
     }
-    composeTestRule.onNodeWithTag("${holdPrefix}_helper").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("${holdPrefix}_decrease").performScrollTo().assertIsNotEnabled()
     composeTestRule.onNodeWithTag("${holdPrefix}_increase").performScrollTo().assertIsNotEnabled()
     composeTestRule.onNodeWithTag("${holdPrefix}_reset").performScrollTo().assertIsNotEnabled()
@@ -170,9 +171,9 @@ class TimerUiTest {
       .performScrollTo()
       .performClick()
 
-    // Toggle Hide While Running, Keep Screen On, and Haptics.
+    // Toggle Show While Running, Keep Screen On, and Haptics.
     composeTestRule
-      .onNodeWithTag(SettingsTestTags.TIMER_HIDE_WHILE_RUNNING)
+      .onNodeWithTag(SettingsTestTags.TIMER_SHOW_WHILE_RUNNING)
       .performScrollTo()
       .performClick()
     composeTestRule
@@ -192,12 +193,20 @@ class TimerUiTest {
         saved.timerLayout == TimerLayout.MINIMAL &&
         saved.timerRotation == TimerRotation.DEG_90 &&
         saved.timerDecimals == 2 &&
-        saved.timerHideWhileRunning &&
+        !saved.timerShowWhileRunning &&
         !saved.timerKeepScreenOn &&
         !saved.timerHapticsEnabled
     }
 
-    // Reset to Defaults restores defaults in DataStore.
+    // Reset to Defaults inside Advanced subpage restores defaults in DataStore.
+    composeTestRule.onNodeWithContentDescription(backCd).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).assertIsDisplayed()
+    }
+    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).performClick()
+    waitUntilNode {
+      composeTestRule.onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON).assertIsDisplayed()
+    }
     composeTestRule
       .onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON)
       .performScrollTo()
@@ -216,7 +225,7 @@ class TimerUiTest {
         restored.timerLayout == TimerLayout.MINIMAL &&
         restored.timerRotation == TimerRotation.DEG_90 &&
         restored.timerDecimals == 2 &&
-        restored.timerHideWhileRunning &&
+        !restored.timerShowWhileRunning &&
         !restored.timerKeepScreenOn &&
         !restored.timerHapticsEnabled
     }
@@ -622,21 +631,21 @@ class TimerUiTest {
   }
 
   @Test
-  fun hideWhileRunningWithTwoDecimalsMasksDigitsUntilStopped() {
+  fun showWhileRunningOffWithTwoDecimalsMasksDigitsUntilStopped() {
     val runningCd = activity.getString(R.string.timer_status_running)
     val stoppedCd = activity.getString(R.string.timer_status_stopped)
 
     runBlocking {
       settingsRepository.setTimerStartMode(TimerStartMode.INSTANT)
       settingsRepository.setTimerLayout(TimerLayout.MINIMAL)
-      settingsRepository.setTimerHideWhileRunning(true)
+      settingsRepository.setTimerShowWhileRunning(false)
       settingsRepository.setTimerDecimals(2)
     }
     waitUntilCondition {
       val current = appContainer.settings.value
       current.timerStartMode == TimerStartMode.INSTANT &&
         current.timerLayout == TimerLayout.MINIMAL &&
-        current.timerHideWhileRunning &&
+        !current.timerShowWhileRunning &&
         current.timerDecimals == 2
     }
 
@@ -655,7 +664,8 @@ class TimerUiTest {
       }
       waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(runningCd)
-        composeTestRule.onNodeWithTag(TimerTestTags.DIGITS).assertTextEquals("-.--")
+        composeTestRule.onNodeWithTag(TimerTestTags.HIDDEN_STOPWATCH).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(TimerTestTags.DIGITS).assertDoesNotExist()
       }
 
       SystemClock.sleep(150L)
@@ -702,7 +712,7 @@ class TimerUiTest {
 
     composeTestRule.onNodeWithContentDescription(settingsCd).performClick()
     waitUntilNode {
-      composeTestRule.onNodeWithTag(SettingsTestTags.THEME_AUTO).assertIsDisplayed()
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertIsDisplayed()
       composeTestRule.onNodeWithTag(TimerTestTags.ROOT).assertDoesNotExist()
     }
 
@@ -710,7 +720,7 @@ class TimerUiTest {
     waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.ROOT).assertIsDisplayed()
       composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsDisplayed()
-      composeTestRule.onNodeWithTag(SettingsTestTags.THEME_AUTO).assertDoesNotExist()
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertDoesNotExist()
     }
   }
 
@@ -821,7 +831,7 @@ class TimerUiTest {
       timerLayout == TimerLayout.PADS &&
       timerRotation == TimerRotation.DEG_0 &&
       timerDecimals == AppSettings.DEFAULT_TIMER_DECIMALS &&
-      !timerHideWhileRunning &&
+      timerShowWhileRunning &&
       timerKeepScreenOn &&
       timerHapticsEnabled
 

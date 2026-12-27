@@ -55,7 +55,7 @@ class SettingsRepositoryTest {
     settings.timerLayout shouldBe TimerLayout.PADS
     settings.timerRotation shouldBe TimerRotation.DEG_0
     settings.timerDecimals shouldBe 3
-    settings.timerHideWhileRunning.shouldBeFalse()
+    settings.timerShowWhileRunning.shouldBeTrue()
     settings.timerKeepScreenOn.shouldBeTrue()
     settings.timerHapticsEnabled.shouldBeTrue()
   }
@@ -83,7 +83,7 @@ class SettingsRepositoryTest {
     repository.setTimerLayout(TimerLayout.MINIMAL)
     repository.setTimerRotation(TimerRotation.DEG_270)
     repository.setTimerDecimals(1)
-    repository.setTimerHideWhileRunning(true)
+    repository.setTimerShowWhileRunning(false)
     repository.setTimerKeepScreenOn(false)
     repository.setTimerHapticsEnabled(false)
 
@@ -106,7 +106,7 @@ class SettingsRepositoryTest {
         timerLayout = TimerLayout.MINIMAL,
         timerRotation = TimerRotation.DEG_270,
         timerDecimals = 1,
-        timerHideWhileRunning = true,
+        timerShowWhileRunning = false,
         timerKeepScreenOn = false,
         timerHapticsEnabled = false,
       )
@@ -273,7 +273,7 @@ class SettingsRepositoryTest {
         timerLayout = TimerLayout.MINIMAL,
         timerRotation = TimerRotation.DEG_180,
         timerDecimals = 0,
-        timerHideWhileRunning = true,
+        timerShowWhileRunning = false,
         timerKeepScreenOn = false,
         timerHapticsEnabled = false,
       )
@@ -293,7 +293,7 @@ class SettingsRepositoryTest {
     repository.setTimerLayout(TimerLayout.MINIMAL)
     repository.setTimerRotation(TimerRotation.DEG_180)
     repository.setTimerDecimals(0)
-    repository.setTimerHideWhileRunning(true)
+    repository.setTimerShowWhileRunning(false)
     repository.setTimerKeepScreenOn(false)
     repository.setTimerHapticsEnabled(false)
 
@@ -340,7 +340,7 @@ class SettingsRepositoryTest {
         timerLayout = TimerLayout.MINIMAL,
         timerRotation = TimerRotation.DEG_90,
         timerDecimals = 2,
-        timerHideWhileRunning = true,
+        timerShowWhileRunning = false,
         timerKeepScreenOn = false,
         timerHapticsEnabled = false,
       )

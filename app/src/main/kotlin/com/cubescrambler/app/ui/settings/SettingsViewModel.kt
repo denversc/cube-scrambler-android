@@ -123,9 +123,9 @@ class SettingsViewModel(
     }
   }
 
-  fun setTimerHideWhileRunning(hide: Boolean) {
-    enqueueWrite("Failed to persist timer hide-while-running setting") {
-      settingsRepository.setTimerHideWhileRunning(hide)
+  fun setTimerShowWhileRunning(show: Boolean) {
+    enqueueWrite("Failed to persist timer show-while-running setting") {
+      settingsRepository.setTimerShowWhileRunning(show)
     }
   }
 

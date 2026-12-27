@@ -104,16 +104,29 @@ class MainActivityNavigationTest {
             composeTestRule
               .onNodeWithContentDescription(navigateBackDescription)
               .assertIsDisplayed()
-            composeTestRule.onNodeWithTag(SettingsTestTags.THEME_AUTO).assertIsDisplayed()
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertIsDisplayed()
             composeTestRule.onNode(hasText(scramblerTab) and hasClickAction()).assertDoesNotExist()
             true
           }
           .getOrDefault(false)
       }
-      composeTestRule.onNodeWithContentDescription(navigateBackDescription).assertIsDisplayed()
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_SCRAMBLER).assertIsDisplayed()
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ALGORITHMS).assertIsDisplayed()
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_TIMER).assertIsDisplayed()
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).assertIsDisplayed()
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ABOUT).assertIsDisplayed()
       composeTestRule.onNode(hasText(scramblerTab) and hasClickAction()).assertDoesNotExist()
       composeTestRule.onNode(hasText(algorithmsTab) and hasClickAction()).assertDoesNotExist()
       composeTestRule.onNode(hasText(timerTab) and hasClickAction()).assertDoesNotExist()
+
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).performClick()
+      composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.THEME_AUTO).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       waitUntilSelected(SettingsTestTags.THEME_AUTO)
 
       composeTestRule.onNodeWithTag(SettingsTestTags.THEME_DARK).performClick()
@@ -135,6 +148,14 @@ class MainActivityNavigationTest {
       composeTestRule.onNodeWithTag(SettingsTestTags.THEME_LIGHT).assertIsNotSelected()
       runBlocking { settingsRepository.settings.first().themeMode } shouldBe ThemeMode.SYSTEM
 
+      composeTestRule.onNodeWithContentDescription(navigateBackDescription).performClick()
+      composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       composeTestRule.onNodeWithContentDescription(navigateBackDescription).performClick()
       waitForScramblerDisplayed()
       composeTestRule.onNode(hasText(scramblerTab) and hasClickAction()).assertIsDisplayed()

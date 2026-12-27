@@ -12,12 +12,14 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.cubescrambler.app.data.AppSettings
 import com.cubescrambler.app.ui.algorithms.AlgorithmsTestTags
@@ -222,7 +224,18 @@ class ScramblerAndSettingsUiTest {
         runBlocking { settingsRepository.settings.first().lastScramble == initialMoves }
       }
 
+      val navigateBackCd = activity.getString(R.string.navigate_back)
       composeTestRule.onNodeWithContentDescription(settingsCd).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_SCRAMBLER).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+
+      // Moves scale inside Scrambler subpage: 100% -> 125% -> slider 150% -> 125% -> 100% -> 125%
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_SCRAMBLER).performClick()
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
         runCatching {
             composeTestRule.onNodeWithTag("${movesPrefix}_value").assertIsDisplayed()
@@ -230,8 +243,6 @@ class ScramblerAndSettingsUiTest {
           }
           .getOrDefault(false)
       }
-
-      // Moves scale: 100% -> 125% -> slider 150% -> 125% -> inline reset 100% -> 125%
       composeTestRule.onNodeWithTag("${movesPrefix}_value").performScrollTo()
       waitForText("${movesPrefix}_value", "100%")
       composeTestRule.onNodeWithTag("${movesPrefix}_reset").performScrollTo().assertIsNotEnabled()
@@ -253,8 +264,24 @@ class ScramblerAndSettingsUiTest {
       composeTestRule.onNodeWithTag("${movesPrefix}_reset").assertIsNotEnabled()
       composeTestRule.onNodeWithTag("${movesPrefix}_increase").performScrollTo().performClick()
       waitForText("${movesPrefix}_value", "125%")
+      composeTestRule.onNodeWithContentDescription(navigateBackCd).performClick()
 
-      // Theme -> Dark
+      // Theme -> Dark inside Appearance subpage
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.THEME_DARK).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       composeTestRule.onNodeWithTag(SettingsTestTags.THEME_DARK).performScrollTo().performClick()
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
         runCatching {
@@ -263,11 +290,33 @@ class ScramblerAndSettingsUiTest {
           }
           .getOrDefault(false)
       }
+      composeTestRule.onNodeWithContentDescription(navigateBackCd).performClick()
 
-      // Verify About section displays BuildConfig.VERSION_NAME and GitHub link row
+      // Verify About subpage displays version, build time, GitHub link, and Web link
+      val expectedBuildTimeLabel =
+        activity.getString(R.string.build_time_label, BuildConfig.BUILD_TIME_UTC)
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ABOUT).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ABOUT).performClick()
       BuildConfig.VERSION_NAME.shouldNotBeBlank()
+      BuildConfig.BUILD_TIME_UTC.shouldNotBeBlank()
       expectedVersionLabel shouldContain "v${BuildConfig.VERSION_NAME}"
-      composeTestRule.onNodeWithText(expectedVersionLabel).performScrollTo().assertIsDisplayed()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithText(expectedVersionLabel).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule
+        .onNodeWithTag(SettingsTestTags.BUILD_TIME_LABEL)
+        .assertIsDisplayed()
+        .assertTextEquals(expectedBuildTimeLabel)
       composeTestRule
         .onNodeWithTag(SettingsTestTags.GITHUB_LINK_ROW)
         .performScrollTo()
@@ -275,8 +324,43 @@ class ScramblerAndSettingsUiTest {
       composeTestRule
         .onNodeWithText(activity.getString(R.string.settings_about_github_title))
         .assertIsDisplayed()
+      composeTestRule
+        .onNodeWithTag(SettingsTestTags.WEB_LINK_ROW)
+        .performScrollTo()
+        .assertIsDisplayed()
+      composeTestRule
+        .onNodeWithText(activity.getString(R.string.settings_about_web_title))
+        .assertIsDisplayed()
+      composeTestRule
+        .onNodeWithTag(SettingsTestTags.LICENSE_LINK_ROW)
+        .performScrollTo()
+        .assertIsDisplayed()
+      composeTestRule
+        .onNodeWithText(activity.getString(R.string.settings_about_license_title))
+        .assertIsDisplayed()
+      composeTestRule
+        .onNodeWithText(activity.getString(R.string.settings_about_license_subtitle))
+        .assertIsDisplayed()
+      composeTestRule.onNodeWithContentDescription(navigateBackCd).performClick()
 
-      // Reset to Defaults: scale & theme reset while lastScramble is preserved
+      // Reset to Defaults inside Advanced subpage: scale & theme reset while lastScramble is kept
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule
+              .onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON)
+              .assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       composeTestRule
         .onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON)
         .performScrollTo()
@@ -305,10 +389,42 @@ class ScramblerAndSettingsUiTest {
       }
       runBlocking { settingsRepository.settings.first().lastScramble } shouldBe initialMoves
 
+      composeTestRule.onNodeWithContentDescription(navigateBackCd).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_SCRAMBLER).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_SCRAMBLER).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag("${movesPrefix}_value").assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       composeTestRule
         .onNodeWithTag("${movesPrefix}_value")
         .performScrollTo()
         .assertTextEquals("125%")
+      composeTestRule.onNodeWithContentDescription(navigateBackCd).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.THEME_DARK).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
       composeTestRule
         .onNodeWithTag(SettingsTestTags.THEME_DARK)
         .performScrollTo()
@@ -318,6 +434,61 @@ class ScramblerAndSettingsUiTest {
         settingsRepository.resetToDefaults()
         settingsRepository.setLastScramble(null)
       }
+    }
+  }
+
+  @Test
+  fun aboutLinkLongPressShowsMenuAndCopiesUrl() {
+    val activity = composeTestRule.activity
+    val settingsCd = activity.getString(R.string.settings)
+    val copiedMessage = activity.getString(R.string.settings_about_link_copied)
+    val clipboardManager = activity.getSystemService(ClipboardManager::class.java).shouldNotBeNull()
+
+    try {
+      composeTestRule.onNodeWithContentDescription(settingsCd).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ABOUT).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ABOUT).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.GITHUB_LINK_ROW).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+
+      composeTestRule
+        .onNodeWithTag(SettingsTestTags.GITHUB_LINK_ROW)
+        .performScrollTo()
+        .performTouchInput { longClick() }
+
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithTag(SettingsTestTags.LINK_MENU_COPY).assertIsDisplayed()
+            composeTestRule.onNodeWithTag(SettingsTestTags.LINK_MENU_SHARE).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+
+      composeTestRule.onNodeWithTag(SettingsTestTags.LINK_MENU_COPY).performClick()
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        readClipboardText(clipboardManager) == "https://github.com/denversc/cube-scrambler-android"
+      }
+      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+        runCatching {
+            composeTestRule.onNodeWithText(copiedMessage).assertIsDisplayed()
+            true
+          }
+          .getOrDefault(false)
+      }
+    } finally {
+      composeTestRule.runOnUiThread { clipboardManager.clearPrimaryClip() }
     }
   }
 

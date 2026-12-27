@@ -664,7 +664,8 @@ class TimerUiTest {
       }
       waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(runningCd)
-        composeTestRule.onNodeWithTag(TimerTestTags.DIGITS).assertTextEquals("-.--")
+        composeTestRule.onNodeWithTag(TimerTestTags.HIDDEN_STOPWATCH).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(TimerTestTags.DIGITS).assertDoesNotExist()
       }
 
       SystemClock.sleep(150L)

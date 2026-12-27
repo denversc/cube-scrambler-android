@@ -61,7 +61,7 @@ data class AppSettings(
   val timerLayout: TimerLayout = TimerLayout.PADS,
   val timerRotation: TimerRotation = TimerRotation.DEG_0,
   val timerDecimals: Int = DEFAULT_TIMER_DECIMALS,
-  val timerHideWhileRunning: Boolean = false,
+  val timerShowWhileRunning: Boolean = true,
   val timerKeepScreenOn: Boolean = true,
   val timerHapticsEnabled: Boolean = true,
 ) {

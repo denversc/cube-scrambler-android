@@ -32,13 +32,13 @@ data class TimerUiState(
   val startMode: TimerStartMode = TimerStartMode.HOLD,
   val rotation: TimerRotation = TimerRotation.DEG_0,
   val decimals: Int = AppSettings.DEFAULT_TIMER_DECIMALS,
-  val hideWhileRunning: Boolean = false,
+  val showWhileRunning: Boolean = true,
   val keepScreenOn: Boolean = true,
   val hapticsEnabled: Boolean = true,
 ) {
   /** `true` when the active running solve's digits should be masked. */
   val isTimeHidden: Boolean
-    get() = phase == TimerPhase.RUNNING && hideWhileRunning
+    get() = phase == TimerPhase.RUNNING && !showWhileRunning
 
   /** `true` when navigation chrome and the fullscreen exit button should fade out and disable. */
   val isChromeHidden: Boolean
@@ -82,7 +82,8 @@ class TimerViewModel(
     viewModelScope.launch {
       settings.collect { currentSettings ->
         val wasHiddenWhileRunning =
-          stateMachine.snapshot.phase == TimerPhase.RUNNING && appliedSettings.timerHideWhileRunning
+          stateMachine.snapshot.phase == TimerPhase.RUNNING &&
+            !appliedSettings.timerShowWhileRunning
         appliedSettings = currentSettings
         val transition =
           stateMachine.updateConfig(
@@ -93,7 +94,7 @@ class TimerViewModel(
         val effectiveTransition =
           if (
             wasHiddenWhileRunning &&
-              !currentSettings.timerHideWhileRunning &&
+              currentSettings.timerShowWhileRunning &&
               transition.snapshot.phase == TimerPhase.RUNNING
           ) {
             transition.copy(snapshot = stateMachine.onFrameTick().snapshot)
@@ -191,7 +192,7 @@ class TimerViewModel(
     currentSettings: AppSettings,
   ): String {
     val decimals = currentSettings.timerDecimals
-    val isHidden = snapshot.phase == TimerPhase.RUNNING && currentSettings.timerHideWhileRunning
+    val isHidden = snapshot.phase == TimerPhase.RUNNING && !currentSettings.timerShowWhileRunning
     return if (isHidden) {
       TimerFormatter.hiddenPlaceholder(decimals)
     } else {
@@ -215,7 +216,7 @@ class TimerViewModel(
       startMode = currentSettings.timerStartMode,
       rotation = currentSettings.timerRotation,
       decimals = currentSettings.timerDecimals,
-      hideWhileRunning = currentSettings.timerHideWhileRunning,
+      showWhileRunning = currentSettings.timerShowWhileRunning,
       keepScreenOn = currentSettings.timerKeepScreenOn,
       hapticsEnabled = currentSettings.timerHapticsEnabled,
     )

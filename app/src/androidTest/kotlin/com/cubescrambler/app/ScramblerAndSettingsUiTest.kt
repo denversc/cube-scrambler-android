@@ -290,7 +290,9 @@ class ScramblerAndSettingsUiTest {
       }
       composeTestRule.onNodeWithContentDescription(navigateBackCd).performClick()
 
-      // Verify About subpage displays BuildConfig.VERSION_NAME and GitHub link row
+      // Verify About subpage displays version, build time, GitHub link, and Web link
+      val expectedBuildTimeLabel =
+        activity.getString(R.string.build_time_label, BuildConfig.BUILD_TIME_UTC)
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
         runCatching {
             composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ABOUT).assertIsDisplayed()
@@ -300,6 +302,7 @@ class ScramblerAndSettingsUiTest {
       }
       composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ABOUT).performClick()
       BuildConfig.VERSION_NAME.shouldNotBeBlank()
+      BuildConfig.BUILD_TIME_UTC.shouldNotBeBlank()
       expectedVersionLabel shouldContain "v${BuildConfig.VERSION_NAME}"
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
         runCatching {
@@ -309,11 +312,22 @@ class ScramblerAndSettingsUiTest {
           .getOrDefault(false)
       }
       composeTestRule
+        .onNodeWithTag(SettingsTestTags.BUILD_TIME_LABEL)
+        .assertIsDisplayed()
+        .assertTextEquals(expectedBuildTimeLabel)
+      composeTestRule
         .onNodeWithTag(SettingsTestTags.GITHUB_LINK_ROW)
         .performScrollTo()
         .assertIsDisplayed()
       composeTestRule
         .onNodeWithText(activity.getString(R.string.settings_about_github_title))
+        .assertIsDisplayed()
+      composeTestRule
+        .onNodeWithTag(SettingsTestTags.WEB_LINK_ROW)
+        .performScrollTo()
+        .assertIsDisplayed()
+      composeTestRule
+        .onNodeWithText(activity.getString(R.string.settings_about_web_title))
         .assertIsDisplayed()
       composeTestRule.onNodeWithContentDescription(navigateBackCd).performClick()
 

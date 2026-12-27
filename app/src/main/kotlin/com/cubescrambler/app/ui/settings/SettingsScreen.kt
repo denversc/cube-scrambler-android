@@ -9,8 +9,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -32,9 +36,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Monitor
 import androidx.compose.material.icons.rounded.Palette
@@ -68,10 +72,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,11 +104,15 @@ import com.cubescrambler.app.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.collectLatest
 
 private const val GITHUB_REPO_URL = "https://github.com/denversc/cube-scrambler"
+private const val WEB_APP_URL = "https://denversc.github.io/cube-scrambler/"
 private const val HUB_ROUTE = "settings_hub"
 private const val SLIDE_DURATION_MS = 280
 private const val TITLE_FADE_DURATION_MS = 180
 
 private val HUB_CARD_SHAPE = RoundedCornerShape(16.dp)
+private val ABOUT_ICON_SIZE = 72.dp
+private val ABOUT_ICON_FOREGROUND_SIZE = 100.dp
+private val ABOUT_ICON_SHAPE = RoundedCornerShape(18.dp)
 
 internal enum class SettingsSubpage(
   val route: String,
@@ -186,11 +198,13 @@ internal object SettingsTestTags {
   const val TIMER_ROTATION_180: String = "settings_timer_rotation_180"
   const val TIMER_ROTATION_270: String = "settings_timer_rotation_270"
   const val TIMER_DECIMALS_PREFIX: String = "settings_timer_decimals"
-  const val TIMER_HIDE_WHILE_RUNNING: String = "settings_timer_hide_while_running"
+  const val TIMER_SHOW_WHILE_RUNNING: String = "settings_timer_show_while_running"
   const val TIMER_KEEP_SCREEN_ON: String = "settings_timer_keep_screen_on"
   const val TIMER_HAPTICS_ENABLED: String = "settings_timer_haptics_enabled"
   const val RESET_DEFAULTS_BUTTON: String = "settings_reset_defaults"
+  const val BUILD_TIME_LABEL: String = "settings_build_time_label"
   const val GITHUB_LINK_ROW: String = "settings_github_link"
+  const val WEB_LINK_ROW: String = "settings_web_link"
 
   fun hubRowTag(subpage: SettingsSubpage): String =
     when (subpage) {
@@ -349,7 +363,7 @@ fun SettingsScreen(
     onTimerLayoutSelected = viewModel::setTimerLayout,
     onTimerRotationSelected = viewModel::setTimerRotation,
     onTimerDecimalsSelected = viewModel::setTimerDecimals,
-    onTimerHideWhileRunningChanged = viewModel::setTimerHideWhileRunning,
+    onTimerShowWhileRunningChanged = viewModel::setTimerShowWhileRunning,
     onTimerKeepScreenOnChanged = viewModel::setTimerKeepScreenOn,
     onTimerHapticsEnabledChanged = viewModel::setTimerHapticsEnabled,
     onResetToDefaults = viewModel::resetToDefaults,
@@ -374,7 +388,7 @@ fun SettingsScreenContent(
   onTimerLayoutSelected: (TimerLayout) -> Unit,
   onTimerRotationSelected: (TimerRotation) -> Unit,
   onTimerDecimalsSelected: (Int) -> Unit,
-  onTimerHideWhileRunningChanged: (Boolean) -> Unit,
+  onTimerShowWhileRunningChanged: (Boolean) -> Unit,
   onTimerKeepScreenOnChanged: (Boolean) -> Unit,
   onTimerHapticsEnabledChanged: (Boolean) -> Unit,
   onResetToDefaults: () -> Unit,
@@ -451,6 +465,17 @@ fun SettingsScreenContent(
         slideOutOfContainer(SlideDirection.End, animationSpec = slideSpec) +
           fadeOut(animationSpec = fadeSpec)
       },
+      predictivePopEnterTransition = {
+        slideIntoContainer(
+          SlideDirection.End,
+          animationSpec = slideSpec,
+          initialOffset = { it / 4 },
+        ) + fadeIn(animationSpec = fadeSpec)
+      },
+      predictivePopExitTransition = {
+        slideOutOfContainer(SlideDirection.End, animationSpec = slideSpec) +
+          fadeOut(animationSpec = fadeSpec)
+      },
     ) {
       composable(route = HUB_ROUTE) {
         SettingsHubPage(
@@ -493,7 +518,7 @@ fun SettingsScreenContent(
           onTimerLayoutSelected = onTimerLayoutSelected,
           onTimerRotationSelected = onTimerRotationSelected,
           onTimerDecimalsSelected = onTimerDecimalsSelected,
-          onTimerHideWhileRunningChanged = onTimerHideWhileRunningChanged,
+          onTimerShowWhileRunningChanged = onTimerShowWhileRunningChanged,
           onTimerKeepScreenOnChanged = onTimerKeepScreenOnChanged,
           onTimerHapticsEnabledChanged = onTimerHapticsEnabledChanged,
         )
@@ -703,7 +728,7 @@ private fun TimerSettingsPage(
   onTimerLayoutSelected: (TimerLayout) -> Unit,
   onTimerRotationSelected: (TimerRotation) -> Unit,
   onTimerDecimalsSelected: (Int) -> Unit,
-  onTimerHideWhileRunningChanged: (Boolean) -> Unit,
+  onTimerShowWhileRunningChanged: (Boolean) -> Unit,
   onTimerKeepScreenOnChanged: (Boolean) -> Unit,
   onTimerHapticsEnabledChanged: (Boolean) -> Unit,
 ) {
@@ -724,7 +749,6 @@ private fun TimerSettingsPage(
       onValueMillisChange = onTimerHoldTimeMillisChanged,
       enabled = settings.timerStartMode == TimerStartMode.HOLD,
       testTagPrefix = SettingsTestTags.TIMER_HOLD_TIME_PREFIX,
-      disabledHelperText = stringResource(R.string.settings_timer_hold_time_disabled_hint),
     )
     SegmentedSettingRow(
       label = stringResource(R.string.settings_timer_layout_label),
@@ -762,11 +786,11 @@ private fun TimerSettingsPage(
     HorizontalDivider()
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
       SwitchSettingRow(
-        title = stringResource(R.string.settings_timer_hide_while_running_title),
-        subtitle = stringResource(R.string.settings_timer_hide_while_running_subtitle),
-        checked = settings.timerHideWhileRunning,
-        onCheckedChange = onTimerHideWhileRunningChanged,
-        testTag = SettingsTestTags.TIMER_HIDE_WHILE_RUNNING,
+        title = stringResource(R.string.settings_timer_show_while_running_title),
+        subtitle = stringResource(R.string.settings_timer_show_while_running_subtitle),
+        checked = settings.timerShowWhileRunning,
+        onCheckedChange = onTimerShowWhileRunningChanged,
+        testTag = SettingsTestTags.TIMER_SHOW_WHILE_RUNNING,
       )
       SwitchSettingRow(
         title = stringResource(R.string.settings_timer_keep_screen_on_title),
@@ -815,54 +839,104 @@ private fun AdvancedSettingsPage(
 
 @Composable
 private fun AboutSettingsPage(innerPadding: PaddingValues) {
-  val uriHandler = LocalUriHandler.current
   SettingsSubpageColumn(innerPadding = innerPadding) {
-    Text(
-      text = stringResource(R.string.version_label, BuildConfig.VERSION_NAME),
-      style = MaterialTheme.typography.bodyLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Row(
-      modifier =
-        Modifier.fillMaxWidth()
-          .heightIn(min = 48.dp)
-          .clip(MaterialTheme.shapes.small)
-          .clickable(role = Role.Button) {
-            try {
-              uriHandler.openUri(GITHUB_REPO_URL)
-            } catch (_: IllegalArgumentException) {
-              // AndroidUriHandler rethrows ActivityNotFoundException as IllegalArgumentException.
-            } catch (_: ActivityNotFoundException) {
-              // Ignore when no browser or activity is available to handle the URL.
-            }
-          }
-          .padding(vertical = 8.dp)
-          .testTag(SettingsTestTags.GITHUB_LINK_ROW),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      Icon(
-        imageVector = Icons.Rounded.Code,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Column(modifier = Modifier.weight(1f)) {
-        Text(
-          text = stringResource(R.string.settings_about_github_title),
-          style = MaterialTheme.typography.bodyLarge,
-        )
-        Text(
-          text = stringResource(R.string.settings_about_github_subtitle),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
+      Box(
+        modifier =
+          Modifier.size(ABOUT_ICON_SIZE)
+            .clip(ABOUT_ICON_SHAPE)
+            .background(colorResource(R.color.ic_launcher_background)),
+        contentAlignment = Alignment.Center,
+      ) {
+        Image(
+          painter = painterResource(R.mipmap.ic_launcher_foreground),
+          contentDescription = null,
+          modifier = Modifier.requiredSize(ABOUT_ICON_FOREGROUND_SIZE),
         )
       }
-      Icon(
-        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      Spacer(modifier = Modifier.size(6.dp))
+      Text(
+        text = stringResource(R.string.version_label, BuildConfig.VERSION_NAME),
+        style = MaterialTheme.typography.titleMedium,
+      )
+      Text(
+        text = stringResource(R.string.build_time_label, BuildConfig.BUILD_TIME_UTC),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag(SettingsTestTags.BUILD_TIME_LABEL),
       )
     }
+    HorizontalDivider()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      AboutLinkRow(
+        iconPainter = painterResource(R.drawable.ic_github_mark),
+        title = stringResource(R.string.settings_about_github_title),
+        subtitle = stringResource(R.string.settings_about_github_subtitle),
+        url = GITHUB_REPO_URL,
+        testTag = SettingsTestTags.GITHUB_LINK_ROW,
+      )
+      AboutLinkRow(
+        iconPainter = rememberVectorPainter(Icons.Rounded.Language),
+        title = stringResource(R.string.settings_about_web_title),
+        subtitle = stringResource(R.string.settings_about_web_subtitle),
+        url = WEB_APP_URL,
+        testTag = SettingsTestTags.WEB_LINK_ROW,
+      )
+    }
+  }
+}
+
+@Composable
+private fun AboutLinkRow(
+  iconPainter: Painter,
+  title: String,
+  subtitle: String,
+  url: String,
+  testTag: String,
+) {
+  val uriHandler = LocalUriHandler.current
+  Row(
+    modifier =
+      Modifier.fillMaxWidth()
+        .heightIn(min = 48.dp)
+        .clip(MaterialTheme.shapes.small)
+        .clickable(role = Role.Button) {
+          try {
+            uriHandler.openUri(url)
+          } catch (_: IllegalArgumentException) {
+            // AndroidUriHandler rethrows ActivityNotFoundException as IllegalArgumentException.
+          } catch (_: ActivityNotFoundException) {
+            // Ignore when no browser or activity is available to handle the URL.
+          }
+        }
+        .padding(vertical = 8.dp)
+        .testTag(testTag),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Icon(
+      painter = iconPainter,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.size(24.dp),
+    )
+    Column(modifier = Modifier.weight(1f)) {
+      Text(text = title, style = MaterialTheme.typography.bodyLarge)
+      Text(
+        text = subtitle,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    Icon(
+      imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
   }
 }
 

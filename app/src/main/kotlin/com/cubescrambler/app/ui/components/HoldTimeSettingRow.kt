@@ -98,7 +98,6 @@ fun HoldTimeSettingRow(
   testTagPrefix: String,
   modifier: Modifier = Modifier,
   defaultMillis: Int = AppSettings.DEFAULT_TIMER_HOLD_TIME_MILLIS,
-  disabledHelperText: String? = null,
   subtitle: String? = null,
 ) {
   val clampedValue =
@@ -149,14 +148,6 @@ fun HoldTimeSettingRow(
             text = subtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = textAlpha),
-          )
-        }
-        if (!enabled && disabledHelperText != null) {
-          Text(
-            text = disabledHelperText,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("${testTagPrefix}_helper"),
           )
         }
       }

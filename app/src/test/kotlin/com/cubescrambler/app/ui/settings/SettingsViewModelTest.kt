@@ -330,7 +330,7 @@ class SettingsViewModelTest {
           timerLayout = TimerLayout.MINIMAL,
           timerRotation = TimerRotation.DEG_180,
           timerDecimals = 1,
-          timerHideWhileRunning = true,
+          timerShowWhileRunning = false,
           timerKeepScreenOn = false,
           timerHapticsEnabled = false,
         )
@@ -543,7 +543,7 @@ class SettingsViewModelTest {
       viewModel.setTimerLayout(TimerLayout.MINIMAL)
       viewModel.setTimerRotation(TimerRotation.DEG_270)
       viewModel.setTimerDecimals(2)
-      viewModel.setTimerHideWhileRunning(true)
+      viewModel.setTimerShowWhileRunning(false)
       viewModel.setTimerKeepScreenOn(false)
       viewModel.setTimerHapticsEnabled(false)
       advanceUntilIdle()
@@ -554,7 +554,7 @@ class SettingsViewModelTest {
       persisted.timerLayout shouldBe TimerLayout.MINIMAL
       persisted.timerRotation shouldBe TimerRotation.DEG_270
       persisted.timerDecimals shouldBe 2
-      persisted.timerHideWhileRunning shouldBe true
+      persisted.timerShowWhileRunning shouldBe false
       persisted.timerKeepScreenOn shouldBe false
       persisted.timerHapticsEnabled shouldBe false
       viewModel.settings.value shouldBe persisted
@@ -614,7 +614,7 @@ class SettingsViewModelTest {
       viewModel.setTimerLayout(TimerLayout.MINIMAL)
       viewModel.setTimerRotation(TimerRotation.DEG_90)
       viewModel.setTimerDecimals(1)
-      viewModel.setTimerHideWhileRunning(true)
+      viewModel.setTimerShowWhileRunning(false)
       viewModel.setTimerKeepScreenOn(false)
       viewModel.setTimerHapticsEnabled(false)
       advanceUntilIdle()
@@ -634,7 +634,7 @@ class SettingsViewModelTest {
       afterUndo.timerLayout shouldBe TimerLayout.MINIMAL
       afterUndo.timerRotation shouldBe TimerRotation.DEG_90
       afterUndo.timerDecimals shouldBe 1
-      afterUndo.timerHideWhileRunning shouldBe true
+      afterUndo.timerShowWhileRunning shouldBe false
       afterUndo.timerKeepScreenOn shouldBe false
       afterUndo.timerHapticsEnabled shouldBe false
       afterUndo.lastScramble shouldBe scramble
@@ -652,7 +652,7 @@ class SettingsViewModelTest {
       viewModel.setTimerLayout(TimerLayout.MINIMAL)
       viewModel.setTimerRotation(TimerRotation.DEG_180)
       viewModel.setTimerDecimals(2)
-      viewModel.setTimerHideWhileRunning(true)
+      viewModel.setTimerShowWhileRunning(false)
       viewModel.setTimerKeepScreenOn(false)
       viewModel.setTimerHapticsEnabled(false)
       advanceUntilIdle()

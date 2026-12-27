@@ -60,7 +60,7 @@ android {
     minSdk = 37
     targetSdk = 37
     versionCode = 2_001_001
-    versionName = "2.1.1-dev22"
+    versionName = "2.1.1-dev23"
     buildConfigField("String", "BUILD_TIME_UTC", "\"$formattedBuildTimeUtc\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

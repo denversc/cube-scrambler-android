@@ -469,7 +469,6 @@ class ScramblerAndSettingsUiTest {
 
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
         runCatching {
-            composeTestRule.onNodeWithTag(SettingsTestTags.LINK_MENU_OPEN_WITH).assertIsDisplayed()
             composeTestRule.onNodeWithTag(SettingsTestTags.LINK_MENU_COPY).assertIsDisplayed()
             composeTestRule.onNodeWithTag(SettingsTestTags.LINK_MENU_SHARE).assertIsDisplayed()
             true

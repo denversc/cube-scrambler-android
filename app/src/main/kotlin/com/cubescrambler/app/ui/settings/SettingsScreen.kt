@@ -101,7 +101,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -225,7 +224,6 @@ internal object SettingsTestTags {
   const val GITHUB_LINK_ROW: String = "settings_github_link"
   const val WEB_LINK_ROW: String = "settings_web_link"
   const val LICENSE_LINK_ROW: String = "settings_license_link"
-  const val LINK_MENU_OPEN_WITH: String = "settings_link_menu_open_with"
   const val LINK_MENU_COPY: String = "settings_link_menu_copy"
   const val LINK_MENU_SHARE: String = "settings_link_menu_share"
 
@@ -954,7 +952,6 @@ private fun AboutLinkRow(
   val hapticFeedback = LocalHapticFeedback.current
   val coroutineScope = rememberCoroutineScope()
   val longClickLabel = stringResource(R.string.settings_about_link_more_options)
-  val openWithLabel = stringResource(R.string.settings_about_link_open_with)
   val copyLabel = stringResource(R.string.settings_about_link_copy)
   val shareLabel = stringResource(R.string.settings_about_link_share)
   var menuExpanded by remember { mutableStateOf(false) }
@@ -1012,22 +1009,6 @@ private fun AboutLinkRow(
       expanded = menuExpanded,
       onDismissRequest = { menuExpanded = false },
     ) {
-      DropdownMenuItem(
-        text = { Text(text = openWithLabel) },
-        leadingIcon = {
-          Icon(imageVector = Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null)
-        },
-        onClick = {
-          menuExpanded = false
-          val viewIntent = Intent(Intent.ACTION_VIEW, url.toUri())
-          try {
-            context.startActivity(Intent.createChooser(viewIntent, openWithLabel))
-          } catch (_: ActivityNotFoundException) {
-            // Ignore when no browser or activity is available to handle the URL.
-          }
-        },
-        modifier = Modifier.testTag(SettingsTestTags.LINK_MENU_OPEN_WITH),
-      )
       DropdownMenuItem(
         text = { Text(text = copyLabel) },
         leadingIcon = { Icon(imageVector = Icons.Rounded.ContentCopy, contentDescription = null) },

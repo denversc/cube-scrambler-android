@@ -72,7 +72,6 @@
     <string name="settings_about_license_title">License</string>
     <string name="settings_about_license_subtitle">Apache License, Version 2.0</string>
     <string name="settings_about_link_more_options">More link options</string>
-    <string name="settings_about_link_open_with">Open URL</string>
     <string name="settings_about_link_copy">Copy URL</string>
     <string name="settings_about_link_share">Share URL</string>
     <string name="settings_about_link_copied">Link copied</string>

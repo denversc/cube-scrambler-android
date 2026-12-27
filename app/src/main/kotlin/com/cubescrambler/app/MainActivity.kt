@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
   }
 }
 
+private const val MAIN_ROUTE = "main"
 private const val SETTINGS_ROUTE = "settings"
 
 internal enum class AppDestination(
@@ -159,7 +160,6 @@ internal enum class AppDestination(
   ),
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CubeScramblerApp(
   settingsViewModelFactory: ViewModelProvider.Factory,
@@ -168,11 +168,45 @@ fun CubeScramblerApp(
   timerViewModelFactory: ViewModelProvider.Factory,
   isDarkTheme: Boolean,
 ) {
-  val navController = rememberNavController()
-  val navBackStackEntry by navController.currentBackStackEntryAsState()
+  val rootNavController = rememberNavController()
+
+  NavHost(
+    navController = rootNavController,
+    startDestination = MAIN_ROUTE,
+    modifier = Modifier.fillMaxSize(),
+  ) {
+    composable(route = MAIN_ROUTE) {
+      MainTabsScaffold(
+        scramblerViewModelFactory = scramblerViewModelFactory,
+        algorithmsViewModelFactory = algorithmsViewModelFactory,
+        timerViewModelFactory = timerViewModelFactory,
+        isDarkTheme = isDarkTheme,
+        onOpenSettings = { rootNavController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } },
+      )
+    }
+    composable(route = SETTINGS_ROUTE) {
+      val settingsViewModel: SettingsViewModel = viewModel(factory = settingsViewModelFactory)
+      SettingsScreen(
+        viewModel = settingsViewModel,
+        onNavigateBack = { rootNavController.popBackStack() },
+      )
+    }
+  }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainTabsScaffold(
+  scramblerViewModelFactory: ViewModelProvider.Factory,
+  algorithmsViewModelFactory: ViewModelProvider.Factory,
+  timerViewModelFactory: ViewModelProvider.Factory,
+  isDarkTheme: Boolean,
+  onOpenSettings: () -> Unit,
+) {
+  val tabNavController = rememberNavController()
+  val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
   val currentDestination = navBackStackEntry?.destination
   val currentRoute = currentDestination?.route
-  val isSettingsScreen = currentRoute == SETTINGS_ROUTE
   val isScramblerScreen = currentRoute == AppDestination.Scrambler.route
   val isTimerScreen = currentRoute == AppDestination.Timer.route
 
@@ -234,14 +268,13 @@ fun CubeScramblerApp(
 
   val hideChromeSemantics =
     if (hideChromeInPlace) Modifier.semantics { hideFromAccessibility() } else Modifier
-  val hideBars = isSettingsScreen || isTimerFullscreen
 
   Scaffold(
     modifier = Modifier.fillMaxSize(),
     contentWindowInsets =
-      if (hideBars) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+      if (isTimerFullscreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
     topBar = {
-      if (!hideBars) {
+      if (!isTimerFullscreen) {
         Box(modifier = chromeModifier) {
           TopAppBar(
             title = {
@@ -289,7 +322,7 @@ fun CubeScramblerApp(
                 }
               }
               IconButton(
-                onClick = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } },
+                onClick = onOpenSettings,
                 enabled = !hideChromeInPlace,
                 modifier = hideChromeSemantics,
               ) {
@@ -304,7 +337,7 @@ fun CubeScramblerApp(
       }
     },
     bottomBar = {
-      if (!hideBars) {
+      if (!isTimerFullscreen) {
         Box(modifier = chromeModifier) {
           NavigationBar {
             AppDestination.entries.forEach { destination ->
@@ -316,8 +349,8 @@ fun CubeScramblerApp(
                 enabled = !hideChromeInPlace,
                 modifier = hideChromeSemantics,
                 onClick = {
-                  navController.navigate(destination.route) {
-                    popUpTo(navController.graph.findStartDestination().id) {
+                  tabNavController.navigate(destination.route) {
+                    popUpTo(tabNavController.graph.findStartDestination().id) {
                       saveState = true
                     }
                     launchSingleTop = true
@@ -334,7 +367,7 @@ fun CubeScramblerApp(
     },
   ) { innerPadding ->
     NavHost(
-      navController = navController,
+      navController = tabNavController,
       startDestination = AppDestination.Scrambler.route,
       modifier = Modifier.fillMaxSize(),
     ) {
@@ -371,13 +404,6 @@ fun CubeScramblerApp(
             } else {
               Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
             },
-        )
-      }
-      composable(route = SETTINGS_ROUTE) {
-        val settingsViewModel: SettingsViewModel = viewModel(factory = settingsViewModelFactory)
-        SettingsScreen(
-          viewModel = settingsViewModel,
-          onNavigateBack = { navController.popBackStack() },
         )
       }
     }

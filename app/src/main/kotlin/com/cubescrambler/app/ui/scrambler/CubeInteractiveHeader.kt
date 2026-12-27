@@ -2,7 +2,6 @@ package com.cubescrambler.app.ui.scrambler
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -105,6 +104,7 @@ internal fun CubeInteractiveHeaderLayout(
   overlayHeader: Boolean,
   modifier: Modifier = Modifier,
   overlayTopPadding: Dp = CUBE_HEADER_OVERLAY_TOP_PADDING,
+  hintHeight: Dp = 0.dp,
   extraAction: (@Composable () -> Unit)? = null,
   content: @Composable () -> Unit,
 ) {
@@ -143,13 +143,16 @@ internal fun CubeInteractiveHeaderLayout(
       headerRow(Modifier.align(Alignment.TopCenter).padding(top = overlayTopPadding))
     }
   } else {
-    Column(
-      modifier = modifier.fillMaxWidth(),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(CUBE_HEADER_STACKED_GAP),
-    ) {
-      headerRow(Modifier.padding(top = overlayTopPadding))
-      content()
+    val stackedTopPadding =
+      overlayTopPadding + maxOf(CUBE_HEADER_RESET_BUTTON_SIZE, hintHeight) + CUBE_HEADER_STACKED_GAP
+    Box(modifier = modifier.fillMaxWidth()) {
+      headerRow(Modifier.align(Alignment.TopCenter).padding(top = overlayTopPadding))
+      Box(
+        modifier = Modifier.fillMaxWidth().padding(top = stackedTopPadding).align(Alignment.Center),
+        contentAlignment = Alignment.Center,
+      ) {
+        content()
+      }
     }
   }
 }

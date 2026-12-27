@@ -210,14 +210,12 @@ class SettingsViewModelTest {
 
       viewModel.setThemeMode(ThemeMode.DARK)
       viewModel.setScramblerTextScale(150)
-      viewModel.setScramblerCubeScale(75)
       viewModel.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
       advanceUntilIdle()
 
       val persisted = repository.settings.first()
       persisted.themeMode shouldBe ThemeMode.DARK
       persisted.scramblerTextScale shouldBe 150
-      persisted.scramblerCubeScale shouldBe 75
       persisted.scramblerCubeViewMode shouldBe ScramblerCubeViewMode.SINGLE_FACE
       viewModel.settings.value shouldBe persisted
 
@@ -320,7 +318,6 @@ class SettingsViewModelTest {
           themeMode = ThemeMode.DARK,
           lastScramble = initialScramble,
           scramblerTextScale = 175,
-          scramblerCubeScale = 50,
           scramblerCubeViewMode = ScramblerCubeViewMode.SINGLE_FACE,
           algorithmCubeScale = 125,
           algorithmTextScale = 150,
@@ -400,14 +397,13 @@ class SettingsViewModelTest {
 
       viewModel.setThemeMode(ThemeMode.DARK)
       viewModel.setScramblerTextScale(125)
-      viewModel.setScramblerCubeScale(150)
       viewModel.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
       viewModel.setAlgorithmCubeScale(125)
       viewModel.setAlgorithmTextScale(175)
       viewModel.resetToDefaults()
       advanceUntilIdle()
 
-      errors shouldHaveSize 7
+      errors shouldHaveSize 6
       events.shouldBeEmpty()
 
       // Succeed reset so a snapshot is saved, then fail undo.
@@ -416,14 +412,14 @@ class SettingsViewModelTest {
       repository.settings.first().themeMode shouldBe ThemeMode.LIGHT
       viewModel.resetToDefaults()
       advanceUntilIdle()
-      errors shouldHaveSize 7
+      errors shouldHaveSize 6
       repository.settings.first().themeMode shouldBe ThemeMode.SYSTEM
       events shouldContainExactly listOf(SettingsEvent.ShowResetUndoSnackbar)
 
       store.failWrites = true
       viewModel.undoReset()
       advanceUntilIdle()
-      errors shouldHaveSize 8
+      errors shouldHaveSize 7
 
       eventsJob.cancel()
     }
@@ -449,7 +445,6 @@ class SettingsViewModelTest {
       repository.setLastScramble(scramble)
       repository.setThemeMode(ThemeMode.DARK)
       repository.setScramblerTextScale(150)
-      repository.setScramblerCubeScale(75)
 
       val (viewModel, _) = createViewModelWithStore(repository)
       val firstGate = store.enqueueWriteGate()
@@ -475,7 +470,6 @@ class SettingsViewModelTest {
           themeMode = ThemeMode.DARK,
           lastScramble = scramble,
           scramblerTextScale = 150,
-          scramblerCubeScale = 75,
         )
     }
 

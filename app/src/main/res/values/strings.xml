@@ -17,6 +17,7 @@
     <string name="scrambler_cube_swipe_hint">Swipe to rotate</string>
     <string name="scrambler_cube_drag_hint">Drag to rotate</string>
     <string name="scrambler_cube_reset_orientation_cd">Reset cube orientation</string>
+    <string name="scrambler_cube_reset_zoom_cd">Reset cube zoom</string>
     <string name="scrambler_cube_play_cd">Play scramble</string>
     <string name="scrambler_cube_pause_cd">Pause playback</string>
     <string name="scrambler_playback_step_back_cd">Previous move</string>
@@ -38,7 +39,6 @@
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_auto">Auto</string>
     <string name="settings_scrambler_moves_label">Moves</string>
-    <string name="settings_scrambler_cube_label">Cube</string>
     <string name="settings_scrambler_cube_view_label">Cube View</string>
     <string name="settings_scrambler_cube_view_net">Net</string>
     <string name="settings_scrambler_cube_view_single_face">Face</string>

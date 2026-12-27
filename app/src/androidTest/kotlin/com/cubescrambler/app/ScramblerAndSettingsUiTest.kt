@@ -213,7 +213,6 @@ class ScramblerAndSettingsUiTest {
     val undoLabel = activity.getString(R.string.settings_reset_snackbar_undo)
     val expectedVersionLabel = activity.getString(R.string.version_label, BuildConfig.VERSION_NAME)
     val movesPrefix = SettingsTestTags.SCRAMBLER_MOVES_SCALE_PREFIX
-    val cubePrefix = SettingsTestTags.SCRAMBLER_CUBE_SCALE_PREFIX
 
     runBlocking { settingsRepository.resetToDefaults() }
     try {
@@ -255,19 +254,6 @@ class ScramblerAndSettingsUiTest {
       composeTestRule.onNodeWithTag("${movesPrefix}_increase").performScrollTo().performClick()
       waitForText("${movesPrefix}_value", "125%")
 
-      // Cube scale: 100% -> 75% -> inline reset 100% -> 75%
-      composeTestRule.onNodeWithTag("${cubePrefix}_value").performScrollTo()
-      waitForText("${cubePrefix}_value", "100%")
-      composeTestRule.onNodeWithTag("${cubePrefix}_reset").performScrollTo().assertIsNotEnabled()
-      composeTestRule.onNodeWithTag("${cubePrefix}_decrease").performScrollTo().performClick()
-      waitForText("${cubePrefix}_value", "75%")
-      composeTestRule.onNodeWithTag("${cubePrefix}_reset").assertIsEnabled()
-      composeTestRule.onNodeWithTag("${cubePrefix}_reset").performScrollTo().performClick()
-      waitForText("${cubePrefix}_value", "100%")
-      composeTestRule.onNodeWithTag("${cubePrefix}_reset").assertIsNotEnabled()
-      composeTestRule.onNodeWithTag("${cubePrefix}_decrease").performScrollTo().performClick()
-      waitForText("${cubePrefix}_value", "75%")
-
       // Theme -> Dark
       composeTestRule.onNodeWithTag(SettingsTestTags.THEME_DARK).performScrollTo().performClick()
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
@@ -290,7 +276,7 @@ class ScramblerAndSettingsUiTest {
         .onNodeWithText(activity.getString(R.string.settings_about_github_title))
         .assertIsDisplayed()
 
-      // Reset to Defaults: scales & theme reset while lastScramble is preserved
+      // Reset to Defaults: scale & theme reset while lastScramble is preserved
       composeTestRule
         .onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON)
         .performScrollTo()
@@ -299,12 +285,11 @@ class ScramblerAndSettingsUiTest {
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
         val current = runBlocking { settingsRepository.settings.first() }
         current.themeMode == ThemeMode.SYSTEM &&
-          current.scramblerTextScale == AppSettings.DEFAULT_SCALE &&
-          current.scramblerCubeScale == AppSettings.DEFAULT_SCALE
+          current.scramblerTextScale == AppSettings.DEFAULT_SCALE
       }
       runBlocking { settingsRepository.settings.first().lastScramble } shouldBe initialMoves
 
-      // Tap Undo in Snackbar: scales & theme restored while lastScramble is still preserved
+      // Tap Undo in Snackbar: scale & theme restored while lastScramble is still preserved
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
         runCatching {
             composeTestRule.onNodeWithText(undoLabel).assertIsDisplayed()
@@ -316,9 +301,7 @@ class ScramblerAndSettingsUiTest {
 
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
         val current = runBlocking { settingsRepository.settings.first() }
-        current.themeMode == ThemeMode.DARK &&
-          current.scramblerTextScale == 125 &&
-          current.scramblerCubeScale == 75
+        current.themeMode == ThemeMode.DARK && current.scramblerTextScale == 125
       }
       runBlocking { settingsRepository.settings.first().lastScramble } shouldBe initialMoves
 
@@ -326,7 +309,6 @@ class ScramblerAndSettingsUiTest {
         .onNodeWithTag("${movesPrefix}_value")
         .performScrollTo()
         .assertTextEquals("125%")
-      composeTestRule.onNodeWithTag("${cubePrefix}_value").performScrollTo().assertTextEquals("75%")
       composeTestRule
         .onNodeWithTag(SettingsTestTags.THEME_DARK)
         .performScrollTo()

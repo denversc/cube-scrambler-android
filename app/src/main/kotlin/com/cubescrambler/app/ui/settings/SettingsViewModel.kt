@@ -65,12 +65,6 @@ class SettingsViewModel(
     }
   }
 
-  fun setScramblerCubeScale(scale: Int) {
-    enqueueWrite("Failed to persist scrambler cube scale") {
-      settingsRepository.setScramblerCubeScale(scale)
-    }
-  }
-
   fun setScramblerCubeViewMode(mode: ScramblerCubeViewMode) {
     enqueueWrite("Failed to persist scrambler cube view mode") {
       settingsRepository.setScramblerCubeViewMode(mode)

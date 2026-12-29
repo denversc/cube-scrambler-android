@@ -3,7 +3,6 @@ package com.cubescrambler.app
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,7 +14,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -77,7 +75,7 @@ import com.cubescrambler.app.ui.scrambler.ScramblerViewModel
 import com.cubescrambler.app.ui.settings.SettingsScreen
 import com.cubescrambler.app.ui.settings.SettingsViewModel
 import com.cubescrambler.app.ui.theme.CubeScramblerTheme
-import com.cubescrambler.app.ui.theme.ThemeMode
+import com.cubescrambler.app.ui.theme.isDarkTheme
 import com.cubescrambler.app.ui.timer.TimerScreen
 import com.cubescrambler.app.ui.timer.TimerTestTags
 import com.cubescrambler.app.ui.timer.TimerViewModel
@@ -88,23 +86,11 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     val appContainer = (application as CubeScramblerApplication).appContainer
-    currentUseDarkTheme =
-      when (appContainer.themeMode.value) {
-        ThemeMode.SYSTEM ->
-          (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-      }
+    currentUseDarkTheme = appContainer.themeMode.value.isDarkTheme(resources.configuration)
     applyEdgeToEdge()
     setContent {
       val themeMode by appContainer.themeMode.collectAsStateWithLifecycle()
-      val useDarkTheme =
-        when (themeMode) {
-          ThemeMode.SYSTEM -> isSystemInDarkTheme()
-          ThemeMode.LIGHT -> false
-          ThemeMode.DARK -> true
-        }
+      val useDarkTheme = themeMode.isDarkTheme()
 
       DisposableEffect(useDarkTheme) {
         currentUseDarkTheme = useDarkTheme
@@ -112,7 +98,7 @@ class MainActivity : ComponentActivity() {
         onDispose {}
       }
 
-      CubeScramblerTheme(themeMode = themeMode) {
+      CubeScramblerTheme(darkTheme = useDarkTheme) {
         val settingsViewModelFactory =
           remember(appContainer) { appContainer.settingsViewModelFactory() }
         val scramblerViewModelFactory =

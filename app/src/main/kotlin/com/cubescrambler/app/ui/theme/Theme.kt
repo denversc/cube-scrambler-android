@@ -1,5 +1,6 @@
 package com.cubescrambler.app.ui.theme
 
+import android.content.res.Configuration
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -14,6 +15,30 @@ enum class ThemeMode {
   LIGHT,
   DARK,
 }
+
+@Composable
+fun ThemeMode.isDarkTheme(): Boolean =
+  when (this) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+  }
+
+fun ThemeMode.isDarkTheme(configuration: Configuration): Boolean =
+  when (this) {
+    ThemeMode.SYSTEM ->
+      (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+  }
+
+@Composable
+fun zebraStripeContainerColor(isDarkTheme: Boolean): Color =
+  if (isDarkTheme) {
+    MaterialTheme.colorScheme.surfaceContainerHigh
+  } else {
+    MaterialTheme.colorScheme.surfaceContainer
+  }
 
 object CubeStickerColors {
   val White: Color = Color(0xFFF8FAFC)
@@ -41,14 +66,9 @@ object CopyFeedbackDefaults {
 @Composable
 fun CubeScramblerTheme(
   themeMode: ThemeMode = ThemeMode.SYSTEM,
+  darkTheme: Boolean = themeMode.isDarkTheme(),
   content: @Composable () -> Unit,
 ) {
-  val darkTheme =
-    when (themeMode) {
-      ThemeMode.SYSTEM -> isSystemInDarkTheme()
-      ThemeMode.LIGHT -> false
-      ThemeMode.DARK -> true
-    }
   val context = LocalContext.current
   val colorScheme =
     if (darkTheme) {

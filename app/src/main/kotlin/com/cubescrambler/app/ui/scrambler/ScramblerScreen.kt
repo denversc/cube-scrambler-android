@@ -69,6 +69,7 @@ import com.cubescrambler.app.data.AppSettings
 import com.cubescrambler.app.data.ScramblerCubeStyle
 import com.cubescrambler.app.data.ScramblerCubeViewMode
 import com.cubescrambler.app.ui.components.CopyPayload
+import com.cubescrambler.app.ui.theme.zebraStripeContainerColor
 import com.cubescrambler.cube.CubeState
 import com.cubescrambler.cube.Move
 
@@ -556,6 +557,16 @@ private fun LandscapeScramblerLayout(
     cubeCardVerticalPadding(uiState.cubeViewMode, baseCubeCardVerticalPadding)
   val cubeAvailableHeight = (paneHeight - cubeCardVerticalPadding * 2).coerceAtLeast(0.dp)
 
+  val scrambleCard =
+    @Composable {
+      ScrambleCard(
+        moves = uiState.moves,
+        textScale = uiState.textScale,
+        isDarkTheme = isDarkTheme,
+        activeMoveIndex = activeMoveIndex,
+      )
+    }
+
   Row(
     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = verticalPadding),
     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -566,12 +577,7 @@ private fun LandscapeScramblerLayout(
         modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        ScrambleCard(
-          moves = uiState.moves,
-          textScale = uiState.textScale,
-          isDarkTheme = isDarkTheme,
-          activeMoveIndex = activeMoveIndex,
-        )
+        scrambleCard()
         bottomAction()
       }
     } else {
@@ -583,12 +589,7 @@ private fun LandscapeScramblerLayout(
           modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
           contentAlignment = Alignment.TopCenter,
         ) {
-          ScrambleCard(
-            moves = uiState.moves,
-            textScale = uiState.textScale,
-            isDarkTheme = isDarkTheme,
-            activeMoveIndex = activeMoveIndex,
-          )
+          scrambleCard()
         }
         bottomAction()
       }
@@ -701,12 +702,7 @@ private fun ScrambleMoveGrid(
       rowHorizontalPadding * 2
   val gridWidth = max(availableWidth, minGridWidth)
 
-  val stripeColor =
-    if (isDarkTheme) {
-      MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-      MaterialTheme.colorScheme.surfaceContainer
-    }
+  val stripeColor = zebraStripeContainerColor(isDarkTheme)
   val rows = remember(moves) { moves.chunked(MOVES_PER_ROW) }
 
   CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {

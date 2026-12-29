@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cubescrambler.app.R
 import com.cubescrambler.app.data.AppSettings
+import com.cubescrambler.app.ui.theme.zebraStripeContainerColor
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
@@ -289,12 +290,7 @@ private fun AlgorithmSectionCard(
       targetValue = if (isCollapsed) collapsedRotation else 0f,
       label = "algorithm_section_chevron",
     )
-  val headerBackground =
-    if (isDarkTheme) {
-      MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-      MaterialTheme.colorScheme.surfaceContainer
-    }
+  val headerBackground = zebraStripeContainerColor(isDarkTheme)
   val stateText =
     stringResource(
       if (isCollapsed) R.string.algorithms_state_collapsed else R.string.algorithms_state_expanded,

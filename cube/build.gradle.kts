@@ -1,5 +1,3 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins { alias(libs.plugins.kotlin.jvm) }
 
 java {
@@ -8,8 +6,9 @@ java {
 }
 
 kotlin {
-  compilerOptions {
-    jvmTarget.set(JvmTarget.JVM_25)
+  jvmToolchain {
+    languageVersion.set(JavaLanguageVersion.of(25))
+    vendor.set(JvmVendorSpec.ADOPTIUM)
   }
 }
 

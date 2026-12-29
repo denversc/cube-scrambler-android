@@ -339,6 +339,33 @@ internal fun RotatedDeckContainer(
 }
 
 @Composable
+private fun BoundTimerPad(
+  pad: TimerPad,
+  uiState: TimerUiState,
+  isDarkTheme: Boolean,
+  onPadPointerDown: (TimerPad, Long) -> Unit,
+  onPadPointerUp: (TimerPad, Long) -> Unit,
+  onPadPointerCancel: (TimerPad, Long) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val isPressed =
+    when (pad) {
+      TimerPad.LEFT -> uiState.isLeftPadPressed
+      TimerPad.RIGHT -> uiState.isRightPadPressed
+    }
+  TimerPadSurface(
+    pad = pad,
+    isPressed = isPressed,
+    phase = uiState.phase,
+    isDarkTheme = isDarkTheme,
+    onPointerDown = { pointerId -> onPadPointerDown(pad, pointerId) },
+    onPointerUp = { pointerId -> onPadPointerUp(pad, pointerId) },
+    onPointerCancel = { pointerId -> onPadPointerCancel(pad, pointerId) },
+    modifier = modifier,
+  )
+}
+
+@Composable
 private fun PortraitPadsDeck(
   uiState: TimerUiState,
   displayTextFlow: StateFlow<String>,
@@ -364,24 +391,22 @@ private fun PortraitPadsDeck(
         modifier = Modifier.weight(PORTRAIT_PADS_WEIGHT).fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(DeckElementGap),
       ) {
-        TimerPadSurface(
+        BoundTimerPad(
           pad = TimerPad.LEFT,
-          isPressed = uiState.isLeftPadPressed,
-          phase = uiState.phase,
+          uiState = uiState,
           isDarkTheme = isDarkTheme,
-          onPointerDown = { pointerId -> onPadPointerDown(TimerPad.LEFT, pointerId) },
-          onPointerUp = { pointerId -> onPadPointerUp(TimerPad.LEFT, pointerId) },
-          onPointerCancel = { pointerId -> onPadPointerCancel(TimerPad.LEFT, pointerId) },
+          onPadPointerDown = onPadPointerDown,
+          onPadPointerUp = onPadPointerUp,
+          onPadPointerCancel = onPadPointerCancel,
           modifier = Modifier.weight(1f).fillMaxHeight(),
         )
-        TimerPadSurface(
+        BoundTimerPad(
           pad = TimerPad.RIGHT,
-          isPressed = uiState.isRightPadPressed,
-          phase = uiState.phase,
+          uiState = uiState,
           isDarkTheme = isDarkTheme,
-          onPointerDown = { pointerId -> onPadPointerDown(TimerPad.RIGHT, pointerId) },
-          onPointerUp = { pointerId -> onPadPointerUp(TimerPad.RIGHT, pointerId) },
-          onPointerCancel = { pointerId -> onPadPointerCancel(TimerPad.RIGHT, pointerId) },
+          onPadPointerDown = onPadPointerDown,
+          onPadPointerUp = onPadPointerUp,
+          onPadPointerCancel = onPadPointerCancel,
           modifier = Modifier.weight(1f).fillMaxHeight(),
         )
       }
@@ -404,14 +429,13 @@ private fun WidePadsDeck(
       horizontalArrangement = Arrangement.spacedBy(DeckElementGap),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      TimerPadSurface(
+      BoundTimerPad(
         pad = TimerPad.LEFT,
-        isPressed = uiState.isLeftPadPressed,
-        phase = uiState.phase,
+        uiState = uiState,
         isDarkTheme = isDarkTheme,
-        onPointerDown = { pointerId -> onPadPointerDown(TimerPad.LEFT, pointerId) },
-        onPointerUp = { pointerId -> onPadPointerUp(TimerPad.LEFT, pointerId) },
-        onPointerCancel = { pointerId -> onPadPointerCancel(TimerPad.LEFT, pointerId) },
+        onPadPointerDown = onPadPointerDown,
+        onPadPointerUp = onPadPointerUp,
+        onPadPointerCancel = onPadPointerCancel,
         modifier = Modifier.weight(WIDE_PAD_WEIGHT).fillMaxHeight(),
       )
       TimerCenterDisplay(
@@ -421,14 +445,13 @@ private fun WidePadsDeck(
         showMinimalHint = false,
         modifier = Modifier.weight(WIDE_DISPLAY_WEIGHT).fillMaxHeight().padding(horizontal = 4.dp),
       )
-      TimerPadSurface(
+      BoundTimerPad(
         pad = TimerPad.RIGHT,
-        isPressed = uiState.isRightPadPressed,
-        phase = uiState.phase,
+        uiState = uiState,
         isDarkTheme = isDarkTheme,
-        onPointerDown = { pointerId -> onPadPointerDown(TimerPad.RIGHT, pointerId) },
-        onPointerUp = { pointerId -> onPadPointerUp(TimerPad.RIGHT, pointerId) },
-        onPointerCancel = { pointerId -> onPadPointerCancel(TimerPad.RIGHT, pointerId) },
+        onPadPointerDown = onPadPointerDown,
+        onPadPointerUp = onPadPointerUp,
+        onPadPointerCancel = onPadPointerCancel,
         modifier = Modifier.weight(WIDE_PAD_WEIGHT).fillMaxHeight(),
       )
     }

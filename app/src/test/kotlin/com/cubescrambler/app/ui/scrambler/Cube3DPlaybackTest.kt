@@ -31,12 +31,7 @@ class Cube3DPlaybackTest {
         val stickers = scrambled.face(basis.face)
         for (row in 0 until 3) {
           for (col in 0 until 3) {
-            val grid =
-              Vec3(
-                basis.normal.x + basis.u.x * (col - 1) + basis.v.x * (row - 1),
-                basis.normal.y + basis.u.y * (col - 1) + basis.v.y * (row - 1),
-                basis.normal.z + basis.u.z * (col - 1) + basis.v.z * (row - 1),
-              )
+            val grid = basis.normal + basis.u * (col - 1).toFloat() + basis.v * (row - 1).toFloat()
             val inSlice = grid.dot(spec.maskAxis) > 0.5f
             val newGrid = if (inSlice) rotateVec(grid, spec.axis, spec.targetAngleDegrees) else grid
             val newNormal =
@@ -52,12 +47,7 @@ class Cube3DPlaybackTest {
         val expectedFace = expectedState.face(basis.face)
         for (row in 0 until 3) {
           for (col in 0 until 3) {
-            val grid =
-              Vec3(
-                basis.normal.x + basis.u.x * (col - 1) + basis.v.x * (row - 1),
-                basis.normal.y + basis.u.y * (col - 1) + basis.v.y * (row - 1),
-                basis.normal.z + basis.u.z * (col - 1) + basis.v.z * (row - 1),
-              )
+            val grid = basis.normal + basis.u * (col - 1).toFloat() + basis.v * (row - 1).toFloat()
             val actualColor = rotatedStickers[toIntTriple(grid) to toIntTriple(basis.normal)]
             actualColor shouldBe expectedFace[row * 3 + col]
           }

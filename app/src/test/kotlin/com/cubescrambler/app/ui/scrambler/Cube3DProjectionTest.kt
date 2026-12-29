@@ -51,27 +51,32 @@ class Cube3DProjectionTest {
     calculateCube3DCanvasSize(
       availableWidth = 300.dp,
       availableHeight = Dp.Unspecified,
-      cubeScale = 100,
+      reservedHeaderHeight = 0.dp,
+    ) shouldBe 300.dp
+    calculateCube3DCanvasSize(
+      availableWidth = 700.dp,
+      availableHeight = Dp.Unspecified,
+      reservedHeaderHeight = 0.dp,
+    ) shouldBe 520.dp
+    calculateCube3DCanvasSize(
+      availableWidth = 0.dp,
+      availableHeight = Dp.Unspecified,
+      reservedHeaderHeight = 0.dp,
     ) shouldBe 260.dp
     calculateCube3DCanvasSize(
       availableWidth = 300.dp,
-      availableHeight = Dp.Unspecified,
-      cubeScale = 150,
-    ) shouldBe 300.dp
-    calculateCube3DCanvasSize(
-      availableWidth = 300.dp,
-      availableHeight = Dp.Unspecified,
-      cubeScale = 50,
-    ) shouldBe 130.dp
-    calculateCube3DCanvasSize(
-      availableWidth = 300.dp,
       availableHeight = 200.dp,
-      cubeScale = 100,
+      reservedHeaderHeight = 40.dp,
     ) shouldBe 160.dp
+    calculateCube3DCanvasSize(
+      availableWidth = 300.dp,
+      availableHeight = 100.dp,
+      reservedHeaderHeight = 40.dp,
+    ) shouldBe 80.dp
     calculateCube3DCanvasSize(
       availableWidth = 60.dp,
       availableHeight = Dp.Unspecified,
-      cubeScale = 100,
+      reservedHeaderHeight = 0.dp,
     ) shouldBe 60.dp
   }
 
@@ -128,7 +133,6 @@ class Cube3DProjectionTest {
     calculateCube3DCanvasSize(
       availableWidth = 300.dp,
       availableHeight = 131.dp,
-      cubeScale = 100,
       reservedHeaderHeight = 0.dp,
     ) shouldBe 131.dp
   }

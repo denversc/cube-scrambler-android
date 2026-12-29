@@ -56,7 +56,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cubescrambler.app.R
-import com.cubescrambler.app.data.AppSettings
 import com.cubescrambler.app.data.ScramblerCubeStyle
 import com.cubescrambler.app.ui.theme.CubeFrameColors
 import com.cubescrambler.cube.CubeState
@@ -66,6 +65,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private val BASE_CANVAS_SIZE: Dp = 260.dp
+private val MAX_CANVAS_SIZE: Dp = 520.dp
 private val MIN_CANVAS_SIZE: Dp = 80.dp
 private val STROKE_MARGIN: Dp = 1.5.dp
 
@@ -162,16 +162,14 @@ internal fun rememberCube3DAngleState(): Cube3DAngleState =
   }
 
 /**
- * Computes the square canvas size for the 3D cube at [cubeScale], matched to a `260.dp` base at
- * 100% and clamped to the enclosing card bounds so the viewport never triggers scrolling.
+ * Computes the square canvas size for the 3D cube, clamped to [MAX_CANVAS_SIZE] and the enclosing
+ * card bounds (minus [reservedHeaderHeight]) so the viewport never triggers scrolling.
  */
 internal fun calculateCube3DCanvasSize(
   availableWidth: Dp,
   availableHeight: Dp,
-  cubeScale: Int,
-  reservedHeaderHeight: Dp = CUBE_HEADER_DEFAULT_STACKED_HEIGHT,
+  reservedHeaderHeight: Dp,
 ): Dp {
-  val userScale = cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
   val widthBound = if (availableWidth > 0.dp) availableWidth else BASE_CANVAS_SIZE
   val heightBound =
     if (availableHeight != Dp.Unspecified && availableHeight > 0.dp) {
@@ -181,7 +179,7 @@ internal fun calculateCube3DCanvasSize(
     }
   val maxCanvas = minOf(widthBound, heightBound).coerceAtLeast(0.dp)
   val minCanvas = MIN_CANVAS_SIZE.coerceAtMost(maxCanvas)
-  return (BASE_CANVAS_SIZE * userScale).coerceIn(minCanvas, maxCanvas)
+  return MAX_CANVAS_SIZE.coerceIn(minCanvas, maxCanvas)
 }
 
 /**
@@ -295,7 +293,6 @@ internal fun Cube3DCanvas(
         calculateCube3DCanvasSize(
           availableWidth = availableWidth,
           availableHeight = availableHeight,
-          cubeScale = AppSettings.MAX_SCALE,
           reservedHeaderHeight = 0.dp,
         )
       if (
@@ -313,7 +310,6 @@ internal fun Cube3DCanvas(
         calculateCube3DCanvasSize(
           availableWidth = availableWidth,
           availableHeight = availableHeight,
-          cubeScale = AppSettings.MAX_SCALE,
           reservedHeaderHeight = stackedHeaderHeight,
         ) to false
       }

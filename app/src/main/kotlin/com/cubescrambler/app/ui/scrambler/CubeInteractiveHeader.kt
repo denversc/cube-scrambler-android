@@ -29,7 +29,6 @@ internal val CUBE_HEADER_RESET_BUTTON_SIZE: Dp = 32.dp
 internal val CUBE_HEADER_STACKED_GAP: Dp = 4.dp
 internal val CUBE_HEADER_OVERLAY_TOP_PADDING: Dp = 4.dp
 internal val CUBE_HEADER_OVERLAY_GAP: Dp = 6.dp
-internal val CUBE_HEADER_DEFAULT_STACKED_HEIGHT: Dp = 40.dp
 
 /**
  * Returns `true` when the top-start hint label and top-end reset button fit beside a centered

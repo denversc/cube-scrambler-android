@@ -447,8 +447,6 @@ class TimerStateMachine(
     private const val NO_HOLD_TOKEN = 0L
 
     private fun clampHoldMillis(holdTimeMillis: Int): Long =
-      holdTimeMillis
-        .coerceIn(AppSettings.MIN_TIMER_HOLD_TIME_MILLIS, AppSettings.MAX_TIMER_HOLD_TIME_MILLIS)
-        .toLong()
+      AppSettings.clampTimerHoldTimeMillis(holdTimeMillis).toLong()
   }
 }

@@ -358,7 +358,7 @@ private fun AlgorithmCaseRow(
   rowInnerWidthPx: Int,
   textMeasurer: TextMeasurer,
 ) {
-  val textScaleFactor = textScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
+  val textScaleFactor = AppSettings.scaleFactor(textScale)
   val fontSize = (BASE_NOTATION_FONT_SIZE_SP * textScaleFactor).sp
   val chunkTextStyle =
     TextStyle(
@@ -443,7 +443,7 @@ private fun AlgorithmCaseRow(
 internal val BASE_DIAGRAM_SIZE: Dp = 60.dp
 
 internal fun algorithmDiagramSize(cubeScale: Int): Dp =
-  BASE_DIAGRAM_SIZE * (cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f)
+  BASE_DIAGRAM_SIZE * AppSettings.scaleFactor(cubeScale)
 
 @Composable
 private fun TriggerChunksFlow(

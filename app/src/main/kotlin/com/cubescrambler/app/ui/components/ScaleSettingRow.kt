@@ -41,10 +41,7 @@ fun snapScaleToStep(raw: Float): Int {
   if (raw.isNaN()) return AppSettings.DEFAULT_SCALE
   val clamped = raw.coerceIn(AppSettings.MIN_SCALE.toFloat(), AppSettings.MAX_SCALE.toFloat())
   val stepIndex = ((clamped - AppSettings.MIN_SCALE) / SCALE_STEP).roundToInt()
-  return (AppSettings.MIN_SCALE + stepIndex * SCALE_STEP).coerceIn(
-    AppSettings.MIN_SCALE,
-    AppSettings.MAX_SCALE,
-  )
+  return AppSettings.clampScale(AppSettings.MIN_SCALE + stepIndex * SCALE_STEP)
 }
 
 /** Returns the next lower [SCALE_STEP] boundary, clamped at [AppSettings.MIN_SCALE]. */
@@ -78,7 +75,7 @@ fun ScaleSettingRow(
   modifier: Modifier = Modifier,
   subtitle: String? = null,
 ) {
-  val clampedValue = value.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE)
+  val clampedValue = AppSettings.clampScale(value)
   val sliderState =
     rememberSliderState(
       value = clampedValue.toFloat(),

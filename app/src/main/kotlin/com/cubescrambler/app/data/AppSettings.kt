@@ -77,5 +77,15 @@ data class AppSettings(
     const val MIN_TIMER_DECIMALS: Int = 0
     const val MAX_TIMER_DECIMALS: Int = 3
     const val DEFAULT_TIMER_DECIMALS: Int = 3
+
+    fun clampScale(scale: Int): Int = scale.coerceIn(MIN_SCALE, MAX_SCALE)
+
+    fun scaleFactor(scale: Int): Float = clampScale(scale) / 100f
+
+    fun clampTimerHoldTimeMillis(millis: Int): Int =
+      millis.coerceIn(MIN_TIMER_HOLD_TIME_MILLIS, MAX_TIMER_HOLD_TIME_MILLIS)
+
+    fun clampTimerDecimals(decimals: Int): Int =
+      decimals.coerceIn(MIN_TIMER_DECIMALS, MAX_TIMER_DECIMALS)
   }
 }

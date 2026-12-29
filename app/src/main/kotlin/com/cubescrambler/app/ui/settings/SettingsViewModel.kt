@@ -96,13 +96,8 @@ class SettingsViewModel(
   }
 
   fun setTimerHoldTimeMillis(millis: Int) {
-    val clamped =
-      millis.coerceIn(
-        AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
-        AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
-      )
     enqueueWrite("Failed to persist timer hold time") {
-      settingsRepository.setTimerHoldTimeMillis(clamped)
+      settingsRepository.setTimerHoldTimeMillis(millis)
     }
   }
 
@@ -117,9 +112,8 @@ class SettingsViewModel(
   }
 
   fun setTimerDecimals(decimals: Int) {
-    val clamped = decimals.coerceIn(AppSettings.MIN_TIMER_DECIMALS, AppSettings.MAX_TIMER_DECIMALS)
     enqueueWrite("Failed to persist timer decimals") {
-      settingsRepository.setTimerDecimals(clamped)
+      settingsRepository.setTimerDecimals(decimals)
     }
   }
 

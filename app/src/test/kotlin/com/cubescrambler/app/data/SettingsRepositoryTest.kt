@@ -460,4 +460,23 @@ class SettingsRepositoryTest {
     TimerRotation.fromDegreesOrDefault(270) shouldBe TimerRotation.DEG_270
     TimerRotation.fromDegreesOrDefault(360) shouldBe TimerRotation.DEG_0
   }
+
+  @Test
+  fun userSettingKeysPlusLastScrambleCoversEveryDeclaredPreferenceKey() {
+    val declaredKeys =
+      SettingsRepository.Keys::class
+        .java
+        .declaredMethods
+        .filter { method ->
+          method.parameterCount == 0 &&
+            Preferences.Key::class.java.isAssignableFrom(method.returnType)
+        }
+        .map { method -> method.invoke(SettingsRepository.Keys) as Preferences.Key<*> }
+        .toSet()
+
+    val userKeys = SettingsRepository.Keys.USER_SETTING_KEYS
+    userKeys.toSet().size shouldBe userKeys.size
+    (SettingsRepository.Keys.LAST_SCRAMBLE in userKeys).shouldBeFalse()
+    (userKeys.toSet() + SettingsRepository.Keys.LAST_SCRAMBLE) shouldBe declaredKeys
+  }
 }

@@ -65,8 +65,7 @@ fun stepUpHoldTimeMillis(valueMillis: Int): Int =
 
 @Composable
 private fun formatHoldTimeSecondsText(millis: Int): String {
-  val clamped =
-    millis.coerceIn(AppSettings.MIN_TIMER_HOLD_TIME_MILLIS, AppSettings.MAX_TIMER_HOLD_TIME_MILLIS)
+  val clamped = AppSettings.clampTimerHoldTimeMillis(millis)
   val tenths = (clamped + HOLD_TIME_STEP_MILLIS / 2) / HOLD_TIME_STEP_MILLIS
   return stringResource(R.string.settings_timer_hold_time_seconds, tenths / 10, tenths % 10)
 }
@@ -86,16 +85,8 @@ fun HoldTimeSettingRow(
   defaultMillis: Int = AppSettings.DEFAULT_TIMER_HOLD_TIME_MILLIS,
   subtitle: String? = null,
 ) {
-  val clampedValue =
-    valueMillis.coerceIn(
-      AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
-      AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
-    )
-  val clampedDefault =
-    defaultMillis.coerceIn(
-      AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
-      AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
-    )
+  val clampedValue = AppSettings.clampTimerHoldTimeMillis(valueMillis)
+  val clampedDefault = AppSettings.clampTimerHoldTimeMillis(defaultMillis)
   var displayMillis by remember { mutableIntStateOf(clampedValue) }
   LaunchedEffect(clampedValue) { displayMillis = clampedValue }
 
@@ -103,8 +94,7 @@ fun HoldTimeSettingRow(
   val defaultFormatted = formatHoldTimeSecondsText(clampedDefault)
 
   val commitValue: (Int) -> Unit = { next ->
-    val clampedNext =
-      next.coerceIn(AppSettings.MIN_TIMER_HOLD_TIME_MILLIS, AppSettings.MAX_TIMER_HOLD_TIME_MILLIS)
+    val clampedNext = AppSettings.clampTimerHoldTimeMillis(next)
     if (clampedNext != displayMillis) {
       displayMillis = clampedNext
       onValueMillisChange(clampedNext)

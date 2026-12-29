@@ -667,7 +667,7 @@ private fun ScrambleMoveGrid(
   isDarkTheme: Boolean,
   activeMoveIndex: Int? = null,
 ) {
-  val scale = textScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
+  val scale = AppSettings.scaleFactor(textScale)
   val widthFraction =
     ((availableWidth - COMPACT_CARD_INNER_WIDTH) /
         (WIDE_CARD_INNER_WIDTH - COMPACT_CARD_INNER_WIDTH))

@@ -25,8 +25,7 @@ object TimerFormatter {
     decimals: Int,
   ): String {
     val clampedMillis = elapsedMillis.coerceAtLeast(0L)
-    val clampedDecimals =
-      decimals.coerceIn(AppSettings.MIN_TIMER_DECIMALS, AppSettings.MAX_TIMER_DECIMALS)
+    val clampedDecimals = AppSettings.clampTimerDecimals(decimals)
 
     val totalSeconds = clampedMillis / MILLIS_PER_SECOND
     val millisPart = (clampedMillis % MILLIS_PER_SECOND).toInt()
@@ -56,7 +55,7 @@ object TimerFormatter {
    * the requested [decimals] precision (`0..3`).
    */
   fun hiddenPlaceholder(decimals: Int): String =
-    when (decimals.coerceIn(AppSettings.MIN_TIMER_DECIMALS, AppSettings.MAX_TIMER_DECIMALS)) {
+    when (AppSettings.clampTimerDecimals(decimals)) {
       0 -> "-"
       1 -> "-.-"
       2 -> "-.--"

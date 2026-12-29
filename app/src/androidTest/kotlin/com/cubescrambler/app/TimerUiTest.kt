@@ -5,8 +5,6 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -15,7 +13,6 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -33,6 +30,25 @@ import com.cubescrambler.app.data.AppSettings
 import com.cubescrambler.app.data.TimerLayout
 import com.cubescrambler.app.data.TimerRotation
 import com.cubescrambler.app.data.TimerStartMode
+import com.cubescrambler.app.testing.appContainer
+import com.cubescrambler.app.testing.assertContainedIn
+import com.cubescrambler.app.testing.clearClipboard
+import com.cubescrambler.app.testing.clickBottomTab
+import com.cubescrambler.app.testing.navigateSettingsBack
+import com.cubescrambler.app.testing.openSettingsHub
+import com.cubescrambler.app.testing.openSettingsSubpage
+import com.cubescrambler.app.testing.openTimerTab
+import com.cubescrambler.app.testing.readClipboardText
+import com.cubescrambler.app.testing.readNodeText
+import com.cubescrambler.app.testing.resetSettingsForTest
+import com.cubescrambler.app.testing.settingsRepository
+import com.cubescrambler.app.testing.tearDownSettingsAndClock
+import com.cubescrambler.app.testing.unclippedBoundsInRootPx
+import com.cubescrambler.app.testing.waitForTagDisplayed
+import com.cubescrambler.app.testing.waitForTagSelected
+import com.cubescrambler.app.testing.waitForTagText
+import com.cubescrambler.app.testing.waitUntilCondition
+import com.cubescrambler.app.testing.waitUntilNode
 import com.cubescrambler.app.ui.scrambler.ScramblerTestTags
 import com.cubescrambler.app.ui.settings.SettingsTestTags
 import com.cubescrambler.app.ui.timer.TimerTestTags
@@ -57,33 +73,19 @@ class TimerUiTest {
   private val activity
     get() = composeTestRule.activity
 
-  private val appContainer
-    get() = (activity.application as CubeScramblerApplication).appContainer
-
-  private val settingsRepository
-    get() = appContainer.settingsRepository
-
   @Before
   fun setUp() {
-    runBlocking {
-      settingsRepository.resetToDefaults()
-      settingsRepository.setLastScramble(null)
-    }
-    waitUntilCondition { appContainer.settings.value.hasDefaultTimerSettings() }
+    composeTestRule.resetSettingsForTest(clearLastScramble = true)
   }
 
   @After
   fun tearDown() {
-    composeTestRule.mainClock.autoAdvance = true
-    runBlocking {
-      settingsRepository.resetToDefaults()
-      settingsRepository.setLastScramble(null)
-    }
+    composeTestRule.tearDownSettingsAndClock()
   }
 
   @Test
   fun defaultTimerTabRendersIdlePadsAndChrome() {
-    openTimerTab()
+    composeTestRule.openTimerTab()
 
     composeTestRule
       .onNodeWithTag(TimerTestTags.DIGITS)
@@ -109,16 +111,11 @@ class TimerUiTest {
   @Test
   fun timerSettingsEndToEndPersistAndResetUndo() {
     val holdPrefix = SettingsTestTags.TIMER_HOLD_TIME_PREFIX
-    val settingsCd = activity.getString(R.string.settings)
     val undoLabel = activity.getString(R.string.settings_reset_snackbar_undo)
 
-    val backCd = activity.getString(R.string.navigate_back)
-    composeTestRule.onNodeWithContentDescription(settingsCd).performClick()
-    waitUntilNode { composeTestRule.onNodeWithTag(SettingsTestTags.HUB_TIMER).assertIsDisplayed() }
-    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_TIMER).performClick()
-    waitUntilNode {
-      composeTestRule.onNodeWithTag("${holdPrefix}_value").assertIsDisplayed()
-    }
+    composeTestRule.openSettingsHub()
+    composeTestRule.openSettingsSubpage(SettingsTestTags.HUB_TIMER)
+    composeTestRule.waitForTagDisplayed("${holdPrefix}_value")
 
     composeTestRule.onNodeWithTag("${holdPrefix}_value").performScrollTo().assertTextEquals("0.8s")
     composeTestRule.onNodeWithTag("${holdPrefix}_decrease").performScrollTo().assertIsEnabled()
@@ -131,9 +128,7 @@ class TimerUiTest {
       .onNodeWithTag(SettingsTestTags.TIMER_START_MODE_INSTANT)
       .performScrollTo()
       .performClick()
-    waitUntilNode {
-      composeTestRule.onNodeWithTag(SettingsTestTags.TIMER_START_MODE_INSTANT).assertIsSelected()
-    }
+    composeTestRule.waitForTagSelected(SettingsTestTags.TIMER_START_MODE_INSTANT)
     composeTestRule.onNodeWithTag("${holdPrefix}_decrease").performScrollTo().assertIsNotEnabled()
     composeTestRule.onNodeWithTag("${holdPrefix}_increase").performScrollTo().assertIsNotEnabled()
     composeTestRule.onNodeWithTag("${holdPrefix}_reset").performScrollTo().assertIsNotEnabled()
@@ -144,18 +139,16 @@ class TimerUiTest {
       .onNodeWithTag(SettingsTestTags.TIMER_START_MODE_HOLD)
       .performScrollTo()
       .performClick()
-    waitUntilNode {
-      composeTestRule.onNodeWithTag(SettingsTestTags.TIMER_START_MODE_HOLD).assertIsSelected()
-    }
+    composeTestRule.waitForTagSelected(SettingsTestTags.TIMER_START_MODE_HOLD)
     composeTestRule.onNodeWithTag("${holdPrefix}_decrease").performScrollTo().assertIsEnabled()
     composeTestRule.onNodeWithTag("${holdPrefix}_increase").performScrollTo().assertIsEnabled()
     composeTestRule.onNodeWithTag("${holdPrefix}_preset_300").performScrollTo().assertIsEnabled()
 
     // Select 0.3s preset chip, then step up to 0.4s.
     composeTestRule.onNodeWithTag("${holdPrefix}_preset_300").performScrollTo().performClick()
-    waitUntilNode { composeTestRule.onNodeWithTag("${holdPrefix}_value").assertTextEquals("0.3s") }
+    composeTestRule.waitForTagText("${holdPrefix}_value", "0.3s")
     composeTestRule.onNodeWithTag("${holdPrefix}_increase").performScrollTo().performClick()
-    waitUntilNode { composeTestRule.onNodeWithTag("${holdPrefix}_value").assertTextEquals("0.4s") }
+    composeTestRule.waitForTagText("${holdPrefix}_value", "0.4s")
 
     // Layout -> Minimal, Rotation -> 90°, Decimals -> 2.
     composeTestRule
@@ -186,8 +179,8 @@ class TimerUiTest {
       .performClick()
 
     // Verify DataStore persistence.
-    composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
-      val saved = runBlocking { settingsRepository.settings.first() }
+    composeTestRule.waitUntilCondition {
+      val saved = runBlocking { composeTestRule.settingsRepository.settings.first() }
       saved.timerStartMode == TimerStartMode.HOLD &&
         saved.timerHoldTimeMillis == 400 &&
         saved.timerLayout == TimerLayout.MINIMAL &&
@@ -199,27 +192,22 @@ class TimerUiTest {
     }
 
     // Reset to Defaults inside Advanced subpage restores defaults in DataStore.
-    composeTestRule.onNodeWithContentDescription(backCd).performClick()
-    waitUntilNode {
-      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).assertIsDisplayed()
-    }
-    composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ADVANCED).performClick()
-    waitUntilNode {
-      composeTestRule.onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON).assertIsDisplayed()
-    }
+    composeTestRule.navigateSettingsBack()
+    composeTestRule.openSettingsSubpage(SettingsTestTags.HUB_ADVANCED)
+    composeTestRule.waitForTagDisplayed(SettingsTestTags.RESET_DEFAULTS_BUTTON)
     composeTestRule
       .onNodeWithTag(SettingsTestTags.RESET_DEFAULTS_BUTTON)
       .performScrollTo()
       .performClick()
-    composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
-      runBlocking { settingsRepository.settings.first() }.hasDefaultTimerSettings()
+    composeTestRule.waitUntilCondition {
+      runBlocking { composeTestRule.settingsRepository.settings.first() }.hasDefaultTimerSettings()
     }
 
     // Undo restores all customized Timer settings.
-    waitUntilNode { composeTestRule.onNodeWithText(undoLabel).assertIsDisplayed() }
+    composeTestRule.waitUntilNode { composeTestRule.onNodeWithText(undoLabel).assertIsDisplayed() }
     composeTestRule.onNodeWithText(undoLabel).performClick()
-    composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
-      val restored = runBlocking { settingsRepository.settings.first() }
+    composeTestRule.waitUntilCondition {
+      val restored = runBlocking { composeTestRule.settingsRepository.settings.first() }
       restored.timerStartMode == TimerStartMode.HOLD &&
         restored.timerHoldTimeMillis == 400 &&
         restored.timerLayout == TimerLayout.MINIMAL &&
@@ -240,18 +228,16 @@ class TimerUiTest {
     val copiedCd = activity.getString(R.string.timer_copied_cd)
 
     runBlocking {
-      settingsRepository.setTimerStartMode(TimerStartMode.INSTANT)
-      settingsRepository.setTimerLayout(TimerLayout.MINIMAL)
+      composeTestRule.settingsRepository.setTimerStartMode(TimerStartMode.INSTANT)
+      composeTestRule.settingsRepository.setTimerLayout(TimerLayout.MINIMAL)
     }
-    waitUntilCondition {
-      val current = appContainer.settings.value
+    composeTestRule.waitUntilCondition {
+      val current = composeTestRule.appContainer.settings.value
       current.timerStartMode == TimerStartMode.INSTANT && current.timerLayout == TimerLayout.MINIMAL
     }
     try {
-      openTimerTab()
-      waitUntilNode {
-        composeTestRule.onNodeWithTag(TimerTestTags.MINIMAL_SURFACE).assertIsDisplayed()
-      }
+      composeTestRule.openTimerTab()
+      composeTestRule.waitForTagDisplayed(TimerTestTags.MINIMAL_SURFACE)
 
       // Pause auto-advance while the timer runs so continuous withFrameNanos ticks do not stall
       // idling checks.
@@ -263,10 +249,10 @@ class TimerUiTest {
         up()
       }
 
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(runningCd)
       }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsNotEnabled()
         composeTestRule.onNodeWithContentDescription(settingsCd).assertIsNotEnabled()
       }
@@ -280,7 +266,7 @@ class TimerUiTest {
         up()
       }
 
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(stoppedCd)
         composeTestRule.onNodeWithTag(TimerTestTags.COPY_BUTTON).assertIsDisplayed()
       }
@@ -289,14 +275,14 @@ class TimerUiTest {
 
       val stoppedTime = readDigitsText()
       stoppedTime shouldNotBe "0.000"
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsEnabled()
       }
 
       // Wait past the 300ms post-stop cooldown before clicking Copy to verify touch isolation.
       SystemClock.sleep(350L)
       composeTestRule.onNodeWithTag(TimerTestTags.COPY_BUTTON).performClick()
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule
           .onNodeWithTag(TimerTestTags.COPY_BUTTON)
           .assertContentDescriptionEquals(copiedCd)
@@ -306,10 +292,10 @@ class TimerUiTest {
       composeTestRule.waitForIdle()
       composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(stoppedCd)
       readDigitsText() shouldBe stoppedTime
-      readClipboardText(clipboardManager) shouldBe stoppedTime
+      composeTestRule.readClipboardText(clipboardManager) shouldBe stoppedTime
     } finally {
       composeTestRule.mainClock.autoAdvance = true
-      composeTestRule.runOnUiThread { clipboardManager.clearPrimaryClip() }
+      composeTestRule.clearClipboard(clipboardManager)
     }
   }
 
@@ -319,11 +305,13 @@ class TimerUiTest {
     val runningCd = activity.getString(R.string.timer_status_running)
     val stoppedCd = activity.getString(R.string.timer_status_stopped)
 
-    runBlocking { settingsRepository.setTimerHoldTimeMillis(0) }
-    waitUntilCondition { appContainer.settings.value.timerHoldTimeMillis == 0 }
+    runBlocking { composeTestRule.settingsRepository.setTimerHoldTimeMillis(0) }
+    composeTestRule.waitUntilCondition {
+      composeTestRule.appContainer.settings.value.timerHoldTimeMillis == 0
+    }
 
-    openTimerTab()
-    waitUntilNode {
+    composeTestRule.openTimerTab()
+    composeTestRule.waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.LEFT_PAD).assertIsDisplayed()
       composeTestRule.onNodeWithTag(TimerTestTags.RIGHT_PAD).assertIsDisplayed()
     }
@@ -350,13 +338,13 @@ class TimerUiTest {
         down(0, leftCenter)
         down(1, rightCenter)
       }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(armedCd)
       }
 
       // Lift one finger -> Running.
       composeTestRule.onNodeWithTag(TimerTestTags.ROOT).performTouchInput { up(0) }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(runningCd)
       }
       composeTestRule.onNodeWithTag(TimerTestTags.ROOT).performTouchInput { up(1) }
@@ -369,7 +357,7 @@ class TimerUiTest {
         down(0, leftCenter)
         down(1, rightCenter)
       }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(stoppedCd)
         composeTestRule.onNodeWithTag(TimerTestTags.COPY_BUTTON).assertIsDisplayed()
       }
@@ -391,14 +379,14 @@ class TimerUiTest {
     val scramblerTab = activity.getString(R.string.nav_scrambler)
     val settingsCd = activity.getString(R.string.settings)
 
-    openTimerTab()
+    composeTestRule.openTimerTab()
     composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsDisplayed()
     composeTestRule.onNodeWithContentDescription(settingsCd).assertIsDisplayed()
     composeTestRule.onNode(hasText(scramblerTab) and hasClickAction()).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertDoesNotExist()
 
     composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).performClick()
-    waitUntilNode {
+    composeTestRule.waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertIsDisplayed()
       composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertDoesNotExist()
       composeTestRule.onNodeWithContentDescription(settingsCd).assertDoesNotExist()
@@ -406,7 +394,7 @@ class TimerUiTest {
     }
 
     composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).performClick()
-    waitUntilNode {
+    composeTestRule.waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsDisplayed()
       composeTestRule.onNodeWithContentDescription(settingsCd).assertIsDisplayed()
       composeTestRule.onNode(hasText(scramblerTab) and hasClickAction()).assertIsDisplayed()
@@ -420,19 +408,17 @@ class TimerUiTest {
     val stoppedCd = activity.getString(R.string.timer_status_stopped)
 
     runBlocking {
-      settingsRepository.setTimerStartMode(TimerStartMode.INSTANT)
-      settingsRepository.setTimerLayout(TimerLayout.MINIMAL)
+      composeTestRule.settingsRepository.setTimerStartMode(TimerStartMode.INSTANT)
+      composeTestRule.settingsRepository.setTimerLayout(TimerLayout.MINIMAL)
     }
-    waitUntilCondition {
-      val current = appContainer.settings.value
+    composeTestRule.waitUntilCondition {
+      val current = composeTestRule.appContainer.settings.value
       current.timerStartMode == TimerStartMode.INSTANT && current.timerLayout == TimerLayout.MINIMAL
     }
 
-    openTimerTab()
+    composeTestRule.openTimerTab()
     composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).performClick()
-    waitUntilNode {
-      composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertIsDisplayed()
-    }
+    composeTestRule.waitForTagDisplayed(TimerTestTags.EXIT_FULLSCREEN_BUTTON)
 
     // While running in fullscreen, Exit Fullscreen button is omitted from composition.
     composeTestRule.mainClock.autoAdvance = false
@@ -442,7 +428,7 @@ class TimerUiTest {
         down(tapPoint)
         up()
       }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(runningCd)
         composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertDoesNotExist()
       }
@@ -452,7 +438,7 @@ class TimerUiTest {
         down(tapPoint)
         up()
       }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(stoppedCd)
         composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertIsDisplayed()
       }
@@ -462,14 +448,14 @@ class TimerUiTest {
 
     // Recreate activity and confirm fullscreen state is preserved, then exit cleanly.
     composeTestRule.activityRule.scenario.recreate()
-    waitUntilNode {
+    composeTestRule.waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.ROOT).assertIsDisplayed()
       composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertIsDisplayed()
       composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertDoesNotExist()
     }
 
     composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).performClick()
-    waitUntilNode {
+    composeTestRule.waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsDisplayed()
       composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertDoesNotExist()
     }
@@ -477,22 +463,24 @@ class TimerUiTest {
 
   @Test
   fun softwareRotation90RendersPadsAndDigitsInsideScreenBounds() {
-    runBlocking { settingsRepository.setTimerRotation(TimerRotation.DEG_90) }
-    waitUntilCondition { appContainer.settings.value.timerRotation == TimerRotation.DEG_90 }
+    runBlocking { composeTestRule.settingsRepository.setTimerRotation(TimerRotation.DEG_90) }
+    composeTestRule.waitUntilCondition {
+      composeTestRule.appContainer.settings.value.timerRotation == TimerRotation.DEG_90
+    }
 
-    openTimerTab()
+    composeTestRule.openTimerTab()
     val tolerancePx = with(composeTestRule.density) { BOUNDS_TOLERANCE.toPx() }
-    waitUntilNode {
-      val leftBounds = unclippedRotatedBoundsInRoot(TimerTestTags.LEFT_PAD)
-      val rightBounds = unclippedRotatedBoundsInRoot(TimerTestTags.RIGHT_PAD)
+    composeTestRule.waitUntilNode {
+      val leftBounds = composeTestRule.unclippedBoundsInRootPx(TimerTestTags.LEFT_PAD)
+      val rightBounds = composeTestRule.unclippedBoundsInRootPx(TimerTestTags.RIGHT_PAD)
       // At 90° clockwise rotation, the wide deck rotates so LEFT sits above RIGHT.
       leftBounds.bottom shouldBeLessThanOrEqualTo rightBounds.top + tolerancePx
     }
 
-    val rootBounds = unclippedRotatedBoundsInRoot(TimerTestTags.ROOT)
-    val leftBounds = unclippedRotatedBoundsInRoot(TimerTestTags.LEFT_PAD)
-    val rightBounds = unclippedRotatedBoundsInRoot(TimerTestTags.RIGHT_PAD)
-    val digitsBounds = unclippedRotatedBoundsInRoot(TimerTestTags.DIGITS)
+    val rootBounds = composeTestRule.unclippedBoundsInRootPx(TimerTestTags.ROOT)
+    val leftBounds = composeTestRule.unclippedBoundsInRootPx(TimerTestTags.LEFT_PAD)
+    val rightBounds = composeTestRule.unclippedBoundsInRootPx(TimerTestTags.RIGHT_PAD)
+    val digitsBounds = composeTestRule.unclippedBoundsInRootPx(TimerTestTags.DIGITS)
 
     leftBounds.assertContainedIn(rootBounds, tolerancePx)
     rightBounds.assertContainedIn(rootBounds, tolerancePx)
@@ -501,42 +489,58 @@ class TimerUiTest {
 
   @Test
   fun softwareRotation180RendersPadsAndDigitsInsideScreenBounds() {
-    runBlocking { settingsRepository.setTimerRotation(TimerRotation.DEG_180) }
-    waitUntilCondition { appContainer.settings.value.timerRotation == TimerRotation.DEG_180 }
+    runBlocking { composeTestRule.settingsRepository.setTimerRotation(TimerRotation.DEG_180) }
+    composeTestRule.waitUntilCondition {
+      composeTestRule.appContainer.settings.value.timerRotation == TimerRotation.DEG_180
+    }
 
-    openTimerTab()
+    composeTestRule.openTimerTab()
     val tolerancePx = with(composeTestRule.density) { BOUNDS_TOLERANCE.toPx() }
-    waitUntilNode {
-      val leftBounds = unclippedRotatedBoundsInRoot(TimerTestTags.LEFT_PAD)
-      val rightBounds = unclippedRotatedBoundsInRoot(TimerTestTags.RIGHT_PAD)
+    composeTestRule.waitUntilNode {
+      val leftBounds = composeTestRule.unclippedBoundsInRootPx(TimerTestTags.LEFT_PAD)
+      val rightBounds = composeTestRule.unclippedBoundsInRootPx(TimerTestTags.RIGHT_PAD)
       // At 180° rotation, LEFT swaps to the right of RIGHT.
       leftBounds.left shouldBeGreaterThanOrEqualTo rightBounds.right - tolerancePx
     }
 
-    val rootBounds = unclippedRotatedBoundsInRoot(TimerTestTags.ROOT)
-    unclippedRotatedBoundsInRoot(TimerTestTags.LEFT_PAD).assertContainedIn(rootBounds, tolerancePx)
-    unclippedRotatedBoundsInRoot(TimerTestTags.RIGHT_PAD).assertContainedIn(rootBounds, tolerancePx)
-    unclippedRotatedBoundsInRoot(TimerTestTags.DIGITS).assertContainedIn(rootBounds, tolerancePx)
+    val rootBounds = composeTestRule.unclippedBoundsInRootPx(TimerTestTags.ROOT)
+    composeTestRule
+      .unclippedBoundsInRootPx(TimerTestTags.LEFT_PAD)
+      .assertContainedIn(rootBounds, tolerancePx)
+    composeTestRule
+      .unclippedBoundsInRootPx(TimerTestTags.RIGHT_PAD)
+      .assertContainedIn(rootBounds, tolerancePx)
+    composeTestRule
+      .unclippedBoundsInRootPx(TimerTestTags.DIGITS)
+      .assertContainedIn(rootBounds, tolerancePx)
   }
 
   @Test
   fun softwareRotation270RendersPadsAndDigitsInsideScreenBounds() {
-    runBlocking { settingsRepository.setTimerRotation(TimerRotation.DEG_270) }
-    waitUntilCondition { appContainer.settings.value.timerRotation == TimerRotation.DEG_270 }
+    runBlocking { composeTestRule.settingsRepository.setTimerRotation(TimerRotation.DEG_270) }
+    composeTestRule.waitUntilCondition {
+      composeTestRule.appContainer.settings.value.timerRotation == TimerRotation.DEG_270
+    }
 
-    openTimerTab()
+    composeTestRule.openTimerTab()
     val tolerancePx = with(composeTestRule.density) { BOUNDS_TOLERANCE.toPx() }
-    waitUntilNode {
-      val leftBounds = unclippedRotatedBoundsInRoot(TimerTestTags.LEFT_PAD)
-      val rightBounds = unclippedRotatedBoundsInRoot(TimerTestTags.RIGHT_PAD)
+    composeTestRule.waitUntilNode {
+      val leftBounds = composeTestRule.unclippedBoundsInRootPx(TimerTestTags.LEFT_PAD)
+      val rightBounds = composeTestRule.unclippedBoundsInRootPx(TimerTestTags.RIGHT_PAD)
       // At 270° clockwise rotation, the wide deck rotates so LEFT sits below RIGHT.
       leftBounds.top shouldBeGreaterThanOrEqualTo rightBounds.bottom - tolerancePx
     }
 
-    val rootBounds = unclippedRotatedBoundsInRoot(TimerTestTags.ROOT)
-    unclippedRotatedBoundsInRoot(TimerTestTags.LEFT_PAD).assertContainedIn(rootBounds, tolerancePx)
-    unclippedRotatedBoundsInRoot(TimerTestTags.RIGHT_PAD).assertContainedIn(rootBounds, tolerancePx)
-    unclippedRotatedBoundsInRoot(TimerTestTags.DIGITS).assertContainedIn(rootBounds, tolerancePx)
+    val rootBounds = composeTestRule.unclippedBoundsInRootPx(TimerTestTags.ROOT)
+    composeTestRule
+      .unclippedBoundsInRootPx(TimerTestTags.LEFT_PAD)
+      .assertContainedIn(rootBounds, tolerancePx)
+    composeTestRule
+      .unclippedBoundsInRootPx(TimerTestTags.RIGHT_PAD)
+      .assertContainedIn(rootBounds, tolerancePx)
+    composeTestRule
+      .unclippedBoundsInRootPx(TimerTestTags.DIGITS)
+      .assertContainedIn(rootBounds, tolerancePx)
   }
 
   @Test
@@ -548,21 +552,21 @@ class TimerUiTest {
     val stoppedCd = activity.getString(R.string.timer_status_stopped)
 
     runBlocking {
-      settingsRepository.setTimerStartMode(TimerStartMode.HOLD)
-      settingsRepository.setTimerHoldTimeMillis(AppSettings.DEFAULT_TIMER_HOLD_TIME_MILLIS)
-      settingsRepository.setTimerLayout(TimerLayout.MINIMAL)
+      composeTestRule.settingsRepository.setTimerStartMode(TimerStartMode.HOLD)
+      composeTestRule.settingsRepository.setTimerHoldTimeMillis(
+        AppSettings.DEFAULT_TIMER_HOLD_TIME_MILLIS,
+      )
+      composeTestRule.settingsRepository.setTimerLayout(TimerLayout.MINIMAL)
     }
-    waitUntilCondition {
-      val current = appContainer.settings.value
+    composeTestRule.waitUntilCondition {
+      val current = composeTestRule.appContainer.settings.value
       current.timerStartMode == TimerStartMode.HOLD &&
         current.timerHoldTimeMillis == AppSettings.DEFAULT_TIMER_HOLD_TIME_MILLIS &&
         current.timerLayout == TimerLayout.MINIMAL
     }
 
-    openTimerTab()
-    waitUntilNode {
-      composeTestRule.onNodeWithTag(TimerTestTags.MINIMAL_SURFACE).assertIsDisplayed()
-    }
+    composeTestRule.openTimerTab()
+    composeTestRule.waitForTagDisplayed(TimerTestTags.MINIMAL_SURFACE)
 
     composeTestRule.mainClock.autoAdvance = false
     val stoppedTime: String
@@ -571,11 +575,11 @@ class TimerUiTest {
       composeTestRule.onNodeWithTag(TimerTestTags.MINIMAL_SURFACE).performTouchInput {
         down(Offset(width * 0.2f, height * 0.2f))
       }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(holdingCd)
       }
       composeTestRule.onNodeWithTag(TimerTestTags.MINIMAL_SURFACE).performTouchInput { up() }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(idleCd)
       }
       SystemClock.sleep(850L)
@@ -587,14 +591,14 @@ class TimerUiTest {
       composeTestRule.onNodeWithTag(TimerTestTags.MINIMAL_SURFACE).performTouchInput {
         down(Offset(width * 0.2f, height * 0.2f))
       }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(holdingCd)
       }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(armedCd)
       }
       composeTestRule.onNodeWithTag(TimerTestTags.MINIMAL_SURFACE).performTouchInput { up() }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(runningCd)
       }
 
@@ -606,7 +610,7 @@ class TimerUiTest {
         down(tapPoint)
         up()
       }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(stoppedCd)
       }
       stoppedTime = readDigitsText()
@@ -617,11 +621,11 @@ class TimerUiTest {
       composeTestRule.onNodeWithTag(TimerTestTags.MINIMAL_SURFACE).performTouchInput {
         down(Offset(width * 0.2f, height * 0.2f))
       }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(holdingCd)
       }
       composeTestRule.onNodeWithTag(TimerTestTags.MINIMAL_SURFACE).performTouchInput { up() }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(stoppedCd)
       }
       readDigitsText() shouldBe stoppedTime
@@ -636,21 +640,21 @@ class TimerUiTest {
     val stoppedCd = activity.getString(R.string.timer_status_stopped)
 
     runBlocking {
-      settingsRepository.setTimerStartMode(TimerStartMode.INSTANT)
-      settingsRepository.setTimerLayout(TimerLayout.MINIMAL)
-      settingsRepository.setTimerShowWhileRunning(false)
-      settingsRepository.setTimerDecimals(2)
+      composeTestRule.settingsRepository.setTimerStartMode(TimerStartMode.INSTANT)
+      composeTestRule.settingsRepository.setTimerLayout(TimerLayout.MINIMAL)
+      composeTestRule.settingsRepository.setTimerShowWhileRunning(false)
+      composeTestRule.settingsRepository.setTimerDecimals(2)
     }
-    waitUntilCondition {
-      val current = appContainer.settings.value
+    composeTestRule.waitUntilCondition {
+      val current = composeTestRule.appContainer.settings.value
       current.timerStartMode == TimerStartMode.INSTANT &&
         current.timerLayout == TimerLayout.MINIMAL &&
         !current.timerShowWhileRunning &&
         current.timerDecimals == 2
     }
 
-    openTimerTab()
-    waitUntilNode {
+    composeTestRule.openTimerTab()
+    composeTestRule.waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.MINIMAL_SURFACE).assertIsDisplayed()
       composeTestRule.onNodeWithTag(TimerTestTags.DIGITS).assertTextEquals("0.00")
     }
@@ -662,7 +666,7 @@ class TimerUiTest {
         down(tapPoint)
         up()
       }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(runningCd)
         composeTestRule.onNodeWithTag(TimerTestTags.HIDDEN_STOPWATCH).assertIsDisplayed()
         composeTestRule.onNodeWithTag(TimerTestTags.DIGITS).assertDoesNotExist()
@@ -676,7 +680,7 @@ class TimerUiTest {
         down(tapPoint)
         up()
       }
-      waitUntilNode {
+      composeTestRule.waitUntilNode {
         composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(stoppedCd)
         composeTestRule.onNodeWithTag(TimerTestTags.COPY_BUTTON).assertIsDisplayed()
       }
@@ -694,30 +698,29 @@ class TimerUiTest {
     val scramblerTab = activity.getString(R.string.nav_scrambler)
     val settingsCd = activity.getString(R.string.settings)
 
-    openTimerTab()
+    composeTestRule.openTimerTab()
     composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).performClick()
-    waitUntilNode {
+    composeTestRule.waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertIsDisplayed()
       composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertDoesNotExist()
       composeTestRule.onNode(hasText(scramblerTab) and hasClickAction()).assertDoesNotExist()
     }
 
     Espresso.pressBack()
-    waitUntilNode {
+    composeTestRule.waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsDisplayed()
       composeTestRule.onNodeWithContentDescription(settingsCd).assertIsDisplayed()
       composeTestRule.onNode(hasText(scramblerTab) and hasClickAction()).assertIsDisplayed()
       composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertDoesNotExist()
     }
 
-    composeTestRule.onNodeWithContentDescription(settingsCd).performClick()
-    waitUntilNode {
-      composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertIsDisplayed()
+    composeTestRule.openSettingsHub()
+    composeTestRule.waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.ROOT).assertDoesNotExist()
     }
 
     Espresso.pressBack()
-    waitUntilNode {
+    composeTestRule.waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.ROOT).assertIsDisplayed()
       composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsDisplayed()
       composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertDoesNotExist()
@@ -726,90 +729,24 @@ class TimerUiTest {
 
   @Test
   fun keepScreenOnTracksTimerTabAndSetting() {
-    val scramblerTab = activity.getString(R.string.nav_scrambler)
-
-    waitUntilNode {
-      composeTestRule.onNodeWithTag(ScramblerTestTags.GENERATE_BUTTON).assertIsDisplayed()
-    }
+    composeTestRule.waitForTagDisplayed(ScramblerTestTags.GENERATE_BUTTON)
     hasKeepScreenOnView() shouldBe false
 
-    openTimerTab()
-    waitUntilCondition { hasKeepScreenOnView() }
+    composeTestRule.openTimerTab()
+    composeTestRule.waitUntilCondition { hasKeepScreenOnView() }
 
-    runBlocking { settingsRepository.setTimerKeepScreenOn(false) }
-    waitUntilCondition { !hasKeepScreenOnView() }
+    runBlocking { composeTestRule.settingsRepository.setTimerKeepScreenOn(false) }
+    composeTestRule.waitUntilCondition { !hasKeepScreenOnView() }
 
-    runBlocking { settingsRepository.setTimerKeepScreenOn(true) }
-    waitUntilCondition { hasKeepScreenOnView() }
+    runBlocking { composeTestRule.settingsRepository.setTimerKeepScreenOn(true) }
+    composeTestRule.waitUntilCondition { hasKeepScreenOnView() }
 
-    composeTestRule.onNode(hasText(scramblerTab) and hasClickAction()).performClick()
-    waitUntilNode {
-      composeTestRule.onNodeWithTag(ScramblerTestTags.GENERATE_BUTTON).assertIsDisplayed()
-    }
-    waitUntilCondition { !hasKeepScreenOnView() }
+    composeTestRule.clickBottomTab(R.string.nav_scrambler)
+    composeTestRule.waitForTagDisplayed(ScramblerTestTags.GENERATE_BUTTON)
+    composeTestRule.waitUntilCondition { !hasKeepScreenOnView() }
   }
 
-  private fun openTimerTab() {
-    val timerTab = activity.getString(R.string.nav_timer)
-    composeTestRule.onNode(hasText(timerTab) and hasClickAction()).performClick()
-    waitUntilNode {
-      composeTestRule.onNodeWithTag(TimerTestTags.ROOT).assertIsDisplayed()
-      composeTestRule.onNodeWithTag(TimerTestTags.DIGITS).assertIsDisplayed()
-    }
-  }
-
-  private fun SemanticsNodeInteraction.assertTimerStatus(status: String): SemanticsNodeInteraction =
-    assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, status))
-
-  private fun readDigitsText(): String =
-    composeTestRule
-      .onNodeWithTag(TimerTestTags.DIGITS)
-      .fetchSemanticsNode()
-      .config[SemanticsProperties.Text]
-      .joinToString(separator = "") { it.text }
-
-  private fun readClipboardText(clipboardManager: ClipboardManager): String? =
-    composeTestRule.runOnUiThread {
-      clipboardManager.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
-    }
-
-  private fun waitUntilNode(assertion: () -> Unit) {
-    waitUntilCondition {
-      runCatching {
-          assertion()
-          true
-        }
-        .getOrDefault(false)
-    }
-  }
-
-  private fun waitUntilCondition(predicate: () -> Boolean) {
-    if (composeTestRule.mainClock.autoAdvance) {
-      composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS, condition = predicate)
-    } else {
-      val deadline = SystemClock.uptimeMillis() + TIMEOUT_MILLIS
-      while (!predicate()) {
-        if (SystemClock.uptimeMillis() >= deadline) {
-          throw AssertionError("Condition not met within ${TIMEOUT_MILLIS}ms")
-        }
-        composeTestRule.mainClock.advanceTimeByFrame()
-        SystemClock.sleep(16L)
-      }
-    }
-  }
-
-  private fun unclippedRotatedBoundsInRoot(testTag: String): Rect {
-    val coordinates =
-      composeTestRule.onNodeWithTag(testTag).fetchSemanticsNode().layoutInfo.coordinates
-    return coordinates.findRootCoordinates().localBoundingBoxOf(coordinates, clipBounds = false)
-  }
-
-  private fun Rect.assertContainedIn(container: Rect, tolerancePx: Float) {
-    left shouldBeGreaterThanOrEqualTo container.left - tolerancePx
-    top shouldBeGreaterThanOrEqualTo container.top - tolerancePx
-    right shouldBeLessThanOrEqualTo container.right + tolerancePx
-    bottom shouldBeLessThanOrEqualTo container.bottom + tolerancePx
-  }
+  private fun readDigitsText(): String = composeTestRule.readNodeText(TimerTestTags.DIGITS)
 
   private fun hasKeepScreenOnView(): Boolean = composeTestRule.runOnUiThread {
     val content = activity.findViewById<View>(android.R.id.content) ?: return@runOnUiThread false
@@ -836,7 +773,9 @@ class TimerUiTest {
       timerHapticsEnabled
 
   private companion object {
-    const val TIMEOUT_MILLIS = 5_000L
     val BOUNDS_TOLERANCE = 1.dp
   }
 }
+
+internal fun SemanticsNodeInteraction.assertTimerStatus(status: String): SemanticsNodeInteraction =
+  assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, status))

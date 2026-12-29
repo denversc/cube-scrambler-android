@@ -451,123 +451,36 @@ internal fun Cube3DCanvas(
     Box(
       modifier =
         Modifier.size(canvasSize)
-          .pointerInput(Unit) {
-            awaitEachGesture {
-              awaitFirstDown(requireUnconsumed = false)
-              cancelMotion()
-            }
-          }
-          .pointerInput(canvasSizePx, angleState) {
-            if (canvasSizePx <= 0f) return@pointerInput
-            val degreesPerPx = DRAG_DEGREES_PER_CANVAS_WIDTH / canvasSizePx
-            val touchSlop = viewConfiguration.touchSlop
-            val velocityTracker = VelocityTracker()
-
-            awaitEachGesture {
-              awaitFirstDown(requireUnconsumed = false)
-              cancelMotion()
-              velocityTracker.resetTracking()
-
-              var dragYaw = yawAnim.value
-              var dragPitch = pitchAnim.value
-              var dragZoom = zoomAnim.value
-              var totalPan = Offset.Zero
-              var gestureActive = false
-              var sawMultiTouch = false
-              var isFirstDragSample = true
-              var gestureCanceled = false
-
-              do {
-                val event = awaitPointerEvent()
-                val pressedChanges = event.changes.filter { it.pressed }
-                val pressedCount = pressedChanges.size
-                if (pressedCount == 0) break
-
-                if (event.changes.any { it.isConsumed }) {
-                  gestureCanceled = true
-                  break
+          .cube3DOrbitZoomGesture(
+            canvasSizePx = canvasSizePx,
+            angleState = angleState,
+            yawAnim = yawAnim,
+            pitchAnim = pitchAnim,
+            zoomAnim = zoomAnim,
+            onCancelMotion = ::cancelMotion,
+            onApplyGestureTransform = { dragYaw, dragPitch, dragZoom ->
+              angleState.update(dragYaw, dragPitch, dragZoom)
+              motionJob?.cancel()
+              motionJob = null
+              coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                yawAnim.snapTo(dragYaw)
+                pitchAnim.snapTo(dragPitch)
+                zoomAnim.snapTo(dragZoom)
+              }
+            },
+            onStartInertia = { yawVelocity, pitchVelocity ->
+              motionJob?.cancel()
+              motionJob = coroutineScope.launch {
+                if (yawVelocity != 0f) {
+                  launch { yawAnim.animateDecay(yawVelocity, decaySpec) }
                 }
-
-                val zoomChange = event.calculateZoom()
-                val panChange = event.calculatePan()
-
-                if (pressedCount >= 2) {
-                  sawMultiTouch = true
-                  isFirstDragSample = true
-                  velocityTracker.resetTracking()
-                  if (!gestureActive) {
-                    gestureActive = true
-                  }
-                } else if (!gestureActive) {
-                  totalPan += panChange
-                  if (totalPan.getDistance() > touchSlop || abs(zoomChange - 1f) > 0.01f) {
-                    gestureActive = true
-                  }
-                }
-
-                if (gestureActive) {
-                  if (pressedCount >= 2 && zoomChange.isFinite() && zoomChange > 0f) {
-                    dragZoom = clampCubeViewZoom(dragZoom * zoomChange)
-                  }
-                  if (panChange != Offset.Zero) {
-                    if (pressedCount == 1 && !sawMultiTouch) {
-                      val active = pressedChanges.first()
-                      if (isFirstDragSample) {
-                        velocityTracker.addPosition(
-                          active.previousUptimeMillis,
-                          active.previousPosition,
-                        )
-                        isFirstDragSample = false
-                      }
-                      velocityTracker.addPosition(active.uptimeMillis, active.position)
-                    }
-                    dragYaw += panChange.x * degreesPerPx
-                    dragPitch = clampPitchDegrees(dragPitch + panChange.y * degreesPerPx)
-                  }
-                  angleState.update(dragYaw, dragPitch, dragZoom)
-                  motionJob?.cancel()
-                  motionJob = null
-                  coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    yawAnim.snapTo(dragYaw)
-                    pitchAnim.snapTo(dragPitch)
-                    zoomAnim.snapTo(dragZoom)
-                  }
-                  event.changes.forEach { change ->
-                    if (change.positionChanged() || pressedCount >= 2) {
-                      change.consume()
-                    }
-                  }
-                }
-              } while (true)
-
-              if (gestureActive && !gestureCanceled && !sawMultiTouch) {
-                val velocity = velocityTracker.calculateVelocity()
-                val yawVelocity =
-                  (velocity.x * degreesPerPx)
-                    .takeIf(Float::isFinite)
-                    ?.coerceIn(-MAX_INERTIA_DEGREES_PER_SECOND, MAX_INERTIA_DEGREES_PER_SECOND)
-                    ?: 0f
-                val pitchVelocity =
-                  (velocity.y * degreesPerPx)
-                    .takeIf(Float::isFinite)
-                    ?.coerceIn(-MAX_INERTIA_DEGREES_PER_SECOND, MAX_INERTIA_DEGREES_PER_SECOND)
-                    ?: 0f
-
-                if (yawVelocity != 0f || pitchVelocity != 0f) {
-                  motionJob?.cancel()
-                  motionJob = coroutineScope.launch {
-                    if (yawVelocity != 0f) {
-                      launch { yawAnim.animateDecay(yawVelocity, decaySpec) }
-                    }
-                    if (pitchVelocity != 0f) {
-                      launch { pitchAnim.animateDecay(pitchVelocity, decaySpec) }
-                    }
-                  }
+                if (pitchVelocity != 0f) {
+                  launch { pitchAnim.animateDecay(pitchVelocity, decaySpec) }
                 }
               }
-            }
-          }
-          .pointerInput(Unit) { detectTapGestures(onDoubleTap = { resetOrientationAndZoom() }) }
+            },
+            onDoubleTapReset = ::resetOrientationAndZoom,
+          )
           .testTag(ScramblerTestTags.CUBE_3D)
           .semantics {
             contentDescription = description
@@ -583,3 +496,115 @@ internal fun Cube3DCanvas(
     }
   }
 }
+
+private fun Modifier.cube3DOrbitZoomGesture(
+  canvasSizePx: Float,
+  angleState: Cube3DAngleState,
+  yawAnim: Animatable<Float, *>,
+  pitchAnim: Animatable<Float, *>,
+  zoomAnim: Animatable<Float, *>,
+  onCancelMotion: () -> Unit,
+  onApplyGestureTransform: (yaw: Float, pitch: Float, zoom: Float) -> Unit,
+  onStartInertia: (yawVelocity: Float, pitchVelocity: Float) -> Unit,
+  onDoubleTapReset: () -> Unit,
+): Modifier =
+  pointerInput(Unit) {
+      awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        onCancelMotion()
+      }
+    }
+    .pointerInput(canvasSizePx, angleState) {
+      if (canvasSizePx <= 0f) return@pointerInput
+      val degreesPerPx = DRAG_DEGREES_PER_CANVAS_WIDTH / canvasSizePx
+      val touchSlop = viewConfiguration.touchSlop
+      val velocityTracker = VelocityTracker()
+
+      awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        onCancelMotion()
+        velocityTracker.resetTracking()
+
+        var dragYaw = yawAnim.value
+        var dragPitch = pitchAnim.value
+        var dragZoom = zoomAnim.value
+        var totalPan = Offset.Zero
+        var gestureActive = false
+        var sawMultiTouch = false
+        var isFirstDragSample = true
+        var gestureCanceled = false
+
+        do {
+          val event = awaitPointerEvent()
+          val pressedChanges = event.changes.filter { it.pressed }
+          val pressedCount = pressedChanges.size
+          if (pressedCount == 0) break
+
+          if (event.changes.any { it.isConsumed }) {
+            gestureCanceled = true
+            break
+          }
+
+          val zoomChange = event.calculateZoom()
+          val panChange = event.calculatePan()
+
+          if (pressedCount >= 2) {
+            sawMultiTouch = true
+            isFirstDragSample = true
+            velocityTracker.resetTracking()
+            if (!gestureActive) {
+              gestureActive = true
+            }
+          } else if (!gestureActive) {
+            totalPan += panChange
+            if (totalPan.getDistance() > touchSlop || abs(zoomChange - 1f) > 0.01f) {
+              gestureActive = true
+            }
+          }
+
+          if (gestureActive) {
+            if (pressedCount >= 2 && zoomChange.isFinite() && zoomChange > 0f) {
+              dragZoom = clampCubeViewZoom(dragZoom * zoomChange)
+            }
+            if (panChange != Offset.Zero) {
+              if (pressedCount == 1 && !sawMultiTouch) {
+                val active = pressedChanges.first()
+                if (isFirstDragSample) {
+                  velocityTracker.addPosition(
+                    active.previousUptimeMillis,
+                    active.previousPosition,
+                  )
+                  isFirstDragSample = false
+                }
+                velocityTracker.addPosition(active.uptimeMillis, active.position)
+              }
+              dragYaw += panChange.x * degreesPerPx
+              dragPitch = clampPitchDegrees(dragPitch + panChange.y * degreesPerPx)
+            }
+            onApplyGestureTransform(dragYaw, dragPitch, dragZoom)
+            event.changes.forEach { change ->
+              if (change.positionChanged() || pressedCount >= 2) {
+                change.consume()
+              }
+            }
+          }
+        } while (true)
+
+        if (gestureActive && !gestureCanceled && !sawMultiTouch) {
+          val velocity = velocityTracker.calculateVelocity()
+          val yawVelocity =
+            (velocity.x * degreesPerPx)
+              .takeIf(Float::isFinite)
+              ?.coerceIn(-MAX_INERTIA_DEGREES_PER_SECOND, MAX_INERTIA_DEGREES_PER_SECOND) ?: 0f
+          val pitchVelocity =
+            (velocity.y * degreesPerPx)
+              .takeIf(Float::isFinite)
+              ?.coerceIn(-MAX_INERTIA_DEGREES_PER_SECOND, MAX_INERTIA_DEGREES_PER_SECOND) ?: 0f
+
+          if (yawVelocity != 0f || pitchVelocity != 0f) {
+            onStartInertia(yawVelocity, pitchVelocity)
+          }
+        }
+      }
+    }
+    .pointerInput(Unit) { detectTapGestures(onDoubleTap = { onDoubleTapReset() }) }

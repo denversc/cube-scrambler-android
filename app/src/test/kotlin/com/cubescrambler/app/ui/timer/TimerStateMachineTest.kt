@@ -10,23 +10,10 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.Test
 
 class TimerStateMachineTest {
-  private class FakeClock(initialMillis: Long = 10_000L) : MonotonicClock {
-    private var currentNanos: Long = initialMillis * 1_000_000L
-
-    override fun nowNanos(): Long = currentNanos
-
-    fun advanceMillis(millis: Long) {
-      currentNanos += millis * 1_000_000L
-    }
-
-    fun advanceNanos(nanos: Long) {
-      currentNanos += nanos
-    }
-  }
 
   private fun completePadSolve(
     machine: TimerStateMachine,
-    clock: FakeClock,
+    clock: FakeMonotonicClock,
     holdMillis: Long = 800L,
     solveMillis: Long = 12_345L,
   ) {
@@ -48,7 +35,7 @@ class TimerStateMachineTest {
 
   @Test
   fun startsIdleWithZeroElapsedAndNoPressedInputs() {
-    val machine = TimerStateMachine(clock = FakeClock())
+    val machine = TimerStateMachine(clock = FakeMonotonicClock())
     val snapshot = machine.snapshot
     snapshot.phase shouldBe TimerPhase.IDLE
     snapshot.elapsedMillis shouldBe 0L
@@ -60,7 +47,7 @@ class TimerStateMachineTest {
 
   @Test
   fun padsHoldRequiresBothPadsToHoldArmStartAndStop() {
-    val clock = FakeClock()
+    val clock = FakeMonotonicClock()
     val machine = TimerStateMachine(clock = clock)
 
     val leftOnly = machine.onPadPointerDown(TimerPad.LEFT, 1L)
@@ -118,7 +105,7 @@ class TimerStateMachineTest {
 
   @Test
   fun padsHoldZeroMillisArmsImmediatelyAndStartsOnRelease() {
-    val clock = FakeClock()
+    val clock = FakeMonotonicClock()
     val machine = TimerStateMachine(clock = clock, holdTimeMillis = 0)
 
     machine.onPadPointerDown(TimerPad.LEFT, 1L)
@@ -135,7 +122,7 @@ class TimerStateMachineTest {
 
   @Test
   fun abortedHoldFromIdleRestoresIdleAndCancelsHold() {
-    val machine = TimerStateMachine(clock = FakeClock(), holdTimeMillis = 800)
+    val machine = TimerStateMachine(clock = FakeMonotonicClock(), holdTimeMillis = 800)
 
     machine.onPadPointerDown(TimerPad.LEFT, 1L)
     val schedule =
@@ -157,7 +144,7 @@ class TimerStateMachineTest {
 
   @Test
   fun bothSafePreservesPreviousStoppedTimeOnAbortedHoldAndResetsOnlyWhenArmed() {
-    val clock = FakeClock()
+    val clock = FakeMonotonicClock()
     val machine = TimerStateMachine(clock = clock)
     completePadSolve(machine, clock, solveMillis = 12_345L)
     clock.advanceMillis(TimerStateMachine.STOP_COOLDOWN_MILLIS)
@@ -185,7 +172,7 @@ class TimerStateMachineTest {
 
   @Test
   fun pointerCancelNeverStartsTimerAndRestoresPreviousStoppedTime() {
-    val clock = FakeClock()
+    val clock = FakeMonotonicClock()
     val machine = TimerStateMachine(clock = clock)
     completePadSolve(machine, clock, solveMillis = 9_876L)
     clock.advanceMillis(TimerStateMachine.STOP_COOLDOWN_MILLIS)
@@ -216,7 +203,7 @@ class TimerStateMachineTest {
 
   @Test
   fun bothSafeRequiresAllPointersUpAndEnforcesPostStopCooldownLatch() {
-    val clock = FakeClock()
+    val clock = FakeMonotonicClock()
     val machine = TimerStateMachine(clock = clock, stopCooldownMillis = 300L)
 
     // Start and stop a solve, leaving left pointer down.
@@ -261,7 +248,7 @@ class TimerStateMachineTest {
 
   @Test
   fun cooldownAllowsReArmAtExactBoundaryAfterAllPointersLift() {
-    val clock = FakeClock()
+    val clock = FakeMonotonicClock()
     val machine = TimerStateMachine(clock = clock, stopCooldownMillis = 300L)
     completePadSolve(machine, clock, solveMillis = 2_000L)
 
@@ -272,7 +259,7 @@ class TimerStateMachineTest {
 
   @Test
   fun padsInstantStartsOnSinglePadAndStopsOnBothPads() {
-    val clock = FakeClock()
+    val clock = FakeMonotonicClock()
     val machine =
       TimerStateMachine(
         clock = clock,
@@ -296,7 +283,7 @@ class TimerStateMachineTest {
 
   @Test
   fun minimalHoldAndInstantFlowsAndCancelSafety() {
-    val clock = FakeClock()
+    val clock = FakeMonotonicClock()
     val machine =
       TimerStateMachine(
         clock = clock,
@@ -344,7 +331,7 @@ class TimerStateMachineTest {
 
   @Test
   fun onPauseCancelsHoldingAndArmedWithoutStoppingRunning() {
-    val clock = FakeClock()
+    val clock = FakeMonotonicClock()
     val machine = TimerStateMachine(clock = clock)
     completePadSolve(machine, clock, solveMillis = 4_000L)
     clock.advanceMillis(300L)
@@ -391,7 +378,7 @@ class TimerStateMachineTest {
 
   @Test
   fun updateConfigLayoutChangeCancelsHoldAndPreservesRunningAndIgnoresInactiveInputs() {
-    val clock = FakeClock()
+    val clock = FakeMonotonicClock()
     val machine = TimerStateMachine(clock = clock, layout = TimerLayout.PADS)
 
     // Deck input ignored while in PADS mode.
@@ -417,7 +404,7 @@ class TimerStateMachineTest {
 
   @Test
   fun padsInstantStaggeredTwoHandTouchDownDoesNotStopUntilBothLift() {
-    val clock = FakeClock()
+    val clock = FakeMonotonicClock()
     val machine =
       TimerStateMachine(
         clock = clock,
@@ -447,7 +434,7 @@ class TimerStateMachineTest {
 
   @Test
   fun minimalInstantTwoFingerTouchDownDoesNotStopUntilBothLift() {
-    val clock = FakeClock()
+    val clock = FakeMonotonicClock()
     val machine =
       TimerStateMachine(
         clock = clock,
@@ -475,7 +462,7 @@ class TimerStateMachineTest {
 
   @Test
   fun padsHoldLiftBounceDoesNotPrematurelyStopBeforeBothHandsLift() {
-    val clock = FakeClock()
+    val clock = FakeMonotonicClock()
     val machine =
       TimerStateMachine(
         clock = clock,
@@ -512,7 +499,7 @@ class TimerStateMachineTest {
 
   @Test
   fun zeroInitialClockDoesNotTriggerStopCooldown() {
-    val clock = FakeClock(initialMillis = 0L)
+    val clock = FakeMonotonicClock(initialMillis = 0L)
     val machine =
       TimerStateMachine(
         clock = clock,
@@ -526,7 +513,7 @@ class TimerStateMachineTest {
 
   @Test
   fun updateConfigHoldTimeChangeMidHoldCancelsAndRestoresPriorState() {
-    val clock = FakeClock()
+    val clock = FakeMonotonicClock()
     val machine =
       TimerStateMachine(
         clock = clock,

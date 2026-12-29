@@ -36,19 +36,9 @@ class TimerViewModelTest {
   private val mainDispatcher = StandardTestDispatcher()
   private val viewModelStores = mutableListOf<ViewModelStore>()
 
-  private class FakeClock(initialMillis: Long = 1_000L) : MonotonicClock {
-    private var currentNanos: Long = initialMillis * 1_000_000L
-
-    override fun nowNanos(): Long = currentNanos
-
-    fun advanceMillis(millis: Long) {
-      currentNanos += millis * 1_000_000L
-    }
-  }
-
   private fun createViewModel(
     settings: MutableStateFlow<AppSettings>,
-    clock: MonotonicClock = FakeClock(),
+    clock: MonotonicClock = FakeMonotonicClock(),
   ): TimerViewModel {
     val store = ViewModelStore().also(viewModelStores::add)
     val factory =
@@ -112,7 +102,7 @@ class TimerViewModelTest {
   fun drivesHoldDelayCoroutineAndCancelsOnEarlyRelease() =
     runTest(mainDispatcher) {
       val settings = MutableStateFlow(AppSettings(timerHoldTimeMillis = 800))
-      val clock = FakeClock()
+      val clock = FakeMonotonicClock()
       val viewModel = createViewModel(settings, clock)
       val haptics = collectHaptics(viewModel)
 
@@ -156,7 +146,7 @@ class TimerViewModelTest {
             timerHapticsEnabled = true,
           ),
         )
-      val clock = FakeClock()
+      val clock = FakeMonotonicClock()
       val viewModel = createViewModel(settings, clock)
       val haptics = collectHaptics(viewModel)
       var uiStateEmissions = 0
@@ -222,7 +212,7 @@ class TimerViewModelTest {
             timerHapticsEnabled = false,
           ),
         )
-      val clock = FakeClock()
+      val clock = FakeMonotonicClock()
       val viewModel = createViewModel(settings, clock)
       val haptics = collectHaptics(viewModel)
 
@@ -243,7 +233,7 @@ class TimerViewModelTest {
         MutableStateFlow(
           AppSettings(timerLayout = TimerLayout.MINIMAL, timerHoldTimeMillis = 500),
         )
-      val clock = FakeClock()
+      val clock = FakeMonotonicClock()
       val viewModel = createViewModel(settings, clock)
 
       viewModel.onDeckPointerDown(1L)

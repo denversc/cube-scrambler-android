@@ -293,8 +293,6 @@ class ScramblerAndSettingsUiTest {
       composeTestRule.onNodeWithContentDescription(navigateBackCd).performClick()
 
       // Verify About subpage displays version, build time, GitHub link, and Web link
-      val expectedBuildTimeLabel =
-        activity.getString(R.string.build_time_label, BuildConfig.BUILD_TIME_UTC)
       composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
         runCatching {
             composeTestRule.onNodeWithTag(SettingsTestTags.HUB_ABOUT).assertIsDisplayed()
@@ -316,7 +314,7 @@ class ScramblerAndSettingsUiTest {
       composeTestRule
         .onNodeWithTag(SettingsTestTags.BUILD_TIME_LABEL)
         .assertIsDisplayed()
-        .assertTextEquals(expectedBuildTimeLabel)
+        .assertTextEquals(BuildConfig.BUILD_TIME_UTC)
       composeTestRule
         .onNodeWithTag(SettingsTestTags.GITHUB_LINK_ROW)
         .performScrollTo()

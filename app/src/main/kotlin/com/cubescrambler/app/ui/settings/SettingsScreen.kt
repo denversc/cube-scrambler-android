@@ -901,7 +901,7 @@ private fun AboutSettingsPage(
         style = MaterialTheme.typography.titleMedium,
       )
       Text(
-        text = stringResource(R.string.build_time_label, BuildConfig.BUILD_TIME_UTC),
+        text = BuildConfig.BUILD_TIME_UTC,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testTag(SettingsTestTags.BUILD_TIME_LABEL),

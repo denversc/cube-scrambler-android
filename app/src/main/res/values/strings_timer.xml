@@ -11,7 +11,6 @@
     <string name="timer_pad_state_released">Released</string>
     <string name="timer_hint_hold">Hold anywhere to start</string>
     <string name="timer_hint_tap">Tap anywhere to start</string>
-    <string name="timer_exit_fullscreen_cd">Exit fullscreen</string>
     <string name="timer_leds_cd">Timer status</string>
     <string name="timer_status_idle">Timer ready</string>
     <string name="timer_status_holding">Holding to arm timer</string>

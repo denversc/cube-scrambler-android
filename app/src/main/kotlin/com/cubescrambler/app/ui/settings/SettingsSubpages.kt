@@ -136,6 +136,7 @@ internal fun AppearanceSettingsPage(
   settings: AppSettings,
   innerPadding: PaddingValues,
   onThemeModeSelected: (ThemeMode) -> Unit,
+  onFullScreenEnabledChanged: (Boolean) -> Unit,
 ) {
   SettingsSubpageColumn(innerPadding = innerPadding) {
     SegmentedSettingRow(
@@ -153,6 +154,14 @@ internal fun AppearanceSettingsPage(
           modifier = Modifier.size(SegmentedButtonDefaults.IconSize),
         )
       },
+    )
+    HorizontalDivider()
+    SwitchSettingRow(
+      title = stringResource(R.string.settings_full_screen_label),
+      subtitle = stringResource(R.string.settings_full_screen_subtitle),
+      checked = settings.fullScreenEnabled,
+      onCheckedChange = onFullScreenEnabledChanged,
+      testTag = SettingsTestTags.FULL_SCREEN_ENABLED,
     )
   }
 }

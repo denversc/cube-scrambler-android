@@ -1,8 +1,5 @@
 package com.cubescrambler.app.ui
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -10,12 +7,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Timer
@@ -23,33 +22,27 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -104,8 +97,15 @@ fun CubeScramblerApp(
   algorithmsViewModelFactory: ViewModelProvider.Factory,
   timerViewModelFactory: ViewModelProvider.Factory,
   isDarkTheme: Boolean,
+  fullScreenEnabled: Boolean = true,
+  onFullScreenChanged: (Boolean) -> Unit = {},
 ) {
   val rootNavController = rememberNavController()
+  val rootBackStackEntry by rootNavController.currentBackStackEntryAsState()
+  val rootRoute = rootBackStackEntry?.destination?.route
+  val useImmersive = fullScreenEnabled && rootRoute != SETTINGS_ROUTE
+
+  LaunchedEffect(useImmersive) { onFullScreenChanged(useImmersive) }
 
   val fadeSpec = tween<Float>(durationMillis = 700)
   NavHost(
@@ -125,6 +125,7 @@ fun CubeScramblerApp(
         algorithmsViewModelFactory = algorithmsViewModelFactory,
         timerViewModelFactory = timerViewModelFactory,
         isDarkTheme = isDarkTheme,
+        fullScreenEnabled = fullScreenEnabled,
         onOpenSettings = { rootNavController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } },
       )
     }
@@ -144,6 +145,7 @@ private fun MainTabsScaffold(
   algorithmsViewModelFactory: ViewModelProvider.Factory,
   timerViewModelFactory: ViewModelProvider.Factory,
   isDarkTheme: Boolean,
+  fullScreenEnabled: Boolean,
   onOpenSettings: () -> Unit,
 ) {
   val tabNavController = rememberNavController()
@@ -153,19 +155,15 @@ private fun MainTabsScaffold(
   val isScramblerScreen = currentRoute == AppDestination.Scrambler.route
   val isTimerScreen = currentRoute == AppDestination.Timer.route
 
-  var isTimerFullscreen by rememberSaveable { mutableStateOf(false) }
   var isTimerChromeHidden by remember { mutableStateOf(false) }
   var scramblerCopyPayload by remember { mutableStateOf<CopyPayload?>(null) }
   var timerCopyPayload by remember { mutableStateOf<CopyPayload?>(null) }
 
   LaunchedEffect(currentRoute) {
     if (currentRoute != null && currentRoute != AppDestination.Timer.route) {
-      isTimerFullscreen = false
       isTimerChromeHidden = false
     }
   }
-
-  ImmersiveFullscreenEffect(isFullscreen = isTimerFullscreen)
 
   val hideChromeInPlace = isTimerScreen && isTimerChromeHidden
   val chromeAlpha by
@@ -196,47 +194,50 @@ private fun MainTabsScaffold(
   Scaffold(
     modifier = Modifier.fillMaxSize(),
     contentWindowInsets =
-      if (isTimerFullscreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+      if (fullScreenEnabled) WindowInsets.navigationBars else ScaffoldDefaults.contentWindowInsets,
     topBar = {
-      if (!isTimerFullscreen) {
-        MainTopAppBar(
-          isScramblerScreen = isScramblerScreen,
-          isTimerScreen = isTimerScreen,
-          scramblerCopyPayload = scramblerCopyPayload,
-          timerCopyPayload = timerCopyPayload,
-          isDarkTheme = isDarkTheme,
-          hideChromeInPlace = hideChromeInPlace,
-          onEnterTimerFullscreen = { isTimerFullscreen = true },
-          onOpenSettings = onOpenSettings,
-          modifier = chromeModifier,
-        )
-      }
+      MainTopAppBar(
+        isScramblerScreen = isScramblerScreen,
+        isTimerScreen = isTimerScreen,
+        scramblerCopyPayload = scramblerCopyPayload,
+        timerCopyPayload = timerCopyPayload,
+        isDarkTheme = isDarkTheme,
+        hideChromeInPlace = hideChromeInPlace,
+        ignoreDisplayCutout = fullScreenEnabled,
+        onOpenSettings = onOpenSettings,
+        modifier = chromeModifier,
+      )
     },
     bottomBar = {
-      if (!isTimerFullscreen) {
-        Box(modifier = chromeModifier) {
-          NavigationBar {
-            AppDestination.entries.forEach { destination ->
-              val label = stringResource(destination.labelRes)
-              val selected =
-                currentDestination?.hierarchy?.any { it.route == destination.route } == true
-              NavigationBarItem(
-                selected = selected,
-                enabled = !hideChromeInPlace,
-                modifier = hideChromeSemantics,
-                onClick = {
-                  tabNavController.navigate(destination.route) {
-                    popUpTo(tabNavController.graph.findStartDestination().id) {
-                      saveState = true
-                    }
-                    launchSingleTop = true
-                    restoreState = true
+      Box(modifier = chromeModifier) {
+        NavigationBar(
+          windowInsets =
+            if (fullScreenEnabled) {
+              WindowInsets.navigationBars
+            } else {
+              NavigationBarDefaults.windowInsets
+            },
+        ) {
+          AppDestination.entries.forEach { destination ->
+            val label = stringResource(destination.labelRes)
+            val selected =
+              currentDestination?.hierarchy?.any { it.route == destination.route } == true
+            NavigationBarItem(
+              selected = selected,
+              enabled = !hideChromeInPlace,
+              modifier = hideChromeSemantics,
+              onClick = {
+                tabNavController.navigate(destination.route) {
+                  popUpTo(tabNavController.graph.findStartDestination().id) {
+                    saveState = true
                   }
-                },
-                icon = { Icon(imageVector = destination.icon, contentDescription = null) },
-                label = { Text(text = label) },
-              )
-            }
+                  launchSingleTop = true
+                  restoreState = true
+                }
+              },
+              icon = { Icon(imageVector = destination.icon, contentDescription = null) },
+              label = { Text(text = label) },
+            )
           }
         }
       }
@@ -270,16 +271,10 @@ private fun MainTabsScaffold(
         TimerScreen(
           viewModel = timerViewModel,
           isDarkTheme = isDarkTheme,
-          isFullscreen = isTimerFullscreen,
-          onExitFullscreen = { isTimerFullscreen = false },
+          ignoreDisplayCutout = fullScreenEnabled,
           onChromeHiddenChanged = { isTimerChromeHidden = it },
           onCopyPayloadChanged = { timerCopyPayload = it },
-          modifier =
-            if (isTimerFullscreen) {
-              Modifier.fillMaxSize()
-            } else {
-              Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
-            },
+          modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         )
       }
     }
@@ -295,13 +290,19 @@ private fun MainTopAppBar(
   timerCopyPayload: CopyPayload?,
   isDarkTheme: Boolean,
   hideChromeInPlace: Boolean,
-  onEnterTimerFullscreen: () -> Unit,
+  ignoreDisplayCutout: Boolean,
   onOpenSettings: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val hideChromeSemantics = Modifier.hideWhenChromeHidden(hideChromeInPlace)
   Box(modifier = modifier) {
     TopAppBar(
+      windowInsets =
+        if (ignoreDisplayCutout) {
+          WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
+        } else {
+          TopAppBarDefaults.windowInsets
+        },
       title = {
         Text(text = stringResource(R.string.app_name), modifier = hideChromeSemantics)
       },
@@ -335,16 +336,6 @@ private fun MainTopAppBar(
               modifier = hideChromeSemantics,
             )
           }
-          IconButton(
-            onClick = onEnterTimerFullscreen,
-            enabled = !hideChromeInPlace,
-            modifier = hideChromeSemantics.testTag(TimerTestTags.FULLSCREEN_BUTTON),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.Fullscreen,
-              contentDescription = stringResource(R.string.action_fullscreen),
-            )
-          }
         }
         IconButton(
           onClick = onOpenSettings,
@@ -361,35 +352,5 @@ private fun MainTopAppBar(
   }
 }
 
-@Composable
-private fun ImmersiveFullscreenEffect(isFullscreen: Boolean) {
-  val context = LocalContext.current
-  val view = LocalView.current
-  DisposableEffect(isFullscreen, view) {
-    if (!isFullscreen) {
-      return@DisposableEffect onDispose {}
-    }
-    val window = context.findActivity()?.window
-    val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-    val previousBehavior = controller?.systemBarsBehavior
-    controller?.systemBarsBehavior =
-      WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-    controller?.hide(WindowInsetsCompat.Type.systemBars())
-    onDispose {
-      if (previousBehavior != null) {
-        controller.systemBarsBehavior = previousBehavior
-      }
-      controller?.show(WindowInsetsCompat.Type.systemBars())
-    }
-  }
-}
-
 private fun Modifier.hideWhenChromeHidden(hideChrome: Boolean): Modifier =
   if (hideChrome) semantics { hideFromAccessibility() } else this
-
-private tailrec fun Context.findActivity(): Activity? =
-  when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-  }

@@ -90,10 +90,6 @@ class TimerUiTest {
     composeTestRule.onNodeWithTag(TimerTestTags.LED_RUNNING).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TimerTestTags.LEFT_PAD).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TimerTestTags.RIGHT_PAD).assertIsDisplayed()
-    composeTestRule
-      .onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON)
-      .assertIsDisplayed()
-      .assertIsEnabled()
     composeTestRule.onNodeWithTag(TimerTestTags.COPY_BUTTON).assertDoesNotExist()
   }
 
@@ -178,7 +174,6 @@ class TimerUiTest {
       composeTestRule.tapMinimalSurface()
       composeTestRule.waitForTimerStatus(runningCd)
       composeTestRule.waitUntilNode {
-        composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsNotEnabled()
         composeTestRule.onNodeWithContentDescription(settingsCd).assertIsNotEnabled()
       }
 
@@ -195,9 +190,6 @@ class TimerUiTest {
 
       val stoppedTime = readDigitsText()
       stoppedTime shouldNotBe "0.000"
-      composeTestRule.waitUntilNode {
-        composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsEnabled()
-      }
 
       // Wait past the 300ms post-stop cooldown before clicking Copy to verify touch isolation.
       SystemClock.sleep(350L)

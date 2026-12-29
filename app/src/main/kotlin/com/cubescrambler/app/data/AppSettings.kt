@@ -46,6 +46,7 @@ enum class TimerRotation(val degrees: Int) {
 /** Immutable snapshot of all persisted user preferences and the last generated scramble. */
 data class AppSettings(
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
+  val fullScreenEnabled: Boolean = true,
   val lastScramble: List<Move>? = null,
   val scramblerTextScale: Int = DEFAULT_SCALE,
   val scramblerCubeViewMode: ScramblerCubeViewMode = ScramblerCubeViewMode.NET,

@@ -58,12 +58,14 @@ class SettingsViewModelTest {
         }
 
       viewModel.setThemeMode(ThemeMode.DARK)
+      viewModel.setFullScreenEnabled(false)
       viewModel.setScramblerTextScale(150)
       viewModel.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
       advanceUntilIdle()
 
       val persisted = repository.settings.first()
       persisted.themeMode shouldBe ThemeMode.DARK
+      persisted.fullScreenEnabled shouldBe false
       persisted.scramblerTextScale shouldBe 150
       persisted.scramblerCubeViewMode shouldBe ScramblerCubeViewMode.SINGLE_FACE
       viewModel.settings.value shouldBe persisted
@@ -165,6 +167,7 @@ class SettingsViewModelTest {
       val customized =
         AppSettings(
           themeMode = ThemeMode.DARK,
+          fullScreenEnabled = false,
           lastScramble = initialScramble,
           scramblerTextScale = 175,
           scramblerCubeViewMode = ScramblerCubeViewMode.SINGLE_FACE,

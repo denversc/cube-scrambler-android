@@ -39,6 +39,10 @@ class SettingsRepository(
     dataStore.edit { prefs -> prefs[Keys.THEME_MODE] = mode.name }
   }
 
+  suspend fun setFullScreenEnabled(enabled: Boolean) {
+    dataStore.edit { prefs -> prefs[Keys.FULL_SCREEN_ENABLED] = enabled }
+  }
+
   suspend fun setLastScramble(moves: List<Move>?) {
     dataStore.edit { prefs ->
       if (moves.isNullOrEmpty()) {
@@ -122,7 +126,7 @@ class SettingsRepository(
   }
 
   /**
-   * Resets all 18 user settings to their defaults while keeping the last scramble untouched,
+   * Resets all 19 user settings to their defaults while keeping the last scramble untouched,
    * returning the pre-reset [AppSettings] snapshot captured atomically inside the transaction.
    */
   suspend fun resetToDefaults(): AppSettings {
@@ -135,12 +139,13 @@ class SettingsRepository(
   }
 
   /**
-   * Atomically restores all 18 user settings from [snapshot] (clamping bounded numeric values)
+   * Atomically restores all 19 user settings from [snapshot] (clamping bounded numeric values)
    * while leaving the stored last scramble untouched.
    */
   suspend fun restoreSettings(snapshot: AppSettings) {
     dataStore.edit { prefs ->
       prefs[Keys.THEME_MODE] = snapshot.themeMode.name
+      prefs[Keys.FULL_SCREEN_ENABLED] = snapshot.fullScreenEnabled
       prefs[Keys.SCRAMBLER_TEXT_SCALE] = AppSettings.clampScale(snapshot.scramblerTextScale)
       prefs[Keys.SCRAMBLER_CUBE_VIEW_MODE] = snapshot.scramblerCubeViewMode.name
       prefs[Keys.SCRAMBLER_CUBE_STYLE] = snapshot.scramblerCubeStyle.name
@@ -165,6 +170,7 @@ class SettingsRepository(
   private fun mapPreferences(prefs: Preferences): AppSettings =
     AppSettings(
       themeMode = parseEnumOrDefault(prefs[Keys.THEME_MODE], ThemeMode.entries, ThemeMode.SYSTEM),
+      fullScreenEnabled = prefs[Keys.FULL_SCREEN_ENABLED] ?: true,
       lastScramble = prefs[Keys.LAST_SCRAMBLE]?.let(Move::parseMovesOrNull),
       scramblerTextScale =
         AppSettings.clampScale(prefs[Keys.SCRAMBLER_TEXT_SCALE] ?: AppSettings.DEFAULT_SCALE),
@@ -218,6 +224,7 @@ class SettingsRepository(
 
   internal object Keys {
     val THEME_MODE: Preferences.Key<String> = stringPreferencesKey("theme_mode")
+    val FULL_SCREEN_ENABLED: Preferences.Key<Boolean> = booleanPreferencesKey("full_screen_enabled")
     val LAST_SCRAMBLE: Preferences.Key<String> = stringPreferencesKey("last_scramble")
     val SCRAMBLER_TEXT_SCALE: Preferences.Key<Int> = intPreferencesKey("scrambler_text_scale")
     val SCRAMBLER_CUBE_VIEW_MODE: Preferences.Key<String> =
@@ -248,6 +255,7 @@ class SettingsRepository(
     val USER_SETTING_KEYS: List<Preferences.Key<*>> =
       listOf(
         THEME_MODE,
+        FULL_SCREEN_ENABLED,
         SCRAMBLER_TEXT_SCALE,
         SCRAMBLER_CUBE_VIEW_MODE,
         SCRAMBLER_CUBE_STYLE,

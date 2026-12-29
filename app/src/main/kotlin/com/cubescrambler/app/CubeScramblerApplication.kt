@@ -58,6 +58,16 @@ class AppContainer(
         initialValue = AppSettings().themeMode,
       )
 
+  val fullScreenEnabled: StateFlow<Boolean> =
+    settings
+      .map { it.fullScreenEnabled }
+      .distinctUntilChanged()
+      .stateIn(
+        scope = applicationScope,
+        started = SharingStarted.Eagerly,
+        initialValue = AppSettings().fullScreenEnabled,
+      )
+
   fun settingsViewModelFactory(): ViewModelProvider.Factory =
     SettingsViewModel.factory(
       settingsRepository = settingsRepository,

@@ -8,7 +8,6 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 internal const val CUBE_3D_GRID_SIZE: Int = 3
-internal const val CUBE_3D_CUBIE_COUNT: Int = 27
 internal const val CUBE_3D_STICKER_COUNT: Int = 54
 internal const val CUBE_3D_FLOATS_PER_VERTEX: Int = 14
 
@@ -53,9 +52,6 @@ internal const val CUBE_3D_MATERIAL_STICKERLESS: Float = 3f
 internal class Cube3DMesh(
   val vertices: FloatArray,
   val indices: IntArray,
-  val cubieCount: Int,
-  val stickerCount: Int,
-  val hasInnerCore: Boolean,
 ) {
   val vertexCount: Int
     get() = vertices.size / CUBE_3D_FLOATS_PER_VERTEX
@@ -645,11 +641,10 @@ private fun appendRaisedRoundedSticker(
   }
 }
 
-private fun appendExteriorStickers(verts: FloatBufferList, idxs: IntBufferList): Int {
+private fun appendExteriorStickers(verts: FloatBufferList, idxs: IntBufferList) {
   val flatFaceHalf = CUBE_3D_CUBIE_HALF - CUBE_3D_BEVEL_SIZE
   val stickerHalf = flatFaceHalf * 0.88f
   val stickerCornerRadius = stickerHalf * 0.24f
-  var stickerCount = 0
   for (basis in CUBE_FACE_BASES) {
     for (row in 0 until CUBE_3D_GRID_SIZE) {
       for (col in 0 until CUBE_3D_GRID_SIZE) {
@@ -673,11 +668,9 @@ private fun appendExteriorStickers(verts: FloatBufferList, idxs: IntBufferList):
           topHeight = CUBE_3D_STICKER_HEIGHT,
           topBevelInset = CUBE_3D_STICKER_BEVEL_INSET,
         )
-        stickerCount++
       }
     }
   }
-  return stickerCount
 }
 
 private fun appendSphereCore(
@@ -765,7 +758,6 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
 
   return when (style) {
     ScramblerCubeStyle.STICKERED -> {
-      var cubieCount = 0
       for (ix in -1..1) {
         for (iy in -1..1) {
           for (iz in -1..1) {
@@ -785,7 +777,6 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
               materialId = CUBE_3D_MATERIAL_PLASTIC,
               cubieGrid = cubieGrid,
             )
-            cubieCount++
           }
         }
       }
@@ -798,18 +789,14 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
         sectors = CUBE_3D_CORE_SECTORS,
         materialId = CUBE_3D_MATERIAL_CORE,
       )
-      val stickerCount = appendExteriorStickers(verts, idxs)
+      appendExteriorStickers(verts, idxs)
       Cube3DMesh(
         vertices = verts.toFloatArray(),
         indices = idxs.toIntArray(),
-        cubieCount = cubieCount,
-        stickerCount = stickerCount,
-        hasInnerCore = true,
       )
     }
 
     ScramblerCubeStyle.STICKERLESS -> {
-      var cubieCount = 0
       for (ix in -1..1) {
         for (iy in -1..1) {
           for (iz in -1..1) {
@@ -830,7 +817,6 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
               cubieGrid = cubieGrid,
               stickerSlotForNormal = { normal -> exteriorStickerSlot(ix, iy, iz, normal) },
             )
-            cubieCount++
           }
         }
       }
@@ -845,9 +831,6 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
       Cube3DMesh(
         vertices = verts.toFloatArray(),
         indices = idxs.toIntArray(),
-        cubieCount = cubieCount,
-        stickerCount = CUBE_3D_STICKER_COUNT,
-        hasInnerCore = true,
       )
     }
 
@@ -877,13 +860,10 @@ internal fun buildCube3DMesh(style: ScramblerCubeStyle = ScramblerCubeStyle.STIC
           }
         }
       }
-      val stickerCount = appendExteriorStickers(verts, idxs)
+      appendExteriorStickers(verts, idxs)
       Cube3DMesh(
         vertices = verts.toFloatArray(),
         indices = idxs.toIntArray(),
-        cubieCount = CUBE_3D_CUBIE_COUNT,
-        stickerCount = stickerCount,
-        hasInnerCore = false,
       )
     }
   }

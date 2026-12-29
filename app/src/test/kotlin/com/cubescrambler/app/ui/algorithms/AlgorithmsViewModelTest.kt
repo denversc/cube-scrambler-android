@@ -1,12 +1,10 @@
 package com.cubescrambler.app.ui.algorithms
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.cubescrambler.app.data.AppSettings
 import com.cubescrambler.app.data.SettingsRepository
+import com.cubescrambler.app.testing.FakePreferencesDataStore
 import com.cubescrambler.app.testing.ViewModelTestRule
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -15,14 +13,9 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import java.io.IOException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -31,37 +24,6 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlgorithmsViewModelTest {
   @get:Rule val viewModelRule = ViewModelTestRule()
-
-  private class InMemoryDataStore(
-    var failWrites: Boolean = false,
-  ) : DataStore<Preferences> {
-    private val mutex = Mutex()
-    private val state = MutableStateFlow(emptyPreferences())
-    private val writeGates = ArrayDeque<CompletableDeferred<Unit>>()
-    private val postCommitGates = ArrayDeque<CompletableDeferred<Unit>>()
-
-    override val data: Flow<Preferences> = state
-
-    fun enqueueWriteGate(): CompletableDeferred<Unit> =
-      CompletableDeferred<Unit>().also(writeGates::addLast)
-
-    fun enqueuePostCommitGate(): CompletableDeferred<Unit> =
-      CompletableDeferred<Unit>().also(postCommitGates::addLast)
-
-    override suspend fun updateData(
-      transform: suspend (t: Preferences) -> Preferences,
-    ): Preferences {
-      val updated = mutex.withLock {
-        writeGates.removeFirstOrNull()?.await()
-        if (failWrites) throw IOException("simulated disk failure")
-        val next = transform(state.value)
-        state.value = next
-        next
-      }
-      postCommitGates.removeFirstOrNull()?.await()
-      return updated
-    }
-  }
 
   private fun createViewModelWithStore(
     repository: SettingsRepository,
@@ -78,7 +40,7 @@ class AlgorithmsViewModelTest {
   @Test
   fun loadsInitialScalesAndCollapsedSectionsFromRepository() =
     runTest(viewModelRule.dispatcher) {
-      val repository = SettingsRepository(InMemoryDataStore())
+      val repository = SettingsRepository(FakePreferencesDataStore())
       repository.setAlgorithmCubeScale(150)
       repository.setAlgorithmTextScale(125)
       repository.setAlgOllEdgesCollapsed(true)
@@ -99,7 +61,7 @@ class AlgorithmsViewModelTest {
   @Test
   fun toggleSectionPersistsAllFourFlagsIndependently() =
     runTest(viewModelRule.dispatcher) {
-      val repository = SettingsRepository(InMemoryDataStore())
+      val repository = SettingsRepository(FakePreferencesDataStore())
       val (viewModel, _) = createViewModelWithStore(repository)
       advanceUntilIdle()
 
@@ -128,7 +90,7 @@ class AlgorithmsViewModelTest {
   @Test
   fun rapidDoubleToggleWithSuspendedWritesConvergesWithoutFlicker() =
     runTest(viewModelRule.dispatcher) {
-      val store = InMemoryDataStore()
+      val store = FakePreferencesDataStore()
       val repository = SettingsRepository(store)
       val (viewModel, _) = createViewModelWithStore(repository)
       advanceUntilIdle()
@@ -156,7 +118,7 @@ class AlgorithmsViewModelTest {
   @Test
   fun updatesLiveWhenExternalSettingsOrResetChange() =
     runTest(viewModelRule.dispatcher) {
-      val repository = SettingsRepository(InMemoryDataStore())
+      val repository = SettingsRepository(FakePreferencesDataStore())
       val (viewModel, _) = createViewModelWithStore(repository)
       advanceUntilIdle()
 
@@ -180,7 +142,7 @@ class AlgorithmsViewModelTest {
   @Test
   fun clearingViewModelStoreStillPersistsViaPersistScope() =
     runTest(viewModelRule.dispatcher) {
-      val store = InMemoryDataStore()
+      val store = FakePreferencesDataStore()
       val repository = SettingsRepository(store)
       val (viewModel, vmStore) =
         createViewModelWithStore(repository, persistScope = backgroundScope)
@@ -198,7 +160,7 @@ class AlgorithmsViewModelTest {
   @Test
   fun ioExceptionsAreReportedViaOnErrorWithoutCrashing() =
     runTest(viewModelRule.dispatcher) {
-      val store = InMemoryDataStore(failWrites = true)
+      val store = FakePreferencesDataStore(failWrites = true)
       val repository = SettingsRepository(store)
       val errors = mutableListOf<Pair<String, IOException>>()
       val (viewModel, _) =
@@ -217,7 +179,7 @@ class AlgorithmsViewModelTest {
   @Test
   fun externalResetWhileLocalWriteIsPendingConvergesToExpanded() =
     runTest(viewModelRule.dispatcher) {
-      val store = InMemoryDataStore()
+      val store = FakePreferencesDataStore()
       val repository = SettingsRepository(store)
       val (viewModel, _) = createViewModelWithStore(repository)
       advanceUntilIdle()
@@ -243,7 +205,7 @@ class AlgorithmsViewModelTest {
   @Test
   fun rapidDoubleToggleWhereSecondWriteFailsConvergesToPersistedValue() =
     runTest(viewModelRule.dispatcher) {
-      val store = InMemoryDataStore()
+      val store = FakePreferencesDataStore()
       val repository = SettingsRepository(store)
       val errors = mutableListOf<Pair<String, IOException>>()
       val (viewModel, _) =
@@ -275,7 +237,7 @@ class AlgorithmsViewModelTest {
   @Test
   fun factoryCreatesViewModel() =
     runTest(viewModelRule.dispatcher) {
-      val repository = SettingsRepository(InMemoryDataStore())
+      val repository = SettingsRepository(FakePreferencesDataStore())
       val factory = AlgorithmsViewModel.factory(repository, persistScope = backgroundScope)
       val viewModel = factory.create(AlgorithmsViewModel::class, CreationExtras.Empty)
 

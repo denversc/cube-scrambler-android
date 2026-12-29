@@ -1,14 +1,15 @@
 package com.cubescrambler.app.ui.scrambler
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.lifecycle.ViewModelStore
 import com.cubescrambler.app.data.ScramblerCubeViewMode
 import com.cubescrambler.app.data.SettingsRepository
+import com.cubescrambler.app.testing.CountingPreferencesDataStore
+import com.cubescrambler.app.testing.FakePreferencesDataStore
 import com.cubescrambler.app.testing.ViewModelTestRule
+import com.cubescrambler.app.testing.createFilePreferencesDataStore
 import com.cubescrambler.cube.CubeState
 import com.cubescrambler.cube.DEFAULT_SCRAMBLE_LENGTH
 import com.cubescrambler.cube.Move
@@ -17,19 +18,11 @@ import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import java.io.File
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -43,10 +36,7 @@ class ScramblerViewModelTest {
   @get:Rule val viewModelRule = ViewModelTestRule()
 
   private fun TestScope.createDataStore(): DataStore<Preferences> =
-    PreferenceDataStoreFactory.create(
-      scope = backgroundScope,
-      produceFile = { File(tempFolder.root, "scrambler_test.preferences_pb") },
-    )
+    createFilePreferencesDataStore(tempFolder, fileName = "scrambler_test.preferences_pb")
 
   private fun createViewModelWithStore(
     repository: SettingsRepository,
@@ -84,16 +74,7 @@ class ScramblerViewModelTest {
       seedRepository.setScramblerTextScale(125)
       seedRepository.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
 
-      val writeCount = AtomicInteger(0)
-      val countingDataStore =
-        object : DataStore<Preferences> by backingDataStore {
-          override suspend fun updateData(
-            transform: suspend (t: Preferences) -> Preferences,
-          ): Preferences {
-            writeCount.incrementAndGet()
-            return backingDataStore.updateData(transform)
-          }
-        }
+      val countingDataStore = CountingPreferencesDataStore(backingDataStore)
       val repository = SettingsRepository(countingDataStore)
       var generatorCalls = 0
 
@@ -114,7 +95,7 @@ class ScramblerViewModelTest {
       loaded.cubeViewMode shouldBe ScramblerCubeViewMode.SINGLE_FACE
       loaded.generationId shouldBe 0L
       generatorCalls shouldBe 0
-      writeCount.get() shouldBe 0
+      countingDataStore.updateCount shouldBe 0
     }
 
   @Test
@@ -208,22 +189,14 @@ class ScramblerViewModelTest {
   @Test
   fun survivesDataStoreIoExceptionViaOnError() =
     runTest(viewModelRule.dispatcher) {
-      val prefsFlow =
-        MutableStateFlow<Preferences>(
-          preferencesOf(
-            SettingsRepository.Keys.SCRAMBLER_TEXT_SCALE to 100,
-          ),
-        )
       val failingDataStore =
-        object : DataStore<Preferences> {
-          override val data: Flow<Preferences> = prefsFlow
-
-          override suspend fun updateData(
-            transform: suspend (t: Preferences) -> Preferences,
-          ): Preferences {
-            throw IOException("disk full")
-          }
-        }
+        FakePreferencesDataStore(
+          initial =
+            preferencesOf(
+              SettingsRepository.Keys.SCRAMBLER_TEXT_SCALE to 100,
+            ),
+          failWrites = true,
+        )
       val repository = SettingsRepository(failingDataStore)
       val errors = mutableListOf<Pair<String, IOException>>()
       val firstScramble = listOf(Move.R, Move.F_PRIME)
@@ -255,10 +228,11 @@ class ScramblerViewModelTest {
       errors shouldHaveSize 2
 
       // Updating an unrelated preference must not clobber the active scramble when persist failed.
-      prefsFlow.value =
+      failingDataStore.setExternalPreferences(
         preferencesOf(
           SettingsRepository.Keys.SCRAMBLER_TEXT_SCALE to 125,
-        )
+        ),
+      )
       val rescaled = viewModel.uiState.first { it.textScale == 125 }
       rescaled.moves shouldBe secondScramble
     }
@@ -266,19 +240,7 @@ class ScramblerViewModelTest {
   @Test
   fun appliesExternalLastScrambleUpdateWhenIdle() =
     runTest(viewModelRule.dispatcher) {
-      val prefsFlow = MutableStateFlow(emptyPreferences())
-      val fakeDataStore =
-        object : DataStore<Preferences> {
-          override val data: Flow<Preferences> = prefsFlow
-
-          override suspend fun updateData(
-            transform: suspend (t: Preferences) -> Preferences,
-          ): Preferences {
-            val next = transform(prefsFlow.value)
-            prefsFlow.value = next
-            return next
-          }
-        }
+      val fakeDataStore = FakePreferencesDataStore()
       val repository = SettingsRepository(fakeDataStore)
       val initialScramble = listOf(Move.R, Move.U)
       val externalScramble = listOf(Move.B2, Move.L_PRIME, Move.D)
@@ -294,10 +256,11 @@ class ScramblerViewModelTest {
       viewModel.uiState.first { it.isLoaded }
       advanceUntilIdle()
 
-      prefsFlow.value =
+      fakeDataStore.setExternalPreferences(
         preferencesOf(
           SettingsRepository.Keys.LAST_SCRAMBLE to Move.formatMoves(externalScramble),
-        )
+        ),
+      )
 
       val updated = viewModel.uiState.first { it.moves == externalScramble }
       updated.cubeState shouldBe CubeState.solved().apply(externalScramble)
@@ -313,22 +276,7 @@ class ScramblerViewModelTest {
       val fourthScramble = listOf(Move.U_PRIME, Move.R2)
       val queue = ArrayDeque(listOf(initialScramble, secondScramble, thirdScramble, fourthScramble))
 
-      val mutex = Mutex()
-      val writeGates = ArrayDeque<CompletableDeferred<Unit>>()
-      val prefsFlow = MutableStateFlow(emptyPreferences())
-      val gatedDataStore =
-        object : DataStore<Preferences> {
-          override val data: Flow<Preferences> = prefsFlow
-
-          override suspend fun updateData(
-            transform: suspend (t: Preferences) -> Preferences,
-          ): Preferences = mutex.withLock {
-            writeGates.removeFirstOrNull()?.await()
-            val next = transform(prefsFlow.value)
-            prefsFlow.value = next
-            next
-          }
-        }
+      val gatedDataStore = FakePreferencesDataStore()
       val repository = SettingsRepository(gatedDataStore)
 
       val viewModel =
@@ -342,9 +290,9 @@ class ScramblerViewModelTest {
       viewModel.uiState.first { it.isLoaded }
       advanceUntilIdle()
 
-      val gate1 = CompletableDeferred<Unit>().also(writeGates::addLast)
-      val gate2 = CompletableDeferred<Unit>().also(writeGates::addLast)
-      val gate3 = CompletableDeferred<Unit>().also(writeGates::addLast)
+      val gate1 = gatedDataStore.enqueueWriteGate()
+      val gate2 = gatedDataStore.enqueueWriteGate()
+      val gate3 = gatedDataStore.enqueueWriteGate()
 
       viewModel.generateNewScramble()
       viewModel.generateNewScramble()
@@ -372,36 +320,7 @@ class ScramblerViewModelTest {
       val savedScramble = listOf(Move.U, Move.R, Move.F)
       val generatedScramble = listOf(Move.D2, Move.L_PRIME, Move.B)
       val initialGate = CompletableDeferred<Preferences>()
-      val initMutex = Mutex()
-      var initialized = false
-      val prefsFlow = MutableStateFlow(emptyPreferences())
-      suspend fun ensureInitialized() {
-        val initial = initialGate.await()
-        initMutex.withLock {
-          if (!initialized) {
-            prefsFlow.value = initial
-            initialized = true
-          }
-        }
-      }
-      val delayedDataStore =
-        object : DataStore<Preferences> {
-          override val data: Flow<Preferences> = flow {
-            ensureInitialized()
-            emitAll(prefsFlow)
-          }
-
-          override suspend fun updateData(
-            transform: suspend (t: Preferences) -> Preferences,
-          ): Preferences {
-            ensureInitialized()
-            return initMutex.withLock {
-              val next = transform(prefsFlow.value)
-              prefsFlow.value = next
-              next
-            }
-          }
-        }
+      val delayedDataStore = FakePreferencesDataStore(initialReadGate = initialGate)
       val repository = SettingsRepository(delayedDataStore)
       val viewModel =
         createViewModel(
@@ -439,21 +358,7 @@ class ScramblerViewModelTest {
       val initialScramble = listOf(Move.R, Move.U)
       val nextScramble = listOf(Move.L2, Move.D, Move.F_PRIME)
       val queue = ArrayDeque(listOf(initialScramble, nextScramble))
-      val writeGates = ArrayDeque<CompletableDeferred<Unit>>()
-      val prefsFlow = MutableStateFlow(emptyPreferences())
-      val gatedDataStore =
-        object : DataStore<Preferences> {
-          override val data: Flow<Preferences> = prefsFlow
-
-          override suspend fun updateData(
-            transform: suspend (t: Preferences) -> Preferences,
-          ): Preferences {
-            writeGates.removeFirstOrNull()?.await()
-            val next = transform(prefsFlow.value)
-            prefsFlow.value = next
-            return next
-          }
-        }
+      val gatedDataStore = FakePreferencesDataStore()
       val repository = SettingsRepository(gatedDataStore)
       val (viewModel, vmStore) =
         createViewModelWithStore(
@@ -468,7 +373,7 @@ class ScramblerViewModelTest {
       viewModel.uiState.first { it.isLoaded }
       advanceUntilIdle()
 
-      val gate = CompletableDeferred<Unit>().also(writeGates::addLast)
+      val gate = gatedDataStore.enqueueWriteGate()
       viewModel.generateNewScramble()
       vmStore.clear()
       gate.complete(Unit)

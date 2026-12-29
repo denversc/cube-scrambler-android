@@ -407,6 +407,74 @@ internal fun perpendicularEdgesForSwipe(direction: CubeSwipeDirection): List<Pee
     CubeSwipeDirection.DOWN -> listOf(PeekEdge.LEFT, PeekEdge.RIGHT)
   }
 
+private fun flatPeekStripCorners(
+  edge: PeekEdge,
+  trackPx: Float,
+  stickerSizePx: Float,
+  totalCanvasSizePx: Float,
+  thicknessPx: Float,
+  shiftPx: Float = 0f,
+): List<ProjectedRoundedCorner> {
+  val radius = thicknessPx / 2f
+  return when (edge) {
+    PeekEdge.TOP -> {
+      val top = shiftPx
+      roundedRectCorners(trackPx, top, trackPx + stickerSizePx, top + thicknessPx, radius)
+    }
+    PeekEdge.BOTTOM -> {
+      val bottom = totalCanvasSizePx - shiftPx
+      roundedRectCorners(trackPx, bottom - thicknessPx, trackPx + stickerSizePx, bottom, radius)
+    }
+    PeekEdge.LEFT -> {
+      val left = shiftPx
+      roundedRectCorners(left, trackPx, left + thicknessPx, trackPx + stickerSizePx, radius)
+    }
+    PeekEdge.RIGHT -> {
+      val right = totalCanvasSizePx - shiftPx
+      roundedRectCorners(right - thicknessPx, trackPx, right, trackPx + stickerSizePx, radius)
+    }
+  }
+}
+
+/** Computes all 4 flat peek-strip rows/columns around the resting `FRONT` face. */
+internal fun computeRestingPeekStrips(
+  cubeState: CubeState,
+  faceOffsetPx: Float,
+  faceSizePx: Float,
+  facePaddingPx: Float,
+  stickerSizePx: Float,
+  stickerGapPx: Float,
+  peekThicknessPx: Float,
+  peekGapPx: Float,
+  baseAlpha: Float = PEEK_BASE_ALPHA,
+): List<ProjectedPeekStrip> {
+  val totalCanvasSizePx = faceOffsetPx + faceSizePx + peekGapPx + peekThicknessPx
+  return buildList(PeekEdge.entries.size * FACE_GRID_SIZE) {
+    for (edge in PeekEdge.entries) {
+      val colors = neighborEdgeColors(cubeState, edge)
+      for (i in 0 until FACE_GRID_SIZE) {
+        val track = faceOffsetPx + facePaddingPx + i * (stickerSizePx + stickerGapPx)
+        add(
+          ProjectedPeekStrip(
+            edge = edge,
+            color = colors[i],
+            shade = 1f,
+            alpha = baseAlpha,
+            corners =
+              flatPeekStripCorners(
+                edge = edge,
+                trackPx = track,
+                stickerSizePx = stickerSizePx,
+                totalCanvasSizePx = totalCanvasSizePx,
+                thicknessPx = peekThicknessPx,
+              ),
+          ),
+        )
+      }
+    }
+  }
+}
+
 /**
  * Computes **Flow** in-line peek strips:
  * - Outgoing strips retract smoothly behind the cube edges at the start of the swipe (leading edge
@@ -433,6 +501,7 @@ internal fun computeFlowInlineStrips(
   val leadingEdge = leadingInlineEdge(direction)
   val nextState = cubeState.apply(swipeDirectionToRotation(direction))
   val maxShiftPx = peekGapPx + peekThicknessPx
+  val totalCanvasSizePx = faceOffsetPx + faceSizePx + peekGapPx + peekThicknessPx
 
   return buildList(inlineEdges.size * FACE_GRID_SIZE) {
     for (edge in inlineEdges) {
@@ -453,36 +522,24 @@ internal fun computeFlowInlineStrips(
       val thickness =
         peekThicknessPx *
           (PEEK_INLINE_MIN_THICKNESS_FACTOR + (1f - PEEK_INLINE_MIN_THICKNESS_FACTOR) * visibility)
-      val radius = thickness / 2f
 
       for (i in 0 until FACE_GRID_SIZE) {
         val track = faceOffsetPx + facePaddingPx + i * (stickerSizePx + stickerGapPx)
-        val corners =
-          when (edge) {
-            PeekEdge.TOP -> {
-              val top = shift
-              roundedRectCorners(track, top, track + stickerSizePx, top + thickness, radius)
-            }
-            PeekEdge.BOTTOM -> {
-              val bottom = faceOffsetPx + faceSizePx + peekGapPx + peekThicknessPx - shift
-              roundedRectCorners(track, bottom - thickness, track + stickerSizePx, bottom, radius)
-            }
-            PeekEdge.LEFT -> {
-              val left = shift
-              roundedRectCorners(left, track, left + thickness, track + stickerSizePx, radius)
-            }
-            PeekEdge.RIGHT -> {
-              val right = faceOffsetPx + faceSizePx + peekGapPx + peekThicknessPx - shift
-              roundedRectCorners(right - thickness, track, right, track + stickerSizePx, radius)
-            }
-          }
         add(
           ProjectedPeekStrip(
             edge = edge,
             color = colors[i],
             shade = 1f,
             alpha = baseAlpha,
-            corners = corners,
+            corners =
+              flatPeekStripCorners(
+                edge = edge,
+                trackPx = track,
+                stickerSizePx = stickerSizePx,
+                totalCanvasSizePx = totalCanvasSizePx,
+                thicknessPx = thickness,
+                shiftPx = shift,
+              ),
           ),
         )
       }
@@ -557,65 +614,50 @@ internal fun computeOrbitPerpendicularStrips(
         val colors = neighborEdgeColors(stateForFace, edge)
         for (i in 0 until FACE_GRID_SIZE) {
           val track = -1f + padLocal + i * (stickerSizeLocal + stickerGapLocal)
-          val corners =
-            when (edge) {
-              PeekEdge.TOP ->
-                projectRoundedRectOnHingeFace(
-                  basis = basis,
-                  direction = direction,
-                  progress = clampedProgress,
-                  left = track,
-                  top = -1f - gapLocal - thickLocal,
-                  right = track + stickerSizeLocal,
-                  bottom = -1f - gapLocal,
-                  cornerRadius = radiusLocal,
-                  focalLengthPx = focalLengthPx,
-                  canvasCenterX = canvasCenterX,
-                  canvasCenterY = canvasCenterY,
-                )
-              PeekEdge.BOTTOM ->
-                projectRoundedRectOnHingeFace(
-                  basis = basis,
-                  direction = direction,
-                  progress = clampedProgress,
-                  left = track,
-                  top = 1f + gapLocal,
-                  right = track + stickerSizeLocal,
-                  bottom = 1f + gapLocal + thickLocal,
-                  cornerRadius = radiusLocal,
-                  focalLengthPx = focalLengthPx,
-                  canvasCenterX = canvasCenterX,
-                  canvasCenterY = canvasCenterY,
-                )
-              PeekEdge.LEFT ->
-                projectRoundedRectOnHingeFace(
-                  basis = basis,
-                  direction = direction,
-                  progress = clampedProgress,
-                  left = -1f - gapLocal - thickLocal,
-                  top = track,
-                  right = -1f - gapLocal,
-                  bottom = track + stickerSizeLocal,
-                  cornerRadius = radiusLocal,
-                  focalLengthPx = focalLengthPx,
-                  canvasCenterX = canvasCenterX,
-                  canvasCenterY = canvasCenterY,
-                )
-              PeekEdge.RIGHT ->
-                projectRoundedRectOnHingeFace(
-                  basis = basis,
-                  direction = direction,
-                  progress = clampedProgress,
-                  left = 1f + gapLocal,
-                  top = track,
-                  right = 1f + gapLocal + thickLocal,
-                  bottom = track + stickerSizeLocal,
-                  cornerRadius = radiusLocal,
-                  focalLengthPx = focalLengthPx,
-                  canvasCenterX = canvasCenterX,
-                  canvasCenterY = canvasCenterY,
-                )
+          val left: Float
+          val top: Float
+          val right: Float
+          val bottom: Float
+          when (edge) {
+            PeekEdge.TOP -> {
+              left = track
+              top = -1f - gapLocal - thickLocal
+              right = track + stickerSizeLocal
+              bottom = -1f - gapLocal
             }
+            PeekEdge.BOTTOM -> {
+              left = track
+              top = 1f + gapLocal
+              right = track + stickerSizeLocal
+              bottom = 1f + gapLocal + thickLocal
+            }
+            PeekEdge.LEFT -> {
+              left = -1f - gapLocal - thickLocal
+              top = track
+              right = -1f - gapLocal
+              bottom = track + stickerSizeLocal
+            }
+            PeekEdge.RIGHT -> {
+              left = 1f + gapLocal
+              top = track
+              right = 1f + gapLocal + thickLocal
+              bottom = track + stickerSizeLocal
+            }
+          }
+          val corners =
+            projectRoundedRectOnHingeFace(
+              basis = basis,
+              direction = direction,
+              progress = clampedProgress,
+              left = left,
+              top = top,
+              right = right,
+              bottom = bottom,
+              cornerRadius = radiusLocal,
+              focalLengthPx = focalLengthPx,
+              canvasCenterX = canvasCenterX,
+              canvasCenterY = canvasCenterY,
+            )
           add(
             ProjectedPeekStrip(
               edge = edge,
@@ -990,51 +1032,19 @@ fun CubeSingleFaceCanvas(
 
         if (dir == null || progress <= 0.001f) {
           // Resting peek strips around the flat face.
-          val radius = peekThicknessPx / 2f
-          for (edge in PeekEdge.entries) {
-            val colors = neighborEdgeColors(orientedState, edge)
-            for (i in 0 until FACE_GRID_SIZE) {
-              val track = faceOffsetPx + facePaddingPx + i * (stickerSizePx + stickerGapPx)
-              val corners =
-                when (edge) {
-                  PeekEdge.TOP ->
-                    roundedRectCorners(track, 0f, track + stickerSizePx, peekThicknessPx, radius)
-                  PeekEdge.BOTTOM -> {
-                    val bottom = faceOffsetPx + faceSizePxLocal + peekGapPx + peekThicknessPx
-                    roundedRectCorners(
-                      track,
-                      bottom - peekThicknessPx,
-                      track + stickerSizePx,
-                      bottom,
-                      radius,
-                    )
-                  }
-                  PeekEdge.LEFT ->
-                    roundedRectCorners(0f, track, peekThicknessPx, track + stickerSizePx, radius)
-                  PeekEdge.RIGHT -> {
-                    val right = faceOffsetPx + faceSizePxLocal + peekGapPx + peekThicknessPx
-                    roundedRectCorners(
-                      right - peekThicknessPx,
-                      track,
-                      right,
-                      track + stickerSizePx,
-                      radius,
-                    )
-                  }
-                }
-              drawProjectedPeekStrip(
-                ProjectedPeekStrip(
-                  edge = edge,
-                  color = colors[i],
-                  shade = 1f,
-                  alpha = PEEK_BASE_ALPHA,
-                  corners = corners,
-                ),
-                scratchPath,
-                peekBorderColor,
-                peekBorderStroke,
-              )
-            }
+          val restingStrips =
+            computeRestingPeekStrips(
+              cubeState = orientedState,
+              faceOffsetPx = faceOffsetPx,
+              faceSizePx = faceSizePxLocal,
+              facePaddingPx = facePaddingPx,
+              stickerSizePx = stickerSizePx,
+              stickerGapPx = stickerGapPx,
+              peekThicknessPx = peekThicknessPx,
+              peekGapPx = peekGapPx,
+            )
+          for (strip in restingStrips) {
+            drawProjectedPeekStrip(strip, scratchPath, peekBorderColor, peekBorderStroke)
           }
           drawCubeFace(
             stickers = orientedState.face(Face.FRONT),

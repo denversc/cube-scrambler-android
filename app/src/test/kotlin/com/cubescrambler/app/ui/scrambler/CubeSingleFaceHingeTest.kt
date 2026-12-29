@@ -144,11 +144,29 @@ class CubeSingleFaceHingeTest {
         peekGapPx = peekGap,
       )
 
+    fun restingFor(state: CubeState): List<ProjectedPeekStrip> =
+      computeRestingPeekStrips(
+        cubeState = state,
+        faceOffsetPx = faceOffset,
+        faceSizePx = faceSize,
+        facePaddingPx = facePadding,
+        stickerSizePx = stickerSize,
+        stickerGapPx = stickerGap,
+        peekThicknessPx = peekThickness,
+        peekGapPx = peekGap,
+      )
+
+    val restingStart = restingFor(scrambled)
+    restingStart shouldHaveSize 12
+
     for (dir in CubeSwipeDirection.entries) {
       val leading = leadingInlineEdge(dir)
       val inlineEdges = inlineEdgesForSwipe(dir)
       val trailing = inlineEdges.first { it != leading }
       val nextState = scrambled.apply(swipeDirectionToRotation(dir))
+
+      // At progress = 0f, Flow inline strips match resting strips pixel-for-pixel.
+      inlineAt(dir, progress = 0f) shouldBe restingStart.filter { it.edge in inlineEdges }
 
       // Flow departure stagger: leading hides before trailing.
       val earlyOut = inlineAt(dir, progress = PEEK_FLOW_LEADING_OUT_END)
@@ -168,6 +186,7 @@ class CubeSingleFaceHingeTest {
       val endInline = inlineAt(dir, progress = 1f)
       endInline shouldHaveSize 6
       endInline.map { it.edge }.toSet() shouldBe inlineEdges.toSet()
+      endInline shouldBe restingFor(nextState).filter { it.edge in inlineEdges }
 
       val endOrbit = orbitAt(dir, progress = 1f)
       endOrbit shouldHaveSize 6

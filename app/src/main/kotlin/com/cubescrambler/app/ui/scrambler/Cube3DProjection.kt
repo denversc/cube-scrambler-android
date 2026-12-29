@@ -7,10 +7,6 @@ import kotlin.math.sqrt
 
 internal const val CUBE_3D_CAMERA_DISTANCE: Float = 5.0f
 internal const val CUBE_3D_MIN_ZOOM_CAMERA_DISTANCE: Float = 3.2f
-internal const val CUBE_3D_DEFAULT_ZOOM: Float = 1.0f
-internal const val CUBE_3D_MIN_ZOOM: Float = 0.15f
-internal const val CUBE_3D_MAX_ZOOM: Float = 10.0f
-internal const val CUBE_3D_ZOOM_EPSILON: Float = 0.01f
 internal const val CUBE_3D_DEFAULT_YAW_DEGREES: Float = -14f
 internal const val CUBE_3D_DEFAULT_PITCH_DEGREES: Float = 24f
 internal const val CUBE_3D_MIN_PITCH_DEGREES: Float = -90f
@@ -157,15 +153,9 @@ internal data class Cube3DCameraParams(
   val focalLengthPx: Float,
 )
 
-/**
- * Clamps [zoom] to `[CUBE_3D_MIN_ZOOM, CUBE_3D_MAX_ZOOM]`, returning `1.0f` for non-finite input.
- */
-internal fun clampCube3DZoom(zoom: Float): Float =
-  if (!zoom.isFinite()) CUBE_3D_DEFAULT_ZOOM else zoom.coerceIn(CUBE_3D_MIN_ZOOM, CUBE_3D_MAX_ZOOM)
-
 /** Returns `true` when [zoom] differs noticeably from `1.0f`. */
 internal fun isCube3DZoomed(zoom: Float): Boolean =
-  abs(clampCube3DZoom(zoom) - CUBE_3D_DEFAULT_ZOOM) > CUBE_3D_ZOOM_EPSILON
+  abs(clampCubeViewZoom(zoom) - CUBE_VIEW_DEFAULT_ZOOM) > CUBE_VIEW_ZOOM_EPSILON
 
 /**
  * Computes synchronized camera distance and focal length for [zoom], blending a gentle camera
@@ -177,7 +167,7 @@ internal fun calculateCube3DCameraParams(
   canvasSizePx: Float,
   strokeMarginPx: Float = 0f,
 ): Cube3DCameraParams {
-  val safeZoom = clampCube3DZoom(zoom)
+  val safeZoom = clampCubeViewZoom(zoom)
   val baseFocal =
     calculateCube3DFocalLength(
       canvasSizePx = canvasSizePx,
@@ -185,7 +175,10 @@ internal fun calculateCube3DCameraParams(
       cameraDistance = CUBE_3D_CAMERA_DISTANCE,
     )
   val pullInFraction =
-    ((safeZoom - CUBE_3D_DEFAULT_ZOOM) / (CUBE_3D_MAX_ZOOM - CUBE_3D_DEFAULT_ZOOM)).coerceIn(0f, 1f)
+    ((safeZoom - CUBE_VIEW_DEFAULT_ZOOM) / (CUBE_VIEW_MAX_ZOOM - CUBE_VIEW_DEFAULT_ZOOM)).coerceIn(
+      0f,
+      1f,
+    )
   val cameraDistance =
     CUBE_3D_CAMERA_DISTANCE +
       (CUBE_3D_MIN_ZOOM_CAMERA_DISTANCE - CUBE_3D_CAMERA_DISTANCE) * pullInFraction

@@ -68,10 +68,6 @@ val CubeStickerCodesKey: SemanticsPropertyKey<String> = SemanticsPropertyKey("Cu
 /** Canonical 54-character sticker encoding of the rendered cube net. */
 var SemanticsPropertyReceiver.cubeStickerCodes: String by CubeStickerCodesKey
 
-internal const val CUBE_NET_DEFAULT_ZOOM = 1.0f
-internal const val CUBE_NET_MIN_ZOOM = 0.15f
-internal const val CUBE_NET_MAX_ZOOM = 10.0f
-internal const val CUBE_NET_ZOOM_EPSILON = 0.01f
 internal const val CUBE_NET_PAN_EPSILON_PX = 0.5f
 
 private const val NET_COLUMNS = 4
@@ -80,18 +76,13 @@ private const val FACE_GRID_SIZE = 3
 
 private val COMPACT_AVAILABLE_WIDTH = 300.dp
 
-/** Clamps [zoom] to the supported 2D net zoom range, falling back to default for non-finite. */
-internal fun clampCubeNetZoom(zoom: Float): Float =
-  if (zoom.isFinite()) zoom.coerceIn(CUBE_NET_MIN_ZOOM, CUBE_NET_MAX_ZOOM)
-  else CUBE_NET_DEFAULT_ZOOM
-
 /** Returns `true` when the net view is zoomed or panned away from its default resting state. */
 internal fun isCubeNetTransformed(
   zoom: Float,
   panX: Float,
   panY: Float,
 ): Boolean =
-  abs(zoom - CUBE_NET_DEFAULT_ZOOM) > CUBE_NET_ZOOM_EPSILON ||
+  abs(zoom - CUBE_VIEW_DEFAULT_ZOOM) > CUBE_VIEW_ZOOM_EPSILON ||
     abs(panX) > CUBE_NET_PAN_EPSILON_PX ||
     abs(panY) > CUBE_NET_PAN_EPSILON_PX
 
@@ -134,8 +125,8 @@ internal fun computeFocalPointZoomPan(
   netHeightPx: Float,
 ): Offset {
   val safeCurrentZoom =
-    if (currentZoom.isFinite() && currentZoom > 0f) currentZoom else CUBE_NET_DEFAULT_ZOOM
-  val safeNewZoom = clampCubeNetZoom(newZoom)
+    if (currentZoom.isFinite() && currentZoom > 0f) currentZoom else CUBE_VIEW_DEFAULT_ZOOM
+  val safeNewZoom = clampCubeViewZoom(newZoom)
   if (!centroid.x.isFinite() || !centroid.y.isFinite()) {
     return clampCubeNetPan(
       pan = currentPan + panDelta,
@@ -167,11 +158,11 @@ internal fun computeFocalPointZoomPan(
  */
 @Stable
 internal class CubeNetZoomState(
-  initialZoom: Float = CUBE_NET_DEFAULT_ZOOM,
+  initialZoom: Float = CUBE_VIEW_DEFAULT_ZOOM,
   initialPanX: Float = 0f,
   initialPanY: Float = 0f,
 ) {
-  var zoom: Float = clampCubeNetZoom(initialZoom)
+  var zoom: Float = clampCubeViewZoom(initialZoom)
     private set
 
   var panX: Float = if (initialPanX.isFinite()) initialPanX else 0f
@@ -185,13 +176,13 @@ internal class CubeNetZoomState(
     panX: Float,
     panY: Float,
   ) {
-    this.zoom = clampCubeNetZoom(zoom)
+    this.zoom = clampCubeViewZoom(zoom)
     this.panX = if (panX.isFinite()) panX else 0f
     this.panY = if (panY.isFinite()) panY else 0f
   }
 
   fun reset() {
-    zoom = CUBE_NET_DEFAULT_ZOOM
+    zoom = CUBE_VIEW_DEFAULT_ZOOM
     panX = 0f
     panY = 0f
   }
@@ -202,7 +193,7 @@ internal class CubeNetZoomState(
         save = { state -> listOf(state.zoom, state.panX, state.panY) },
         restore = { saved ->
           CubeNetZoomState(
-            initialZoom = saved.getOrNull(0) ?: CUBE_NET_DEFAULT_ZOOM,
+            initialZoom = saved.getOrNull(0) ?: CUBE_VIEW_DEFAULT_ZOOM,
             initialPanX = saved.getOrNull(1) ?: 0f,
             initialPanY = saved.getOrNull(2) ?: 0f,
           )
@@ -385,7 +376,7 @@ internal fun CubeNetCanvas(
         stiffness = Spring.StiffnessMediumLow,
       )
     motionJob = coroutineScope.launch {
-      launch { zoomAnim.animateTo(CUBE_NET_DEFAULT_ZOOM, resetSpec) }
+      launch { zoomAnim.animateTo(CUBE_VIEW_DEFAULT_ZOOM, resetSpec) }
       launch { panXAnim.animateTo(0f, resetSpec) }
       launch { panYAnim.animateTo(0f, resetSpec) }
     }
@@ -445,7 +436,7 @@ internal fun CubeNetCanvas(
                 val viewportW = size.width.toFloat()
                 val viewportH = size.height.toFloat()
                 val canPan =
-                  currentZoom > CUBE_NET_DEFAULT_ZOOM + CUBE_NET_ZOOM_EPSILON ||
+                  currentZoom > CUBE_VIEW_DEFAULT_ZOOM + CUBE_VIEW_ZOOM_EPSILON ||
                     abs(currentPan.x) > CUBE_NET_PAN_EPSILON_PX ||
                     abs(currentPan.y) > CUBE_NET_PAN_EPSILON_PX
 
@@ -461,7 +452,7 @@ internal fun CubeNetCanvas(
                 if (gestureActive) {
                   val targetZoom =
                     if (pressedCount >= 2 && zoomChange.isFinite() && zoomChange > 0f) {
-                      clampCubeNetZoom(currentZoom * zoomChange)
+                      clampCubeViewZoom(currentZoom * zoomChange)
                     } else {
                       currentZoom
                     }

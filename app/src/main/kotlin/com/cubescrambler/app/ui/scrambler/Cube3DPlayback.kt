@@ -1,6 +1,13 @@
 package com.cubescrambler.app.ui.scrambler
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.cubescrambler.app.R
 import com.cubescrambler.cube.CubeState
 import com.cubescrambler.cube.Move
 import com.cubescrambler.cube.MoveFamily
@@ -14,7 +21,26 @@ internal enum class ScramblePlaybackStatus {
   IDLE,
   PLAYING,
   PAUSED,
-  ENDED,
+  ENDED;
+
+  val actionIcon: ImageVector
+    get() =
+      when (this) {
+        PLAYING -> Icons.Rounded.Pause
+        ENDED -> Icons.Rounded.Replay
+        IDLE,
+        PAUSED -> Icons.Rounded.PlayArrow
+      }
+
+  @get:StringRes
+  val actionContentDescriptionRes: Int
+    get() =
+      when (this) {
+        PLAYING -> R.string.scrambler_cube_pause_cd
+        ENDED -> R.string.scrambler_playback_replay_cd
+        IDLE,
+        PAUSED -> R.string.scrambler_cube_play_cd
+      }
 }
 
 /** Selectable playback speeds cycling `0.01×` -> `0.1×` -> `0.25×` -> `0.5×` -> `1×` -> `2×`. */

@@ -9,26 +9,26 @@ import org.junit.Test
 
 class CubeNetZoomTest {
   @Test
-  fun clampCubeNetZoomEnforcesBoundsAndHandlesNonFinite() {
-    clampCubeNetZoom(Float.NaN) shouldBe CUBE_NET_DEFAULT_ZOOM
-    clampCubeNetZoom(Float.POSITIVE_INFINITY) shouldBe CUBE_NET_DEFAULT_ZOOM
-    clampCubeNetZoom(Float.NEGATIVE_INFINITY) shouldBe CUBE_NET_DEFAULT_ZOOM
-    clampCubeNetZoom(CUBE_NET_MIN_ZOOM - 0.1f) shouldBe CUBE_NET_MIN_ZOOM
-    clampCubeNetZoom(0.5f) shouldBe 0.5f
-    clampCubeNetZoom(CUBE_NET_DEFAULT_ZOOM) shouldBe CUBE_NET_DEFAULT_ZOOM
-    clampCubeNetZoom(4.25f) shouldBe 4.25f
-    clampCubeNetZoom(CUBE_NET_MAX_ZOOM + 5.0f) shouldBe CUBE_NET_MAX_ZOOM
+  fun clampCubeViewZoomEnforcesBoundsAndHandlesNonFinite() {
+    clampCubeViewZoom(Float.NaN) shouldBe CUBE_VIEW_DEFAULT_ZOOM
+    clampCubeViewZoom(Float.POSITIVE_INFINITY) shouldBe CUBE_VIEW_DEFAULT_ZOOM
+    clampCubeViewZoom(Float.NEGATIVE_INFINITY) shouldBe CUBE_VIEW_DEFAULT_ZOOM
+    clampCubeViewZoom(CUBE_VIEW_MIN_ZOOM - 0.1f) shouldBe CUBE_VIEW_MIN_ZOOM
+    clampCubeViewZoom(0.5f) shouldBe 0.5f
+    clampCubeViewZoom(CUBE_VIEW_DEFAULT_ZOOM) shouldBe CUBE_VIEW_DEFAULT_ZOOM
+    clampCubeViewZoom(4.25f) shouldBe 4.25f
+    clampCubeViewZoom(CUBE_VIEW_MAX_ZOOM + 5.0f) shouldBe CUBE_VIEW_MAX_ZOOM
   }
 
   @Test
   fun isCubeNetTransformedRespectsZoomAndPanEpsilons() {
-    isCubeNetTransformed(CUBE_NET_DEFAULT_ZOOM, 0f, 0f).shouldBeFalse()
-    isCubeNetTransformed(CUBE_NET_DEFAULT_ZOOM + CUBE_NET_ZOOM_EPSILON * 0.5f, 0.2f, -0.2f)
+    isCubeNetTransformed(CUBE_VIEW_DEFAULT_ZOOM, 0f, 0f).shouldBeFalse()
+    isCubeNetTransformed(CUBE_VIEW_DEFAULT_ZOOM + CUBE_VIEW_ZOOM_EPSILON * 0.5f, 0.2f, -0.2f)
       .shouldBeFalse()
-    isCubeNetTransformed(CUBE_NET_DEFAULT_ZOOM + 0.05f, 0f, 0f).shouldBeTrue()
-    isCubeNetTransformed(CUBE_NET_MIN_ZOOM, 0f, 0f).shouldBeTrue()
-    isCubeNetTransformed(CUBE_NET_DEFAULT_ZOOM, 1.0f, 0f).shouldBeTrue()
-    isCubeNetTransformed(CUBE_NET_DEFAULT_ZOOM, 0f, -1.0f).shouldBeTrue()
+    isCubeNetTransformed(CUBE_VIEW_DEFAULT_ZOOM + 0.05f, 0f, 0f).shouldBeTrue()
+    isCubeNetTransformed(CUBE_VIEW_MIN_ZOOM, 0f, 0f).shouldBeTrue()
+    isCubeNetTransformed(CUBE_VIEW_DEFAULT_ZOOM, 1.0f, 0f).shouldBeTrue()
+    isCubeNetTransformed(CUBE_VIEW_DEFAULT_ZOOM, 0f, -1.0f).shouldBeTrue()
   }
 
   @Test
@@ -138,22 +138,22 @@ class CubeNetZoomTest {
   @Test
   fun cubeNetZoomStateUpdatesClampsAndResets() {
     val state = CubeNetZoomState()
-    state.zoom shouldBe CUBE_NET_DEFAULT_ZOOM
+    state.zoom shouldBe CUBE_VIEW_DEFAULT_ZOOM
     state.panX shouldBe 0f
     state.panY shouldBe 0f
 
     state.update(zoom = 50f, panX = 120f, panY = -80f)
-    state.zoom shouldBe CUBE_NET_MAX_ZOOM
+    state.zoom shouldBe CUBE_VIEW_MAX_ZOOM
     state.panX shouldBe 120f
     state.panY shouldBe -80f
 
     state.update(zoom = Float.NaN, panX = Float.POSITIVE_INFINITY, panY = -12f)
-    state.zoom shouldBe CUBE_NET_DEFAULT_ZOOM
+    state.zoom shouldBe CUBE_VIEW_DEFAULT_ZOOM
     state.panX shouldBe 0f
     state.panY shouldBe -12f
 
     state.reset()
-    state.zoom shouldBe CUBE_NET_DEFAULT_ZOOM
+    state.zoom shouldBe CUBE_VIEW_DEFAULT_ZOOM
     state.panX shouldBe 0f
     state.panY shouldBe 0f
   }

@@ -20,9 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Stop
@@ -860,22 +857,8 @@ private fun PlaybackControlsBar(
 ) {
   val speedCd = stringResource(R.string.scrambler_playback_speed_cd, playbackSpeed.label)
   val stepBackCd = stringResource(R.string.scrambler_playback_step_back_cd)
-  val playPauseIcon =
-    when (playbackStatus) {
-      ScramblePlaybackStatus.PLAYING -> Icons.Rounded.Pause
-      ScramblePlaybackStatus.ENDED -> Icons.Rounded.Replay
-      ScramblePlaybackStatus.IDLE,
-      ScramblePlaybackStatus.PAUSED -> Icons.Rounded.PlayArrow
-    }
-  val playPauseCd =
-    stringResource(
-      when (playbackStatus) {
-        ScramblePlaybackStatus.PLAYING -> R.string.scrambler_cube_pause_cd
-        ScramblePlaybackStatus.ENDED -> R.string.scrambler_playback_replay_cd
-        ScramblePlaybackStatus.IDLE,
-        ScramblePlaybackStatus.PAUSED -> R.string.scrambler_cube_play_cd
-      },
-    )
+  val playPauseIcon = playbackStatus.actionIcon
+  val playPauseCd = stringResource(playbackStatus.actionContentDescriptionRes)
   val stepForwardCd = stringResource(R.string.scrambler_playback_step_forward_cd)
   val stopCd = stringResource(R.string.scrambler_playback_stop_cd)
 

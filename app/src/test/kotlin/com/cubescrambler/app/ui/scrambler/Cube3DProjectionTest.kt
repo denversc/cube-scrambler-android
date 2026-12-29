@@ -139,11 +139,11 @@ class Cube3DProjectionTest {
 
   @Test
   fun clampAndDetectCube3DZoomRespectsBoundsAndNonFiniteValues() {
-    clampCube3DZoom(Float.NaN) shouldBe CUBE_3D_DEFAULT_ZOOM
-    clampCube3DZoom(Float.POSITIVE_INFINITY) shouldBe CUBE_3D_DEFAULT_ZOOM
-    clampCube3DZoom(CUBE_3D_MIN_ZOOM - 0.1f) shouldBe CUBE_3D_MIN_ZOOM
-    clampCube3DZoom(1.0f) shouldBe 1.0f
-    clampCube3DZoom(CUBE_3D_MAX_ZOOM + 5.0f) shouldBe CUBE_3D_MAX_ZOOM
+    clampCubeViewZoom(Float.NaN) shouldBe CUBE_VIEW_DEFAULT_ZOOM
+    clampCubeViewZoom(Float.POSITIVE_INFINITY) shouldBe CUBE_VIEW_DEFAULT_ZOOM
+    clampCubeViewZoom(CUBE_VIEW_MIN_ZOOM - 0.1f) shouldBe CUBE_VIEW_MIN_ZOOM
+    clampCubeViewZoom(1.0f) shouldBe 1.0f
+    clampCubeViewZoom(CUBE_VIEW_MAX_ZOOM + 5.0f) shouldBe CUBE_VIEW_MAX_ZOOM
 
     isCube3DZoomed(1.0f).shouldBeFalse()
     isCube3DZoomed(1.005f).shouldBeFalse()
@@ -160,8 +160,8 @@ class Cube3DProjectionTest {
 
     val baseCenterScale = base.focalLengthPx / base.cameraDistance
     val mid = calculateCube3DCameraParams(zoom = 2.5f, canvasSizePx = size)
-    val max = calculateCube3DCameraParams(zoom = CUBE_3D_MAX_ZOOM, canvasSizePx = size)
-    val out = calculateCube3DCameraParams(zoom = CUBE_3D_MIN_ZOOM, canvasSizePx = size)
+    val max = calculateCube3DCameraParams(zoom = CUBE_VIEW_MAX_ZOOM, canvasSizePx = size)
+    val out = calculateCube3DCameraParams(zoom = CUBE_VIEW_MIN_ZOOM, canvasSizePx = size)
 
     // Camera stays at 5.0 when zooming out, and pulls in smoothly from 5.0 -> 3.2 when zooming in.
     out.cameraDistance shouldBe (CUBE_3D_CAMERA_DISTANCE plusOrMinus 1e-4f)
@@ -173,10 +173,10 @@ class Cube3DProjectionTest {
 
     // Exact magnification at z = 0 matches zoom factor across the full range.
     (out.focalLengthPx / out.cameraDistance) shouldBe
-      ((baseCenterScale * CUBE_3D_MIN_ZOOM) plusOrMinus 1e-3f)
+      ((baseCenterScale * CUBE_VIEW_MIN_ZOOM) plusOrMinus 1e-3f)
     (mid.focalLengthPx / mid.cameraDistance) shouldBe ((baseCenterScale * 2.5f) plusOrMinus 1e-3f)
     (max.focalLengthPx / max.cameraDistance) shouldBe
-      ((baseCenterScale * CUBE_3D_MAX_ZOOM) plusOrMinus 1e-3f)
+      ((baseCenterScale * CUBE_VIEW_MAX_ZOOM) plusOrMinus 1e-3f)
   }
 
   @Test
@@ -203,12 +203,12 @@ class Cube3DProjectionTest {
         defaultYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
         defaultPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
         initialZoom = 2.5f,
-        defaultZoom = CUBE_3D_DEFAULT_ZOOM,
+        defaultZoom = CUBE_VIEW_DEFAULT_ZOOM,
       )
     state.zoom shouldBe (2.5f plusOrMinus 1e-4f)
     state.reset()
     state.yawDegrees shouldBe (CUBE_3D_DEFAULT_YAW_DEGREES plusOrMinus 1e-4f)
     state.pitchDegrees shouldBe (CUBE_3D_DEFAULT_PITCH_DEGREES plusOrMinus 1e-4f)
-    state.zoom shouldBe (CUBE_3D_DEFAULT_ZOOM plusOrMinus 1e-4f)
+    state.zoom shouldBe (CUBE_VIEW_DEFAULT_ZOOM plusOrMinus 1e-4f)
   }
 }

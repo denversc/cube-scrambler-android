@@ -12,10 +12,6 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +41,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -89,8 +84,8 @@ internal class Cube3DAngleState(
   initialPitchDegrees: Float = 0f,
   private val defaultYawDegrees: Float = 0f,
   private val defaultPitchDegrees: Float = 0f,
-  initialZoom: Float = CUBE_3D_DEFAULT_ZOOM,
-  private val defaultZoom: Float = CUBE_3D_DEFAULT_ZOOM,
+  initialZoom: Float = CUBE_VIEW_DEFAULT_ZOOM,
+  private val defaultZoom: Float = CUBE_VIEW_DEFAULT_ZOOM,
 ) {
   var yawDegrees: Float = normalizeYawDegrees(initialYawDegrees)
     private set
@@ -98,7 +93,7 @@ internal class Cube3DAngleState(
   var pitchDegrees: Float = clampPitchDegrees(initialPitchDegrees)
     private set
 
-  var zoom: Float = clampCube3DZoom(initialZoom)
+  var zoom: Float = clampCubeViewZoom(initialZoom)
     private set
 
   fun update(
@@ -108,20 +103,20 @@ internal class Cube3DAngleState(
   ) {
     this.yawDegrees = normalizeYawDegrees(yawDegrees)
     this.pitchDegrees = clampPitchDegrees(pitchDegrees)
-    this.zoom = clampCube3DZoom(zoom)
+    this.zoom = clampCubeViewZoom(zoom)
   }
 
   fun reset() {
     yawDegrees = normalizeYawDegrees(defaultYawDegrees)
     pitchDegrees = clampPitchDegrees(defaultPitchDegrees)
-    zoom = clampCube3DZoom(defaultZoom)
+    zoom = clampCubeViewZoom(defaultZoom)
   }
 
   companion object {
     fun saver(
       defaultYawDegrees: Float = 0f,
       defaultPitchDegrees: Float = 0f,
-      defaultZoom: Float = CUBE_3D_DEFAULT_ZOOM,
+      defaultZoom: Float = CUBE_VIEW_DEFAULT_ZOOM,
     ): Saver<Cube3DAngleState, Any> =
       listSaver(
         save = { state -> listOf(state.yawDegrees, state.pitchDegrees, state.zoom) },
@@ -146,7 +141,7 @@ internal fun rememberCube3DAngleState(): Cube3DAngleState =
       Cube3DAngleState.saver(
         defaultYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
         defaultPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
-        defaultZoom = CUBE_3D_DEFAULT_ZOOM,
+        defaultZoom = CUBE_VIEW_DEFAULT_ZOOM,
       ),
   ) {
     Cube3DAngleState(
@@ -154,8 +149,8 @@ internal fun rememberCube3DAngleState(): Cube3DAngleState =
       initialPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
       defaultYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
       defaultPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
-      initialZoom = CUBE_3D_DEFAULT_ZOOM,
-      defaultZoom = CUBE_3D_DEFAULT_ZOOM,
+      initialZoom = CUBE_VIEW_DEFAULT_ZOOM,
+      defaultZoom = CUBE_VIEW_DEFAULT_ZOOM,
     )
   }
 
@@ -209,7 +204,7 @@ internal fun Cube3DCanvas(
   }
   val zoomAnim = remember {
     Animatable(angleState.zoom).apply {
-      updateBounds(lowerBound = CUBE_3D_MIN_ZOOM, upperBound = CUBE_3D_MAX_ZOOM)
+      updateBounds(lowerBound = CUBE_VIEW_MIN_ZOOM, upperBound = CUBE_VIEW_MAX_ZOOM)
     }
   }
   val coroutineScope = rememberCoroutineScope()
@@ -263,7 +258,7 @@ internal fun Cube3DCanvas(
       yawAnim.snapTo(shortestYaw)
       launch { yawAnim.animateTo(CUBE_3D_DEFAULT_YAW_DEGREES, settleSpring) }
       launch { pitchAnim.animateTo(CUBE_3D_DEFAULT_PITCH_DEGREES, settleSpring) }
-      launch { zoomAnim.animateTo(CUBE_3D_DEFAULT_ZOOM, settleSpring) }
+      launch { zoomAnim.animateTo(CUBE_VIEW_DEFAULT_ZOOM, settleSpring) }
     }
   }
 
@@ -405,28 +400,26 @@ internal fun Cube3DCanvas(
   }
 
   val description = stringResource(R.string.scrambler_cube_3d_cd)
-  val rotateLeftLabel = stringResource(R.string.scrambler_cube_rotate_left_action)
-  val rotateRightLabel = stringResource(R.string.scrambler_cube_rotate_right_action)
-  val rotateUpLabel = stringResource(R.string.scrambler_cube_rotate_up_action)
-  val rotateDownLabel = stringResource(R.string.scrambler_cube_rotate_down_action)
   val resetLabel = stringResource(R.string.scrambler_cube_reset_orientation_cd)
-  val playLabel = stringResource(R.string.scrambler_cube_play_cd)
-  val pauseLabel = stringResource(R.string.scrambler_cube_pause_cd)
-  val replayLabel = stringResource(R.string.scrambler_playback_replay_cd)
-  val headerActionIcon =
-    when (playbackStatus) {
-      ScramblePlaybackStatus.PLAYING -> Icons.Rounded.Pause
-      ScramblePlaybackStatus.ENDED -> Icons.Rounded.Replay
-      ScramblePlaybackStatus.IDLE,
-      ScramblePlaybackStatus.PAUSED -> Icons.Rounded.PlayArrow
-    }
-  val headerActionLabel =
-    when (playbackStatus) {
-      ScramblePlaybackStatus.PLAYING -> pauseLabel
-      ScramblePlaybackStatus.ENDED -> replayLabel
-      ScramblePlaybackStatus.IDLE,
-      ScramblePlaybackStatus.PAUSED -> playLabel
-    }
+  val headerActionIcon = playbackStatus.actionIcon
+  val headerActionLabel = stringResource(playbackStatus.actionContentDescriptionRes)
+  val accessibilityActions =
+    rememberCubeRotationAccessibilityActions(
+      isResetEnabled = isResetEnabled,
+      onRotate = { direction ->
+        when (direction) {
+          CubeSwipeDirection.LEFT ->
+            stepRotate(deltaYaw = -ACCESSIBILITY_STEP_DEGREES, deltaPitch = 0f)
+          CubeSwipeDirection.RIGHT ->
+            stepRotate(deltaYaw = ACCESSIBILITY_STEP_DEGREES, deltaPitch = 0f)
+          CubeSwipeDirection.UP ->
+            stepRotate(deltaYaw = 0f, deltaPitch = -ACCESSIBILITY_STEP_DEGREES)
+          CubeSwipeDirection.DOWN ->
+            stepRotate(deltaYaw = 0f, deltaPitch = ACCESSIBILITY_STEP_DEGREES)
+        }
+      },
+      onReset = ::resetOrientationAndZoom,
+    )
 
   CubeInteractiveHeaderLayout(
     hintText = hintText,
@@ -514,7 +507,7 @@ internal fun Cube3DCanvas(
 
                 if (gestureActive) {
                   if (pressedCount >= 2 && zoomChange.isFinite() && zoomChange > 0f) {
-                    dragZoom = clampCube3DZoom(dragZoom * zoomChange)
+                    dragZoom = clampCubeViewZoom(dragZoom * zoomChange)
                   }
                   if (panChange != Offset.Zero) {
                     if (pressedCount == 1 && !sawMultiTouch) {
@@ -579,40 +572,7 @@ internal fun Cube3DCanvas(
           .semantics {
             contentDescription = description
             cubeStickerCodes = canonicalStickerCodes
-            customActions = buildList {
-              add(
-                CustomAccessibilityAction(rotateLeftLabel) {
-                  stepRotate(deltaYaw = -ACCESSIBILITY_STEP_DEGREES, deltaPitch = 0f)
-                  true
-                },
-              )
-              add(
-                CustomAccessibilityAction(rotateRightLabel) {
-                  stepRotate(deltaYaw = ACCESSIBILITY_STEP_DEGREES, deltaPitch = 0f)
-                  true
-                },
-              )
-              add(
-                CustomAccessibilityAction(rotateUpLabel) {
-                  stepRotate(deltaYaw = 0f, deltaPitch = -ACCESSIBILITY_STEP_DEGREES)
-                  true
-                },
-              )
-              add(
-                CustomAccessibilityAction(rotateDownLabel) {
-                  stepRotate(deltaYaw = 0f, deltaPitch = ACCESSIBILITY_STEP_DEGREES)
-                  true
-                },
-              )
-              if (isResetEnabled) {
-                add(
-                  CustomAccessibilityAction(resetLabel) {
-                    resetOrientationAndZoom()
-                    true
-                  },
-                )
-              }
-            }
+            customActions = accessibilityActions
           },
       contentAlignment = Alignment.Center,
     ) {

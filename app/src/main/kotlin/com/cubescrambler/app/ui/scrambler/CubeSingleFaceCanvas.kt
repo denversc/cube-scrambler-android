@@ -27,7 +27,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -872,11 +871,13 @@ fun CubeSingleFaceCanvas(
 
   val canonicalStickerCodes = remember(cubeState) { cubeState.toStickerCodes() }
   val description = stringResource(R.string.scrambler_cube_single_face_cd)
-  val rotateLeftLabel = stringResource(R.string.scrambler_cube_rotate_left_action)
-  val rotateRightLabel = stringResource(R.string.scrambler_cube_rotate_right_action)
-  val rotateUpLabel = stringResource(R.string.scrambler_cube_rotate_up_action)
-  val rotateDownLabel = stringResource(R.string.scrambler_cube_rotate_down_action)
   val resetLabel = stringResource(R.string.scrambler_cube_reset_orientation_cd)
+  val accessibilityActions =
+    rememberCubeRotationAccessibilityActions(
+      isResetEnabled = isRotated,
+      onRotate = { direction -> commitSwipe(direction, fromCurrentDrag = false) },
+      onReset = ::resetOrientation,
+    )
   val faceFrameColor = if (isDarkTheme) CubeFrameColors.DarkFrame else CubeFrameColors.LightFrame
 
   val headerModifier =
@@ -973,40 +974,7 @@ fun CubeSingleFaceCanvas(
           .semantics {
             contentDescription = description
             cubeStickerCodes = canonicalStickerCodes
-            customActions = buildList {
-              add(
-                CustomAccessibilityAction(rotateLeftLabel) {
-                  commitSwipe(CubeSwipeDirection.LEFT, fromCurrentDrag = false)
-                  true
-                },
-              )
-              add(
-                CustomAccessibilityAction(rotateRightLabel) {
-                  commitSwipe(CubeSwipeDirection.RIGHT, fromCurrentDrag = false)
-                  true
-                },
-              )
-              add(
-                CustomAccessibilityAction(rotateUpLabel) {
-                  commitSwipe(CubeSwipeDirection.UP, fromCurrentDrag = false)
-                  true
-                },
-              )
-              add(
-                CustomAccessibilityAction(rotateDownLabel) {
-                  commitSwipe(CubeSwipeDirection.DOWN, fromCurrentDrag = false)
-                  true
-                },
-              )
-              if (isRotated) {
-                add(
-                  CustomAccessibilityAction(resetLabel) {
-                    resetOrientation()
-                    true
-                  },
-                )
-              }
-            }
+            customActions = accessibilityActions
           },
       contentAlignment = Alignment.Center,
     ) {

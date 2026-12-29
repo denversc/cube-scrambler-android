@@ -43,39 +43,25 @@ private const val DISABLED_CONTENT_ALPHA: Float = 0.38f
  * Returns the next lower [HOLD_TIME_STEP_MILLIS] boundary, clamped at
  * [AppSettings.MIN_TIMER_HOLD_TIME_MILLIS].
  */
-fun stepDownHoldTimeMillis(valueMillis: Int): Int {
-  val clamped =
-    valueMillis.coerceIn(
-      AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
-      AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
-    )
-  if (clamped <= AppSettings.MIN_TIMER_HOLD_TIME_MILLIS) {
-    return AppSettings.MIN_TIMER_HOLD_TIME_MILLIS
-  }
-  val stepIndex = (clamped - AppSettings.MIN_TIMER_HOLD_TIME_MILLIS - 1) / HOLD_TIME_STEP_MILLIS
-  return (AppSettings.MIN_TIMER_HOLD_TIME_MILLIS + stepIndex * HOLD_TIME_STEP_MILLIS).coerceAtLeast(
-    AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
+fun stepDownHoldTimeMillis(valueMillis: Int): Int =
+  stepDownBounded(
+    value = valueMillis,
+    min = AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
+    max = AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
+    step = HOLD_TIME_STEP_MILLIS,
   )
-}
 
 /**
  * Returns the next higher [HOLD_TIME_STEP_MILLIS] boundary, clamped at
  * [AppSettings.MAX_TIMER_HOLD_TIME_MILLIS].
  */
-fun stepUpHoldTimeMillis(valueMillis: Int): Int {
-  val clamped =
-    valueMillis.coerceIn(
-      AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
-      AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
-    )
-  if (clamped >= AppSettings.MAX_TIMER_HOLD_TIME_MILLIS) {
-    return AppSettings.MAX_TIMER_HOLD_TIME_MILLIS
-  }
-  val stepIndex = (clamped - AppSettings.MIN_TIMER_HOLD_TIME_MILLIS) / HOLD_TIME_STEP_MILLIS + 1
-  return (AppSettings.MIN_TIMER_HOLD_TIME_MILLIS + stepIndex * HOLD_TIME_STEP_MILLIS).coerceAtMost(
-    AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
+fun stepUpHoldTimeMillis(valueMillis: Int): Int =
+  stepUpBounded(
+    value = valueMillis,
+    min = AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
+    max = AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
+    step = HOLD_TIME_STEP_MILLIS,
   )
-}
 
 @Composable
 private fun formatHoldTimeSecondsText(millis: Int): String {

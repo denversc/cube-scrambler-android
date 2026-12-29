@@ -48,20 +48,22 @@ fun snapScaleToStep(raw: Float): Int {
 }
 
 /** Returns the next lower [SCALE_STEP] boundary, clamped at [AppSettings.MIN_SCALE]. */
-fun stepDownScale(value: Int): Int {
-  val clamped = value.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE)
-  if (clamped <= AppSettings.MIN_SCALE) return AppSettings.MIN_SCALE
-  val stepIndex = (clamped - AppSettings.MIN_SCALE - 1) / SCALE_STEP
-  return (AppSettings.MIN_SCALE + stepIndex * SCALE_STEP).coerceAtLeast(AppSettings.MIN_SCALE)
-}
+fun stepDownScale(value: Int): Int =
+  stepDownBounded(
+    value = value,
+    min = AppSettings.MIN_SCALE,
+    max = AppSettings.MAX_SCALE,
+    step = SCALE_STEP,
+  )
 
 /** Returns the next higher [SCALE_STEP] boundary, clamped at [AppSettings.MAX_SCALE]. */
-fun stepUpScale(value: Int): Int {
-  val clamped = value.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE)
-  if (clamped >= AppSettings.MAX_SCALE) return AppSettings.MAX_SCALE
-  val stepIndex = (clamped - AppSettings.MIN_SCALE) / SCALE_STEP + 1
-  return (AppSettings.MIN_SCALE + stepIndex * SCALE_STEP).coerceAtMost(AppSettings.MAX_SCALE)
-}
+fun stepUpScale(value: Int): Int =
+  stepUpBounded(
+    value = value,
+    min = AppSettings.MIN_SCALE,
+    max = AppSettings.MAX_SCALE,
+    step = SCALE_STEP,
+  )
 
 /**
  * Reusable hybrid Material 3 scale control pairing a stepped [Slider] with decrement/increment

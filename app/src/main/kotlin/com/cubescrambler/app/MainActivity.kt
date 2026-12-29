@@ -79,10 +79,10 @@ class MainActivity : ComponentActivity() {
     if (enabled) {
       controller.systemBarsBehavior =
         WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-      controller.hide(WindowInsetsCompat.Type.systemBars())
+      controller.hide(WindowInsetsCompat.Type.statusBars())
     } else {
       controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
-      controller.show(WindowInsetsCompat.Type.systemBars())
+      controller.show(WindowInsetsCompat.Type.statusBars())
     }
   }
 }

@@ -6,8 +6,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
@@ -18,10 +22,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -118,6 +125,7 @@ fun CubeScramblerApp(
         algorithmsViewModelFactory = algorithmsViewModelFactory,
         timerViewModelFactory = timerViewModelFactory,
         isDarkTheme = isDarkTheme,
+        fullScreenEnabled = fullScreenEnabled,
         onOpenSettings = { rootNavController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } },
       )
     }
@@ -137,6 +145,7 @@ private fun MainTabsScaffold(
   algorithmsViewModelFactory: ViewModelProvider.Factory,
   timerViewModelFactory: ViewModelProvider.Factory,
   isDarkTheme: Boolean,
+  fullScreenEnabled: Boolean,
   onOpenSettings: () -> Unit,
 ) {
   val tabNavController = rememberNavController()
@@ -184,6 +193,8 @@ private fun MainTabsScaffold(
 
   Scaffold(
     modifier = Modifier.fillMaxSize(),
+    contentWindowInsets =
+      if (fullScreenEnabled) WindowInsets.navigationBars else ScaffoldDefaults.contentWindowInsets,
     topBar = {
       MainTopAppBar(
         isScramblerScreen = isScramblerScreen,
@@ -192,13 +203,21 @@ private fun MainTabsScaffold(
         timerCopyPayload = timerCopyPayload,
         isDarkTheme = isDarkTheme,
         hideChromeInPlace = hideChromeInPlace,
+        ignoreDisplayCutout = fullScreenEnabled,
         onOpenSettings = onOpenSettings,
         modifier = chromeModifier,
       )
     },
     bottomBar = {
       Box(modifier = chromeModifier) {
-        NavigationBar {
+        NavigationBar(
+          windowInsets =
+            if (fullScreenEnabled) {
+              WindowInsets.navigationBars
+            } else {
+              NavigationBarDefaults.windowInsets
+            },
+        ) {
           AppDestination.entries.forEach { destination ->
             val label = stringResource(destination.labelRes)
             val selected =
@@ -252,6 +271,7 @@ private fun MainTabsScaffold(
         TimerScreen(
           viewModel = timerViewModel,
           isDarkTheme = isDarkTheme,
+          ignoreDisplayCutout = fullScreenEnabled,
           onChromeHiddenChanged = { isTimerChromeHidden = it },
           onCopyPayloadChanged = { timerCopyPayload = it },
           modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
@@ -270,12 +290,19 @@ private fun MainTopAppBar(
   timerCopyPayload: CopyPayload?,
   isDarkTheme: Boolean,
   hideChromeInPlace: Boolean,
+  ignoreDisplayCutout: Boolean,
   onOpenSettings: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val hideChromeSemantics = Modifier.hideWhenChromeHidden(hideChromeInPlace)
   Box(modifier = modifier) {
     TopAppBar(
+      windowInsets =
+        if (ignoreDisplayCutout) {
+          WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
+        } else {
+          TopAppBarDefaults.windowInsets
+        },
       title = {
         Text(text = stringResource(R.string.app_name), modifier = hideChromeSemantics)
       },

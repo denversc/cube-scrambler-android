@@ -73,6 +73,7 @@ fun TimerScreen(
   onChromeHiddenChanged: (Boolean) -> Unit,
   onCopyPayloadChanged: (CopyPayload?) -> Unit,
   modifier: Modifier = Modifier,
+  ignoreDisplayCutout: Boolean = false,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val view = LocalView.current
@@ -141,6 +142,7 @@ fun TimerScreen(
     onDeckPointerDown = viewModel::onDeckPointerDown,
     onDeckPointerUp = viewModel::onDeckPointerUp,
     onDeckPointerCancel = viewModel::onDeckPointerCancel,
+    ignoreDisplayCutout = ignoreDisplayCutout,
     modifier = modifier,
   )
 }
@@ -160,13 +162,14 @@ fun TimerScreenContent(
   onDeckPointerUp: (Long) -> Unit,
   onDeckPointerCancel: (Long) -> Unit,
   modifier: Modifier = Modifier,
+  ignoreDisplayCutout: Boolean = false,
 ) {
   Box(modifier = modifier.fillMaxSize().testTag(TimerTestTags.ROOT)) {
     RotatedDeckContainer(
       rotation = uiState.rotation,
       modifier =
         Modifier.fillMaxSize()
-          .displayCutoutPadding()
+          .then(if (ignoreDisplayCutout) Modifier else Modifier.displayCutoutPadding())
           .padding(StageOuterPadding)
           .testTag(TimerTestTags.DECK),
     ) {

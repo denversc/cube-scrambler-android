@@ -543,12 +543,6 @@ private fun AutoSizeTimerDigits(
 ) {
   val textMeasurer = rememberTextMeasurer(cacheSize = TEXT_MEASURER_CACHE_SIZE)
   val density = LocalDensity.current
-  val digitColor =
-    if (isTimeHidden) {
-      MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-      MaterialTheme.colorScheme.onSurface
-    }
   // Normalize digits to '0' so tabular monospace measurements stay cached and jitter-free.
   val measureTemplate =
     remember(displayText) {
@@ -614,7 +608,7 @@ private fun AutoSizeTimerDigits(
           fontWeight = FontWeight.Bold,
           fontSize = fittedFontSizeSp.sp,
           fontFeatureSettings = "tnum",
-          color = digitColor,
+          color = MaterialTheme.colorScheme.onSurface,
         )
       if (isTimeHidden) {
         val stopwatchSize =

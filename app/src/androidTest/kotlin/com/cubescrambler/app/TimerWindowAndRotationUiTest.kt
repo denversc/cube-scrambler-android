@@ -5,15 +5,17 @@ import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.cubescrambler.app.data.AppSettings
@@ -23,7 +25,9 @@ import com.cubescrambler.app.data.TimerStartMode
 import com.cubescrambler.app.testing.appContainer
 import com.cubescrambler.app.testing.assertContainedIn
 import com.cubescrambler.app.testing.clickBottomTab
+import com.cubescrambler.app.testing.navigateSettingsBack
 import com.cubescrambler.app.testing.openSettingsHub
+import com.cubescrambler.app.testing.openSettingsSubpage
 import com.cubescrambler.app.testing.openTimerTab
 import com.cubescrambler.app.testing.resetSettingsForTest
 import com.cubescrambler.app.testing.settingsRepository
@@ -63,96 +67,36 @@ class TimerWindowAndRotationUiTest {
   }
 
   @Test
-  fun fullscreenToggleHidesAndRestoresAppBars() {
-    val scramblerTab = activity.getString(R.string.nav_scrambler)
-    val settingsCd = activity.getString(R.string.settings)
+  fun fullScreenSettingHidesBarsOnTabsAndRestoresInSettings() {
+    composeTestRule.waitForTagDisplayed(ScramblerTestTags.GENERATE_BUTTON)
+    composeTestRule.waitUntilCondition { !areSystemBarsVisible() }
 
     composeTestRule.openTimerTab()
-    composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsDisplayed()
-    composeTestRule.onNodeWithContentDescription(settingsCd).assertIsDisplayed()
-    composeTestRule.onNode(hasText(scramblerTab) and hasClickAction()).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertDoesNotExist()
+    composeTestRule.waitUntilCondition { !areSystemBarsVisible() }
 
-    composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).performClick()
-    composeTestRule.waitUntilNode {
-      composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertIsDisplayed()
-      composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertDoesNotExist()
-      composeTestRule.onNodeWithContentDescription(settingsCd).assertDoesNotExist()
-      composeTestRule.onNode(hasText(scramblerTab) and hasClickAction()).assertDoesNotExist()
-    }
+    composeTestRule.openSettingsHub()
+    composeTestRule.waitUntilCondition { areSystemBarsVisible() }
 
-    composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).performClick()
-    composeTestRule.waitUntilNode {
-      composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsDisplayed()
-      composeTestRule.onNodeWithContentDescription(settingsCd).assertIsDisplayed()
-      composeTestRule.onNode(hasText(scramblerTab) and hasClickAction()).assertIsDisplayed()
-      composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertDoesNotExist()
-    }
-  }
+    composeTestRule.openSettingsSubpage(SettingsTestTags.HUB_APPEARANCE)
+    composeTestRule.waitForTagDisplayed(SettingsTestTags.FULL_SCREEN_ENABLED)
+    composeTestRule
+      .onNodeWithTag(SettingsTestTags.FULL_SCREEN_ENABLED)
+      .performScrollTo()
+      .assertIsDisplayed()
+      .assertIsOn()
+      .performClick()
+    composeTestRule.waitUntilCondition { !composeTestRule.appContainer.fullScreenEnabled.value }
+    composeTestRule.onNodeWithTag(SettingsTestTags.FULL_SCREEN_ENABLED).assertIsOff()
 
-  @Test
-  fun fullscreenSurvivesRecreationAndOmitsExitButtonWhileRunning() {
-    val runningCd = activity.getString(R.string.timer_status_running)
-    val stoppedCd = activity.getString(R.string.timer_status_stopped)
-
-    composeTestRule.openMinimalTimerTab(startMode = TimerStartMode.INSTANT)
-    composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).performClick()
-    composeTestRule.waitForTagDisplayed(TimerTestTags.EXIT_FULLSCREEN_BUTTON)
-
-    // While running in fullscreen, Exit Fullscreen button is omitted from composition.
-    composeTestRule.mainClock.autoAdvance = false
-    try {
-      composeTestRule.tapMinimalSurface()
-      composeTestRule.waitUntilNode {
-        composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(runningCd)
-        composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertDoesNotExist()
-      }
-
-      composeTestRule.tapMinimalSurface()
-      composeTestRule.waitUntilNode {
-        composeTestRule.onNodeWithTag(TimerTestTags.LEDS).assertTimerStatus(stoppedCd)
-        composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertIsDisplayed()
-      }
-    } finally {
-      composeTestRule.mainClock.autoAdvance = true
-    }
-
-    // Recreate activity and confirm fullscreen state is preserved, then exit cleanly.
-    composeTestRule.activityRule.scenario.recreate()
-    composeTestRule.waitUntilNode {
-      composeTestRule.onNodeWithTag(TimerTestTags.ROOT).assertIsDisplayed()
-      composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertIsDisplayed()
-      composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertDoesNotExist()
-    }
-
-    composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).performClick()
-    composeTestRule.waitUntilNode {
-      composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsDisplayed()
-      composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertDoesNotExist()
-    }
-  }
-
-  @Test
-  fun systemBackExitsFullscreenAndReturnsFromSettings() {
-    val scramblerTab = activity.getString(R.string.nav_scrambler)
-    val settingsCd = activity.getString(R.string.settings)
-
-    composeTestRule.openTimerTab()
-    composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).performClick()
-    composeTestRule.waitUntilNode {
-      composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertIsDisplayed()
-      composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertDoesNotExist()
-      composeTestRule.onNode(hasText(scramblerTab) and hasClickAction()).assertDoesNotExist()
-    }
-
+    composeTestRule.navigateSettingsBack()
     Espresso.pressBack()
-    composeTestRule.waitUntilNode {
-      composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsDisplayed()
-      composeTestRule.onNodeWithContentDescription(settingsCd).assertIsDisplayed()
-      composeTestRule.onNode(hasText(scramblerTab) and hasClickAction()).assertIsDisplayed()
-      composeTestRule.onNodeWithTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON).assertDoesNotExist()
-    }
+    composeTestRule.waitForTagDisplayed(TimerTestTags.ROOT)
+    composeTestRule.waitUntilCondition { areSystemBarsVisible() }
+  }
 
+  @Test
+  fun systemBackReturnsFromSettingsToTimer() {
+    composeTestRule.openTimerTab()
     composeTestRule.openSettingsHub()
     composeTestRule.waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.ROOT).assertDoesNotExist()
@@ -161,7 +105,6 @@ class TimerWindowAndRotationUiTest {
     Espresso.pressBack()
     composeTestRule.waitUntilNode {
       composeTestRule.onNodeWithTag(TimerTestTags.ROOT).assertIsDisplayed()
-      composeTestRule.onNodeWithTag(TimerTestTags.FULLSCREEN_BUTTON).assertIsDisplayed()
       composeTestRule.onNodeWithTag(SettingsTestTags.HUB_APPEARANCE).assertDoesNotExist()
     }
   }
@@ -236,6 +179,11 @@ class TimerWindowAndRotationUiTest {
     composeTestRule
       .unclippedBoundsInRootPx(TimerTestTags.DIGITS)
       .assertContainedIn(rootBounds, tolerancePx)
+  }
+
+  private fun areSystemBarsVisible(): Boolean = composeTestRule.runOnUiThread {
+    val insets = ViewCompat.getRootWindowInsets(activity.window.decorView) ?: return@runOnUiThread true
+    insets.isVisible(WindowInsetsCompat.Type.systemBars())
   }
 
   private fun hasKeepScreenOnView(): Boolean = composeTestRule.runOnUiThread {

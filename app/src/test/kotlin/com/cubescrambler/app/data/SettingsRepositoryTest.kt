@@ -38,6 +38,7 @@ class SettingsRepositoryTest {
     val settings = repository.settings.first()
 
     settings.themeMode shouldBe ThemeMode.SYSTEM
+    settings.fullScreenEnabled.shouldBeTrue()
     settings.lastScramble.shouldBeNull()
     settings.scramblerTextScale shouldBe 100
     settings.scramblerCubeViewMode shouldBe ScramblerCubeViewMode.NET
@@ -59,13 +60,14 @@ class SettingsRepositoryTest {
   }
 
   @Test
-  fun roundTripsAllEighteenFields() = runTest {
+  fun roundTripsAllNineteenFields() = runTest {
     val dataStore = createDataStore()
     val repository = SettingsRepository(dataStore)
     val scramble =
       listOf(Move.R, Move.U_PRIME, Move.F2, Move.M_PRIME, Move.E2, Move.X, Move.Z_PRIME)
 
     repository.setThemeMode(ThemeMode.DARK)
+    repository.setFullScreenEnabled(false)
     repository.setLastScramble(scramble)
     repository.setScramblerTextScale(75)
     repository.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
@@ -89,6 +91,7 @@ class SettingsRepositoryTest {
     settings shouldBe
       AppSettings(
         themeMode = ThemeMode.DARK,
+        fullScreenEnabled = false,
         lastScramble = scramble,
         scramblerTextScale = 75,
         scramblerCubeViewMode = ScramblerCubeViewMode.SINGLE_FACE,
@@ -247,6 +250,7 @@ class SettingsRepositoryTest {
     val expectedBeforeReset =
       AppSettings(
         themeMode = ThemeMode.LIGHT,
+        fullScreenEnabled = false,
         lastScramble = scramble,
         scramblerTextScale = 60,
         scramblerCubeViewMode = ScramblerCubeViewMode.SINGLE_FACE,
@@ -267,6 +271,7 @@ class SettingsRepositoryTest {
       )
 
     repository.setThemeMode(ThemeMode.LIGHT)
+    repository.setFullScreenEnabled(false)
     repository.setLastScramble(scramble)
     repository.setScramblerTextScale(60)
     repository.setScramblerCubeViewMode(ScramblerCubeViewMode.SINGLE_FACE)
@@ -304,6 +309,7 @@ class SettingsRepositoryTest {
     val snapshot =
       AppSettings(
         themeMode = ThemeMode.DARK,
+        fullScreenEnabled = false,
         lastScramble = snapshotScramble,
         scramblerTextScale = 75,
         scramblerCubeViewMode = ScramblerCubeViewMode.SINGLE_FACE,

@@ -58,8 +58,8 @@ android {
     applicationId = "com.cubescrambler.app"
     minSdk = 37
     targetSdk = 37
-    versionCode = 2_002_001
-    versionName = "2.2.1"
+    versionCode = 2_002_002
+    versionName = "2.2.2-dev"
     buildConfigField("String", "BUILD_TIME_UTC", "\"$formattedBuildTimeUtc\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -1,5 +1,5 @@
 ---
-trigger: manual
+trigger: model_decision
 description: "Git commit message format and conventions for AI agents"
 ---
 

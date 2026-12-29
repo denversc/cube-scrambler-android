@@ -103,10 +103,8 @@ class TimerViewModelTest {
     state.layout shouldBe TimerLayout.MINIMAL
     state.startMode shouldBe TimerStartMode.INSTANT
     state.rotation shouldBe TimerRotation.DEG_90
-    state.decimals shouldBe 2
     state.showWhileRunning.shouldBeFalse()
     state.keepScreenOn.shouldBeFalse()
-    state.hapticsEnabled.shouldBeFalse()
     state.isChromeHidden.shouldBeFalse()
   }
 

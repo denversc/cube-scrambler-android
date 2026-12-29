@@ -10,52 +10,30 @@ private const val BL = 6
 private const val BM = 7
 private const val BR = 8
 
-private const val FRONT = 0
-private const val BACK = 9
-private const val RIGHT = 18
-private const val LEFT = 27
-private const val UP = 36
-private const val DOWN = 45
+private val FRONT = Face.FRONT.startIndex
+private val BACK = Face.BACK.startIndex
+private val RIGHT = Face.RIGHT.startIndex
+private val LEFT = Face.LEFT.startIndex
+private val UP = Face.UP.startIndex
+private val DOWN = Face.DOWN.startIndex
 
 /** Applies [move] in place to a 54-sticker array, matching `src/transform.ts` exactly. */
 internal fun applyMoveInPlace(cube: Array<CubeColor>, move: Move) {
-  when (move) {
-    Move.B -> transformB(cube)
-    Move.B2 -> repeat(2) { transformB(cube) }
-    Move.B_PRIME -> repeat(3) { transformB(cube) }
-    Move.D -> transformD(cube)
-    Move.D2 -> repeat(2) { transformD(cube) }
-    Move.D_PRIME -> repeat(3) { transformD(cube) }
-    Move.E -> transformE(cube)
-    Move.E2 -> repeat(2) { transformE(cube) }
-    Move.E_PRIME -> repeat(3) { transformE(cube) }
-    Move.F -> transformF(cube)
-    Move.F2 -> repeat(2) { transformF(cube) }
-    Move.F_PRIME -> repeat(3) { transformF(cube) }
-    Move.L -> transformL(cube)
-    Move.L2 -> repeat(2) { transformL(cube) }
-    Move.L_PRIME -> repeat(3) { transformL(cube) }
-    Move.M -> transformM(cube)
-    Move.M2 -> repeat(2) { transformM(cube) }
-    Move.M_PRIME -> repeat(3) { transformM(cube) }
-    Move.R -> transformR(cube)
-    Move.R2 -> repeat(2) { transformR(cube) }
-    Move.R_PRIME -> repeat(3) { transformR(cube) }
-    Move.S -> transformS(cube)
-    Move.S2 -> repeat(2) { transformS(cube) }
-    Move.S_PRIME -> repeat(3) { transformS(cube) }
-    Move.U -> transformU(cube)
-    Move.U2 -> repeat(2) { transformU(cube) }
-    Move.U_PRIME -> repeat(3) { transformU(cube) }
-    Move.X -> transformX(cube)
-    Move.X2 -> repeat(2) { transformX(cube) }
-    Move.X_PRIME -> repeat(3) { transformX(cube) }
-    Move.Y -> transformY(cube)
-    Move.Y2 -> repeat(2) { transformY(cube) }
-    Move.Y_PRIME -> repeat(3) { transformY(cube) }
-    Move.Z -> transformZ(cube)
-    Move.Z2 -> repeat(2) { transformZ(cube) }
-    Move.Z_PRIME -> repeat(3) { transformZ(cube) }
+  repeat(move.clockwiseTurns) {
+    when (move.family) {
+      MoveFamily.B -> transformB(cube)
+      MoveFamily.D -> transformD(cube)
+      MoveFamily.E -> transformE(cube)
+      MoveFamily.F -> transformF(cube)
+      MoveFamily.L -> transformL(cube)
+      MoveFamily.M -> transformM(cube)
+      MoveFamily.R -> transformR(cube)
+      MoveFamily.S -> transformS(cube)
+      MoveFamily.U -> transformU(cube)
+      MoveFamily.X -> transformX(cube)
+      MoveFamily.Y -> transformY(cube)
+      MoveFamily.Z -> transformZ(cube)
+    }
   }
 }
 

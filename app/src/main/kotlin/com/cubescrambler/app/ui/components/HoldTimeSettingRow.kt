@@ -134,23 +134,12 @@ fun HoldTimeSettingRow(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Column(
+      SettingLabelAndSubtitle(
+        label = label,
+        subtitle = subtitle,
         modifier = Modifier.weight(1f),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-      ) {
-        Text(
-          text = label,
-          style = MaterialTheme.typography.bodyLarge,
-          color = MaterialTheme.colorScheme.onSurface.copy(alpha = textAlpha),
-        )
-        if (subtitle != null) {
-          Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = textAlpha),
-          )
-        }
-      }
+        contentAlpha = textAlpha,
+      )
       IconButton(
         onClick = { commitValue(clampedDefault) },
         enabled = enabled && displayMillis != clampedDefault,

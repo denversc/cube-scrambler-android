@@ -107,16 +107,11 @@ fun ScaleSettingRow(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(text = label, style = MaterialTheme.typography.bodyLarge)
-        if (subtitle != null) {
-          Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-      }
+      SettingLabelAndSubtitle(
+        label = label,
+        subtitle = subtitle,
+        modifier = Modifier.weight(1f),
+      )
       Text(
         text = stringResource(R.string.settings_scale_percent, displayValue),
         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),

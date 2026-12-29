@@ -116,6 +116,7 @@ import com.cubescrambler.app.data.TimerRotation
 import com.cubescrambler.app.data.TimerStartMode
 import com.cubescrambler.app.ui.components.HoldTimeSettingRow
 import com.cubescrambler.app.ui.components.ScaleSettingRow
+import com.cubescrambler.app.ui.components.SettingLabelAndSubtitle
 import com.cubescrambler.app.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -663,31 +664,22 @@ private fun AppearanceSettingsPage(
   onThemeModeSelected: (ThemeMode) -> Unit,
 ) {
   SettingsSubpageColumn(innerPadding = innerPadding) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      SettingLabelAndSubtitle(
-        label = stringResource(R.string.settings_theme_label),
-        subtitle = stringResource(R.string.settings_theme_subtitle),
-      )
-      SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        THEME_OPTIONS.forEachIndexed { index, option ->
-          SegmentedButton(
-            shape = SegmentedButtonDefaults.itemShape(index = index, count = THEME_OPTIONS.size),
-            onClick = { onThemeModeSelected(option.mode) },
-            selected = settings.themeMode == option.mode,
-            icon = {
-              Icon(
-                imageVector = option.icon,
-                contentDescription = null,
-                modifier = Modifier.size(SegmentedButtonDefaults.IconSize),
-              )
-            },
-            modifier = Modifier.testTag(SettingsTestTags.themeOptionTag(option.mode)),
-          ) {
-            Text(text = stringResource(option.labelRes), maxLines = 1)
-          }
-        }
-      }
-    }
+    SegmentedSettingRow(
+      label = stringResource(R.string.settings_theme_label),
+      subtitle = stringResource(R.string.settings_theme_subtitle),
+      options = THEME_OPTIONS,
+      selectedOption = THEME_OPTIONS.first { it.mode == settings.themeMode },
+      onOptionSelected = { onThemeModeSelected(it.mode) },
+      optionLabel = { stringResource(it.labelRes) },
+      optionTestTag = { SettingsTestTags.themeOptionTag(it.mode) },
+      optionIcon = { option, _ ->
+        Icon(
+          imageVector = option.icon,
+          contentDescription = null,
+          modifier = Modifier.size(SegmentedButtonDefaults.IconSize),
+        )
+      },
+    )
   }
 }
 
@@ -990,14 +982,11 @@ private fun AboutLinkRow(
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.size(24.dp),
       )
-      Column(modifier = Modifier.weight(1f)) {
-        Text(text = title, style = MaterialTheme.typography.bodyLarge)
-        Text(
-          text = subtitle,
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
+      SettingLabelAndSubtitle(
+        label = title,
+        subtitle = subtitle,
+        modifier = Modifier.weight(1f),
+      )
       Icon(
         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
         contentDescription = null,
@@ -1044,23 +1033,6 @@ private fun AboutLinkRow(
 }
 
 @Composable
-private fun SettingLabelAndSubtitle(
-  label: String,
-  subtitle: String? = null,
-) {
-  Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    Text(text = label, style = MaterialTheme.typography.bodyLarge)
-    if (subtitle != null) {
-      Text(
-        text = subtitle,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
-  }
-}
-
-@Composable
 private fun <T> SegmentedSettingRow(
   label: String,
   options: List<T>,
@@ -1071,15 +1043,24 @@ private fun <T> SegmentedSettingRow(
   modifier: Modifier = Modifier,
   subtitle: String? = null,
   contentPadding: PaddingValues = SegmentedButtonDefaults.ContentPadding,
+  optionIcon: (@Composable (T, Boolean) -> Unit)? = null,
 ) {
   Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     SettingLabelAndSubtitle(label = label, subtitle = subtitle)
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
       options.forEachIndexed { index, option ->
+        val isSelected = selectedOption == option
         SegmentedButton(
           shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
           onClick = { onOptionSelected(option) },
-          selected = selectedOption == option,
+          selected = isSelected,
+          icon = {
+            if (optionIcon != null) {
+              optionIcon(option, isSelected)
+            } else {
+              SegmentedButtonDefaults.Icon(isSelected)
+            }
+          },
           contentPadding = contentPadding,
           modifier = Modifier.testTag(optionTestTag(option)),
         ) {
@@ -1116,14 +1097,11 @@ private fun SwitchSettingRow(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(16.dp),
   ) {
-    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(text = title, style = MaterialTheme.typography.bodyLarge)
-      Text(
-        text = subtitle,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
+    SettingLabelAndSubtitle(
+      label = title,
+      subtitle = subtitle,
+      modifier = Modifier.weight(1f),
+    )
     Switch(checked = checked, onCheckedChange = null)
   }
 }

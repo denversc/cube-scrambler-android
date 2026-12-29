@@ -37,7 +37,7 @@ data class TimerUiState(
   val isTimeHidden: Boolean
     get() = phase == TimerPhase.RUNNING && !showWhileRunning
 
-  /** `true` when navigation chrome and the fullscreen exit button should fade out and disable. */
+  /** `true` when navigation chrome should fade out and disable. */
   val isChromeHidden: Boolean
     get() = phase == TimerPhase.HOLDING || phase == TimerPhase.ARMED || phase == TimerPhase.RUNNING
 }

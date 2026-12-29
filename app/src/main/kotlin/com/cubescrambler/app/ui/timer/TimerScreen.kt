@@ -1,27 +1,16 @@
 package com.cubescrambler.app.ui.timer
 
 import android.view.HapticFeedbackConstants
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -35,7 +24,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
@@ -66,8 +54,6 @@ object TimerTestTags {
   const val RIGHT_PAD: String = "timer_right_pad"
   const val MINIMAL_SURFACE: String = "timer_minimal_surface"
   const val MINIMAL_HINT: String = "timer_minimal_hint"
-  const val FULLSCREEN_BUTTON: String = "timer_fullscreen_button"
-  const val EXIT_FULLSCREEN_BUTTON: String = "timer_exit_fullscreen_button"
 }
 
 private const val PORTRAIT_DISPLAY_WEIGHT = 0.45f
@@ -77,15 +63,12 @@ private const val WIDE_DISPLAY_WEIGHT = 0.44f
 
 private val StageOuterPadding = 12.dp
 private val DeckElementGap = 12.dp
-private val ExitFullscreenButtonSize = 48.dp
 
 /** Stateful Solve Timer destination wired to [TimerViewModel]. */
 @Composable
 fun TimerScreen(
   viewModel: TimerViewModel,
   isDarkTheme: Boolean,
-  isFullscreen: Boolean,
-  onExitFullscreen: () -> Unit,
   onChromeHiddenChanged: (Boolean) -> Unit,
   onCopyPayloadChanged: (CopyPayload?) -> Unit,
   modifier: Modifier = Modifier,
@@ -151,8 +134,6 @@ fun TimerScreen(
     uiState = uiState,
     displayTextFlow = viewModel.displayText,
     isDarkTheme = isDarkTheme,
-    isFullscreen = isFullscreen,
-    onExitFullscreen = onExitFullscreen,
     onPadPointerDown = viewModel::onPadPointerDown,
     onPadPointerUp = viewModel::onPadPointerUp,
     onPadPointerCancel = viewModel::onPadPointerCancel,
@@ -171,8 +152,6 @@ fun TimerScreenContent(
   uiState: TimerUiState,
   displayTextFlow: StateFlow<String>,
   isDarkTheme: Boolean,
-  isFullscreen: Boolean,
-  onExitFullscreen: () -> Unit,
   onPadPointerDown: (TimerPad, Long) -> Unit,
   onPadPointerUp: (TimerPad, Long) -> Unit,
   onPadPointerCancel: (TimerPad, Long) -> Unit,
@@ -181,8 +160,6 @@ fun TimerScreenContent(
   onDeckPointerCancel: (Long) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  BackHandler(enabled = isFullscreen, onBack = onExitFullscreen)
-
   Box(modifier = modifier.fillMaxSize().testTag(TimerTestTags.ROOT)) {
     RotatedDeckContainer(
       rotation = uiState.rotation,
@@ -225,23 +202,6 @@ fun TimerScreenContent(
               onDeckPointerCancel = onDeckPointerCancel,
             )
         }
-      }
-    }
-
-    if (isFullscreen && !uiState.isChromeHidden) {
-      FilledTonalIconButton(
-        onClick = onExitFullscreen,
-        modifier =
-          Modifier.align(Alignment.TopEnd)
-            .windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.statusBars))
-            .padding(StageOuterPadding)
-            .size(ExitFullscreenButtonSize)
-            .testTag(TimerTestTags.EXIT_FULLSCREEN_BUTTON),
-      ) {
-        Icon(
-          imageVector = Icons.Rounded.FullscreenExit,
-          contentDescription = stringResource(R.string.timer_exit_fullscreen_cd),
-        )
       }
     }
   }

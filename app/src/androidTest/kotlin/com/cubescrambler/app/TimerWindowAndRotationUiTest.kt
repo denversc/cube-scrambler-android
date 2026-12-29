@@ -182,7 +182,8 @@ class TimerWindowAndRotationUiTest {
   }
 
   private fun isStatusBarVisible(): Boolean = composeTestRule.runOnUiThread {
-    val insets = ViewCompat.getRootWindowInsets(activity.window.decorView) ?: return@runOnUiThread true
+    val insets =
+      ViewCompat.getRootWindowInsets(activity.window.decorView) ?: return@runOnUiThread true
     insets.isVisible(WindowInsetsCompat.Type.statusBars())
   }
 

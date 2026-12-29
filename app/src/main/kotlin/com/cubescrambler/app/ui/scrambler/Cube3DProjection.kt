@@ -1,6 +1,5 @@
 package com.cubescrambler.app.ui.scrambler
 
-import com.cubescrambler.cube.CubeColor
 import com.cubescrambler.cube.Face
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -33,22 +32,6 @@ internal data class Vec3(val x: Float, val y: Float, val z: Float) {
     return if (length == 0f) this else Vec3(x / length, y / length, z / length)
   }
 }
-
-/** 2D projected point in canvas coordinates (`+x` right, `+y` down). */
-internal data class Point2D(val x: Float, val y: Float)
-
-/** One corner of a perspective-projected rounded sticker quad. */
-internal data class ProjectedRoundedCorner(
-  val before: Point2D,
-  val control: Point2D,
-  val after: Point2D,
-)
-
-/** Perspective-projected rounded sticker in canvas coordinates. */
-internal data class ProjectedRoundedSticker(
-  val color: CubeColor,
-  val corners: List<ProjectedRoundedCorner>,
-)
 
 /**
  * Local 3D basis for a canonical cube face matching `Transform.kt` sticker ordering: `u` points

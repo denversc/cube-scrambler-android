@@ -40,7 +40,7 @@
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_auto">Auto</string>
     <string name="settings_full_screen_label">Full Screen</string>
-    <string name="settings_full_screen_subtitle">Hide the status bar and navigation bar</string>
+    <string name="settings_full_screen_subtitle">Hide the status bar</string>
     <string name="settings_scrambler_moves_label">Scramble Text Size</string>
     <string name="settings_scrambler_moves_subtitle">Adjusts the size of scramble notation</string>
     <string name="settings_scrambler_cube_view_label">Cube View</string>

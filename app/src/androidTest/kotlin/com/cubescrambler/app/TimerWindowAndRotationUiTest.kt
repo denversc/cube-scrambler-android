@@ -69,13 +69,13 @@ class TimerWindowAndRotationUiTest {
   @Test
   fun fullScreenSettingHidesBarsOnTabsAndRestoresInSettings() {
     composeTestRule.waitForTagDisplayed(ScramblerTestTags.GENERATE_BUTTON)
-    composeTestRule.waitUntilCondition { !areSystemBarsVisible() }
+    composeTestRule.waitUntilCondition { !isStatusBarVisible() }
 
     composeTestRule.openTimerTab()
-    composeTestRule.waitUntilCondition { !areSystemBarsVisible() }
+    composeTestRule.waitUntilCondition { !isStatusBarVisible() }
 
     composeTestRule.openSettingsHub()
-    composeTestRule.waitUntilCondition { areSystemBarsVisible() }
+    composeTestRule.waitUntilCondition { isStatusBarVisible() }
 
     composeTestRule.openSettingsSubpage(SettingsTestTags.HUB_APPEARANCE)
     composeTestRule.waitForTagDisplayed(SettingsTestTags.FULL_SCREEN_ENABLED)
@@ -91,7 +91,7 @@ class TimerWindowAndRotationUiTest {
     composeTestRule.navigateSettingsBack()
     Espresso.pressBack()
     composeTestRule.waitForTagDisplayed(TimerTestTags.ROOT)
-    composeTestRule.waitUntilCondition { areSystemBarsVisible() }
+    composeTestRule.waitUntilCondition { isStatusBarVisible() }
   }
 
   @Test
@@ -181,9 +181,9 @@ class TimerWindowAndRotationUiTest {
       .assertContainedIn(rootBounds, tolerancePx)
   }
 
-  private fun areSystemBarsVisible(): Boolean = composeTestRule.runOnUiThread {
+  private fun isStatusBarVisible(): Boolean = composeTestRule.runOnUiThread {
     val insets = ViewCompat.getRootWindowInsets(activity.window.decorView) ?: return@runOnUiThread true
-    insets.isVisible(WindowInsetsCompat.Type.systemBars())
+    insets.isVisible(WindowInsetsCompat.Type.statusBars())
   }
 
   private fun hasKeepScreenOnView(): Boolean = composeTestRule.runOnUiThread {

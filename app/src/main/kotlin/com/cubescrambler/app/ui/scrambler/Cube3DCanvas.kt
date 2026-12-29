@@ -136,8 +136,6 @@ internal class Cube3DAngleState(
           )
         },
       )
-
-    val Saver: Saver<Cube3DAngleState, Any> = saver()
   }
 }
 

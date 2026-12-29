@@ -140,22 +140,84 @@ class TimerStateMachine(
   fun onPadPointerDown(
     pad: TimerPad,
     pointerId: Long,
+  ): TimerTransition =
+    onPointerDown(
+      expectedLayout = TimerLayout.PADS,
+      targetSet = pointersFor(pad),
+      pointerId = pointerId,
+      isDualContactSatisfied = ::isBothPadsPressed,
+    )
+
+  /** Handles a pointer lifting cleanly from [pad]. */
+  fun onPadPointerUp(
+    pad: TimerPad,
+    pointerId: Long,
+  ): TimerTransition =
+    onPointerUp(
+      expectedLayout = TimerLayout.PADS,
+      targetSet = pointersFor(pad),
+      pointerId = pointerId,
+      isHoldContactMaintained = ::isBothPadsPressed,
+    )
+
+  /** Handles a cancelled/stolen pointer on [pad]. Never starts the timer. */
+  fun onPadPointerCancel(
+    pad: TimerPad,
+    pointerId: Long,
+  ): TimerTransition =
+    onPointerCancel(
+      expectedLayout = TimerLayout.PADS,
+      targetSet = pointersFor(pad),
+      pointerId = pointerId,
+      isHoldContactMaintained = ::isBothPadsPressed,
+    )
+
+  /** Handles a pointer pressing down anywhere on the deck in [TimerLayout.MINIMAL] mode. */
+  fun onDeckPointerDown(pointerId: Long): TimerTransition =
+    onPointerDown(
+      expectedLayout = TimerLayout.MINIMAL,
+      targetSet = deckPointers,
+      pointerId = pointerId,
+      isDualContactSatisfied = { true },
+    )
+
+  /** Handles a pointer lifting cleanly from the deck in [TimerLayout.MINIMAL] mode. */
+  fun onDeckPointerUp(pointerId: Long): TimerTransition =
+    onPointerUp(
+      expectedLayout = TimerLayout.MINIMAL,
+      targetSet = deckPointers,
+      pointerId = pointerId,
+      isHoldContactMaintained = deckPointers::isNotEmpty,
+    )
+
+  /** Handles a cancelled/stolen pointer on the deck. Never starts the timer. */
+  fun onDeckPointerCancel(pointerId: Long): TimerTransition =
+    onPointerCancel(
+      expectedLayout = TimerLayout.MINIMAL,
+      targetSet = deckPointers,
+      pointerId = pointerId,
+      isHoldContactMaintained = deckPointers::isNotEmpty,
+    )
+
+  private fun onPointerDown(
+    expectedLayout: TimerLayout,
+    targetSet: MutableSet<Long>,
+    pointerId: Long,
+    isDualContactSatisfied: () -> Boolean,
   ): TimerTransition {
-    if (layout != TimerLayout.PADS) {
+    if (layout != expectedLayout) {
       return TimerTransition(buildSnapshot())
     }
-    val targetSet = pointersFor(pad)
     if (!targetSet.add(pointerId)) {
       return TimerTransition(buildSnapshot())
     }
-
     if (ignoreUntilAllPointersUp) {
       return TimerTransition(buildSnapshot())
     }
 
     val nowNanos = clock.nowNanos()
     if (phase == TimerPhase.RUNNING) {
-      return if (isBothPadsPressed()) {
+      return if (isDualContactSatisfied()) {
         stopTimer(nowNanos)
       } else {
         TimerTransition(buildSnapshot())
@@ -171,120 +233,52 @@ class TimerStateMachine(
       return startTimer(nowNanos)
     }
 
-    return if (isBothPadsPressed()) {
+    return if (isDualContactSatisfied()) {
       beginHolding()
     } else {
       TimerTransition(buildSnapshot())
     }
   }
 
-  /** Handles a pointer lifting cleanly from [pad]. */
-  fun onPadPointerUp(
-    pad: TimerPad,
+  private fun onPointerUp(
+    expectedLayout: TimerLayout,
+    targetSet: MutableSet<Long>,
     pointerId: Long,
+    isHoldContactMaintained: () -> Boolean,
   ): TimerTransition {
-    val removed = pointersFor(pad).remove(pointerId)
-    if (!removed) {
+    if (!targetSet.remove(pointerId)) {
       return TimerTransition(buildSnapshot())
     }
     if (allPointersEmpty()) {
       ignoreUntilAllPointersUp = false
     }
-    if (layout != TimerLayout.PADS) {
+    if (layout != expectedLayout) {
       return TimerTransition(buildSnapshot())
     }
-    return if (!isBothPadsPressed()) {
+    return if (!isHoldContactMaintained()) {
       releaseHold(clock.nowNanos())
     } else {
       TimerTransition(buildSnapshot())
     }
   }
 
-  /** Handles a cancelled/stolen pointer on [pad]. Never starts the timer. */
-  fun onPadPointerCancel(
-    pad: TimerPad,
+  private fun onPointerCancel(
+    expectedLayout: TimerLayout,
+    targetSet: MutableSet<Long>,
     pointerId: Long,
+    isHoldContactMaintained: () -> Boolean,
   ): TimerTransition {
-    val removed = pointersFor(pad).remove(pointerId)
-    if (!removed) {
+    if (!targetSet.remove(pointerId)) {
       return TimerTransition(buildSnapshot())
     }
     if (allPointersEmpty()) {
       ignoreUntilAllPointersUp = false
     }
-    if (layout != TimerLayout.PADS) {
-      return TimerTransition(buildSnapshot())
-    }
-    return if (!isBothPadsPressed() && (phase == TimerPhase.HOLDING || phase == TimerPhase.ARMED)) {
-      TimerTransition(snapshot = buildSnapshotAfterAbort(), holdAction = HoldAction.Cancel)
-    } else {
-      TimerTransition(buildSnapshot())
-    }
-  }
-
-  /** Handles a pointer pressing down anywhere on the deck in [TimerLayout.MINIMAL] mode. */
-  fun onDeckPointerDown(pointerId: Long): TimerTransition {
-    if (layout != TimerLayout.MINIMAL) {
-      return TimerTransition(buildSnapshot())
-    }
-    if (!deckPointers.add(pointerId)) {
-      return TimerTransition(buildSnapshot())
-    }
-
-    if (ignoreUntilAllPointersUp) {
-      return TimerTransition(buildSnapshot())
-    }
-
-    val nowNanos = clock.nowNanos()
-    if (phase == TimerPhase.RUNNING) {
-      return stopTimer(nowNanos)
-    }
-
-    if (isInStopCooldown(nowNanos)) {
-      ignoreUntilAllPointersUp = true
-      return TimerTransition(buildSnapshot())
-    }
-
-    if (startMode == TimerStartMode.INSTANT) {
-      return startTimer(nowNanos)
-    }
-
-    return beginHolding()
-  }
-
-  /** Handles a pointer lifting cleanly from the deck in [TimerLayout.MINIMAL] mode. */
-  fun onDeckPointerUp(pointerId: Long): TimerTransition {
-    val removed = deckPointers.remove(pointerId)
-    if (!removed) {
-      return TimerTransition(buildSnapshot())
-    }
-    if (allPointersEmpty()) {
-      ignoreUntilAllPointersUp = false
-    }
-    if (layout != TimerLayout.MINIMAL) {
-      return TimerTransition(buildSnapshot())
-    }
-    return if (deckPointers.isEmpty()) {
-      releaseHold(clock.nowNanos())
-    } else {
-      TimerTransition(buildSnapshot())
-    }
-  }
-
-  /** Handles a cancelled/stolen pointer on the deck. Never starts the timer. */
-  fun onDeckPointerCancel(pointerId: Long): TimerTransition {
-    val removed = deckPointers.remove(pointerId)
-    if (!removed) {
-      return TimerTransition(buildSnapshot())
-    }
-    if (allPointersEmpty()) {
-      ignoreUntilAllPointersUp = false
-    }
-    if (layout != TimerLayout.MINIMAL) {
+    if (layout != expectedLayout) {
       return TimerTransition(buildSnapshot())
     }
     return if (
-      deckPointers.isEmpty() && (phase == TimerPhase.HOLDING || phase == TimerPhase.ARMED)
+      !isHoldContactMaintained() && (phase == TimerPhase.HOLDING || phase == TimerPhase.ARMED)
     ) {
       TimerTransition(snapshot = buildSnapshotAfterAbort(), holdAction = HoldAction.Cancel)
     } else {

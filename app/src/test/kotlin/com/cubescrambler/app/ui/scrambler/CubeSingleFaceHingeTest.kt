@@ -172,7 +172,7 @@ class CubeSingleFaceHingeTest {
       val endOrbit = orbitAt(dir, progress = 1f)
       endOrbit shouldHaveSize 6
       endOrbit.map { it.edge }.toSet() shouldBe perpendicularEdgesForSwipe(dir).toSet()
-      endOrbit.all { it.isPerpendicular && it.shade == 1f } shouldBe true
+      endOrbit.all { it.shade == 1f } shouldBe true
 
       // Verify Orbit perpendicular strips rest colors match nextState right after landing.
       val expectedTop = nextState.face(Face.UP).let { listOf(it[6], it[7], it[8]) }

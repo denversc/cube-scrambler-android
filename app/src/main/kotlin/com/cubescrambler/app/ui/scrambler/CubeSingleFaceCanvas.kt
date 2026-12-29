@@ -382,12 +382,10 @@ internal enum class PeekEdge {
 /** Single projected peek-strip sticker ready for rendering behind the rolling 3D faces. */
 internal data class ProjectedPeekStrip(
   val edge: PeekEdge,
-  val index: Int,
   val color: CubeColor,
   val shade: Float,
   val alpha: Float,
   val corners: List<ProjectedRoundedCorner>,
-  val isPerpendicular: Boolean,
 )
 
 private fun smoothStep(edge0: Float, edge1: Float, x: Float): Float {
@@ -533,12 +531,10 @@ internal fun computeFlowInlineStrips(
         add(
           ProjectedPeekStrip(
             edge = edge,
-            index = i,
             color = colors[i],
             shade = 1f,
             alpha = baseAlpha,
             corners = corners,
-            isPerpendicular = false,
           ),
         )
       }
@@ -675,12 +671,10 @@ internal fun computeOrbitPerpendicularStrips(
           add(
             ProjectedPeekStrip(
               edge = edge,
-              index = i,
               color = colors[i],
               shade = shade,
               alpha = finalAlpha,
               corners = corners,
-              isPerpendicular = true,
             ),
           )
         }
@@ -1083,12 +1077,10 @@ fun CubeSingleFaceCanvas(
               drawProjectedPeekStrip(
                 ProjectedPeekStrip(
                   edge = edge,
-                  index = i,
                   color = colors[i],
                   shade = 1f,
                   alpha = PEEK_BASE_ALPHA,
                   corners = corners,
-                  isPerpendicular = false,
                 ),
                 scratchPath,
                 peekBorderColor,

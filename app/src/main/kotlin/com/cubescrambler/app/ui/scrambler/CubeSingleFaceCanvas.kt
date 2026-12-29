@@ -91,58 +91,6 @@ internal fun incomingFaceForSwipe(direction: CubeSwipeDirection): Face =
     CubeSwipeDirection.DOWN -> Face.UP
   }
 
-private data class HingeFaceBasis(
-  val face: Face,
-  val center: Vec3,
-  val right: Vec3,
-  val down: Vec3,
-  val normal: Vec3,
-)
-
-private val HINGE_FACE_BASES: Map<Face, HingeFaceBasis> =
-  mapOf(
-    Face.FRONT to
-      HingeFaceBasis(
-        face = Face.FRONT,
-        center = Vec3(0f, 0f, 1f),
-        right = Vec3(1f, 0f, 0f),
-        down = Vec3(0f, -1f, 0f),
-        normal = Vec3(0f, 0f, 1f),
-      ),
-    Face.RIGHT to
-      HingeFaceBasis(
-        face = Face.RIGHT,
-        center = Vec3(1f, 0f, 0f),
-        right = Vec3(0f, 0f, -1f),
-        down = Vec3(0f, -1f, 0f),
-        normal = Vec3(1f, 0f, 0f),
-      ),
-    Face.LEFT to
-      HingeFaceBasis(
-        face = Face.LEFT,
-        center = Vec3(-1f, 0f, 0f),
-        right = Vec3(0f, 0f, 1f),
-        down = Vec3(0f, -1f, 0f),
-        normal = Vec3(-1f, 0f, 0f),
-      ),
-    Face.DOWN to
-      HingeFaceBasis(
-        face = Face.DOWN,
-        center = Vec3(0f, -1f, 0f),
-        right = Vec3(1f, 0f, 0f),
-        down = Vec3(0f, 0f, -1f),
-        normal = Vec3(0f, -1f, 0f),
-      ),
-    Face.UP to
-      HingeFaceBasis(
-        face = Face.UP,
-        center = Vec3(0f, 1f, 0f),
-        right = Vec3(1f, 0f, 0f),
-        down = Vec3(0f, 0f, 1f),
-        normal = Vec3(0f, 1f, 0f),
-      ),
-  )
-
 /** Perspective-projected face participating in the two-face 3D hinge roll. */
 internal data class ProjectedHingeFace(
   val face: Face,
@@ -190,7 +138,7 @@ private fun projectHingePoint(
 }
 
 private fun projectRoundedRectOnHingeFace(
-  basis: HingeFaceBasis,
+  basis: FaceBasis,
   direction: CubeSwipeDirection,
   progress: Float,
   left: Float,
@@ -207,9 +155,9 @@ private fun projectRoundedRectOnHingeFace(
   fun mapCorner(u: Float, v: Float): Point2D {
     val world =
       Vec3(
-        x = basis.center.x + basis.right.x * u + basis.down.x * v,
-        y = basis.center.y + basis.right.y * u + basis.down.y * v,
-        z = basis.center.z + basis.right.z * u + basis.down.z * v,
+        x = basis.center.x + basis.u.x * u + basis.v.x * v,
+        y = basis.center.y + basis.u.y * u + basis.v.y * v,
+        z = basis.center.z + basis.u.z * u + basis.v.z * v,
       )
     val rotated = rotateForHinge(world, direction, progress)
     return projectHingePoint(rotated, focalLengthPx, canvasCenterX, canvasCenterY)
@@ -271,8 +219,8 @@ internal fun projectHingeFaces(
 
   val participating =
     listOf(
-      requireNotNull(HINGE_FACE_BASES[Face.FRONT]),
-      requireNotNull(HINGE_FACE_BASES[incomingFaceForSwipe(direction)]),
+      Face.FRONT.basis(),
+      incomingFaceForSwipe(direction).basis(),
     )
 
   return participating
@@ -578,8 +526,8 @@ internal fun computeOrbitPerpendicularStrips(
   val nextState = cubeState.apply(swipeDirectionToRotation(direction))
   val participating =
     listOf(
-        requireNotNull(HINGE_FACE_BASES[Face.FRONT]) to cubeState,
-        requireNotNull(HINGE_FACE_BASES[incomingFaceForSwipe(direction)]) to nextState,
+        Face.FRONT.basis() to cubeState,
+        incomingFaceForSwipe(direction).basis() to nextState,
       )
       .sortedBy { (basis, _) -> rotateForHinge(basis.center, direction, clampedProgress).z }
 

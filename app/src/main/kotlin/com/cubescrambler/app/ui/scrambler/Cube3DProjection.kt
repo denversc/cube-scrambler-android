@@ -102,6 +102,11 @@ internal val CUBE_FACE_BASES: List<FaceBasis> =
     ),
   )
 
+private val CUBE_FACE_BASES_BY_FACE: Map<Face, FaceBasis> = CUBE_FACE_BASES.associateBy { it.face }
+
+/** Returns the canonical 3D [FaceBasis] for this [Face]. */
+internal fun Face.basis(): FaceBasis = CUBE_FACE_BASES_BY_FACE.getValue(this)
+
 /** Soft viewer-relative upper-front-right directional light for subtle face separation. */
 internal val LIGHT_DIRECTION: Vec3 = Vec3(0.22f, 0.48f, 0.85f).normalized()
 

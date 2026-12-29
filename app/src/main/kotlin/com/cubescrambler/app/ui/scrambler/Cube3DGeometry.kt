@@ -1,6 +1,7 @@
 package com.cubescrambler.app.ui.scrambler
 
 import com.cubescrambler.app.data.ScramblerCubeStyle
+import com.cubescrambler.cube.Face
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -247,7 +248,16 @@ private val BEVEL_EDGE_PAIRS: List<Pair<Vec3, Vec3>> = buildList {
 private fun exteriorStickerSlot(ix: Int, iy: Int, iz: Int, normal: Vec3): Int? {
   val grid = Vec3(ix.toFloat(), iy.toFloat(), iz.toFloat())
   if (grid.dot(normal) < 0.5f) return null
-  val basis = CUBE_FACE_BASES.first { it.normal == normal }
+  val basis =
+    when {
+      normal.z > 0.5f -> Face.FRONT
+      normal.z < -0.5f -> Face.BACK
+      normal.x > 0.5f -> Face.RIGHT
+      normal.x < -0.5f -> Face.LEFT
+      normal.y > 0.5f -> Face.UP
+      normal.y < -0.5f -> Face.DOWN
+      else -> return null
+    }.basis()
   val col = grid.dot(basis.u).roundToInt() + 1
   val row = grid.dot(basis.v).roundToInt() + 1
   return basis.face.startIndex + row * CUBE_3D_GRID_SIZE + col

@@ -16,8 +16,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SettingLabelAndSubtitle(
   label: String,
-  subtitle: String? = null,
   modifier: Modifier = Modifier,
+  subtitle: String? = null,
   contentAlpha: Float = 1f,
 ) {
   val labelColor =

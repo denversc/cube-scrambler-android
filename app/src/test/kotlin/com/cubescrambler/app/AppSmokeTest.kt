@@ -1,5 +1,6 @@
 package com.cubescrambler.app
 
+import com.cubescrambler.app.ui.AppDestination
 import com.cubescrambler.app.ui.theme.CubeStickerColors
 import com.cubescrambler.cube.CubeState
 import io.kotest.matchers.booleans.shouldBeTrue

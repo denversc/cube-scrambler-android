@@ -1,54 +1,37 @@
 package com.cubescrambler.app.ui.timer
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.cubescrambler.app.data.AppSettings
 import com.cubescrambler.app.data.TimerLayout
 import com.cubescrambler.app.data.TimerRotation
 import com.cubescrambler.app.data.TimerStartMode
+import com.cubescrambler.app.testing.ViewModelTestRule
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimerViewModelTest {
-  private val mainDispatcher = StandardTestDispatcher()
-  private val viewModelStores = mutableListOf<ViewModelStore>()
+  @get:Rule val viewModelRule = ViewModelTestRule()
 
   private fun createViewModel(
     settings: MutableStateFlow<AppSettings>,
     clock: MonotonicClock = FakeMonotonicClock(),
-  ): TimerViewModel {
-    val store = ViewModelStore().also(viewModelStores::add)
-    val factory =
-      object : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-          TimerViewModel(settings = settings, clock = clock) as T
-      }
-    return ViewModelProvider(store, factory)[TimerViewModel::class.java]
-  }
+  ): TimerViewModel = viewModelRule.create { TimerViewModel(settings = settings, clock = clock) }
 
   private fun TestScope.collectHaptics(viewModel: TimerViewModel): MutableList<TimerHapticEvent> {
     val events = mutableListOf<TimerHapticEvent>()
@@ -56,18 +39,6 @@ class TimerViewModelTest {
       viewModel.hapticEvents.collect(events::add)
     }
     return events
-  }
-
-  @Before
-  fun setUp() {
-    Dispatchers.setMain(mainDispatcher)
-  }
-
-  @After
-  fun tearDown() {
-    viewModelStores.forEach { it.clear() }
-    viewModelStores.clear()
-    Dispatchers.resetMain()
   }
 
   @Test
@@ -100,7 +71,7 @@ class TimerViewModelTest {
 
   @Test
   fun drivesHoldDelayCoroutineAndCancelsOnEarlyRelease() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val settings = MutableStateFlow(AppSettings(timerHoldTimeMillis = 800))
       val clock = FakeMonotonicClock()
       val viewModel = createViewModel(settings, clock)
@@ -136,7 +107,7 @@ class TimerViewModelTest {
 
   @Test
   fun runsFullSolveWithFrameTicksHapticsAndShowWhileRunning() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val settings =
         MutableStateFlow(
           AppSettings(
@@ -203,7 +174,7 @@ class TimerViewModelTest {
 
   @Test
   fun suppressesHapticsWhenDisabled() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val settings =
         MutableStateFlow(
           AppSettings(
@@ -228,7 +199,7 @@ class TimerViewModelTest {
 
   @Test
   fun lifecyclePauseCancelsPendingHoldWithoutStoppingRunning() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val settings =
         MutableStateFlow(
           AppSettings(timerLayout = TimerLayout.MINIMAL, timerHoldTimeMillis = 500),
@@ -259,7 +230,7 @@ class TimerViewModelTest {
 
   @Test
   fun factoryCreatesViewModel() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val settings = MutableStateFlow(AppSettings(timerDecimals = 1))
       val factory = TimerViewModel.factory(settings)
       val viewModel = factory.create(TimerViewModel::class, CreationExtras.Empty)

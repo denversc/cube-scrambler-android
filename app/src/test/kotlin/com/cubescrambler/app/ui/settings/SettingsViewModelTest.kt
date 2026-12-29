@@ -3,8 +3,6 @@ package com.cubescrambler.app.ui.settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.cubescrambler.app.data.AppSettings
@@ -14,6 +12,7 @@ import com.cubescrambler.app.data.SettingsRepository
 import com.cubescrambler.app.data.TimerLayout
 import com.cubescrambler.app.data.TimerRotation
 import com.cubescrambler.app.data.TimerStartMode
+import com.cubescrambler.app.testing.ViewModelTestRule
 import com.cubescrambler.app.ui.theme.ThemeMode
 import com.cubescrambler.cube.Move
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -23,7 +22,6 @@ import io.kotest.matchers.shouldBe
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,20 +29,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
-  private val mainDispatcher = StandardTestDispatcher()
-  private val viewModelStores = mutableListOf<ViewModelStore>()
+  @get:Rule val viewModelRule = ViewModelTestRule()
 
   private class InMemoryDataStore(
     var failWrites: Boolean = false,
@@ -77,38 +70,18 @@ class SettingsViewModelTest {
     initialSettings: AppSettings = AppSettings(),
     persistScope: CoroutineScope? = null,
     onError: (String, IOException) -> Unit = { _, e -> throw e },
-  ): Pair<SettingsViewModel, ViewModelStore> {
-    val store = ViewModelStore().also(viewModelStores::add)
-    val factory =
-      object : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-          SettingsViewModel(
-            settingsRepository = repository,
-            initialSettings = initialSettings,
-            persistScope = persistScope,
-            onError = onError,
-          )
-            as T
-      }
-    return ViewModelProvider(store, factory)[SettingsViewModel::class.java] to store
-  }
-
-  @Before
-  fun setUp() {
-    Dispatchers.setMain(mainDispatcher)
-  }
-
-  @After
-  fun tearDown() {
-    viewModelStores.forEach { it.clear() }
-    viewModelStores.clear()
-    Dispatchers.resetMain()
+  ): Pair<SettingsViewModel, ViewModelStore> = viewModelRule.createWithStore {
+    SettingsViewModel(
+      settingsRepository = repository,
+      initialSettings = initialSettings,
+      persistScope = persistScope,
+      onError = onError,
+    )
   }
 
   @Test
   fun mutatorsPersistThemeAndScramblerScales() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(InMemoryDataStore())
       val errors = mutableListOf<Pair<String, IOException>>()
       val viewModel = SettingsViewModel(repository, onError = { msg, e -> errors += msg to e })
@@ -141,7 +114,7 @@ class SettingsViewModelTest {
 
   @Test
   fun algorithmScaleMutatorsPersistAndClampValues() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(InMemoryDataStore())
       val errors = mutableListOf<Pair<String, IOException>>()
       val viewModel = SettingsViewModel(repository, onError = { msg, e -> errors += msg to e })
@@ -182,7 +155,7 @@ class SettingsViewModelTest {
 
   @Test
   fun resetToDefaultsAndUndoResetRestoreAlgorithmScalesAndCollapseFlags() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(InMemoryDataStore())
       val viewModel = SettingsViewModel(repository, onError = { _, e -> throw e })
 
@@ -219,7 +192,7 @@ class SettingsViewModelTest {
 
   @Test
   fun resetToDefaultsEmitsUndoEventAndUndoRestoresSnapshotPreservingLastScramble() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(InMemoryDataStore())
       val initialScramble = listOf(Move.R, Move.U_PRIME, Move.F2)
       val customized =
@@ -280,7 +253,7 @@ class SettingsViewModelTest {
 
   @Test
   fun undoResetWithoutPriorResetIsNoOp() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(InMemoryDataStore())
       repository.setThemeMode(ThemeMode.LIGHT)
       val viewModel = SettingsViewModel(repository, onError = { _, e -> throw e })
@@ -293,7 +266,7 @@ class SettingsViewModelTest {
 
   @Test
   fun ioExceptionsAreReportedViaOnErrorWithoutCrashing() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val store = InMemoryDataStore(failWrites = true)
       val repository = SettingsRepository(store)
       val errors = mutableListOf<Pair<String, IOException>>()
@@ -335,7 +308,7 @@ class SettingsViewModelTest {
 
   @Test
   fun factorySuppliesInitialSettings() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(InMemoryDataStore())
       val initial = AppSettings(themeMode = ThemeMode.DARK, scramblerTextScale = 150)
       val factory = SettingsViewModel.factory(repository, initialSettings = { initial })
@@ -347,7 +320,7 @@ class SettingsViewModelTest {
 
   @Test
   fun doubleTappingResetToDefaultsPreservesOriginalSnapshotForUndo() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val store = InMemoryDataStore()
       val repository = SettingsRepository(store)
       val scramble = listOf(Move.R, Move.U2, Move.F_PRIME)
@@ -384,7 +357,7 @@ class SettingsViewModelTest {
 
   @Test
   fun setThemeModeImmediatelyFollowedByResetCapturesUpdatedModeAtomically() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val store = InMemoryDataStore()
       val repository = SettingsRepository(store)
       repository.setThemeMode(ThemeMode.LIGHT)
@@ -407,7 +380,7 @@ class SettingsViewModelTest {
 
   @Test
   fun clearingViewModelStoreImmediatelyAfterMutatorAndUndoStillPersistsViaPersistScope() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val store = InMemoryDataStore()
       val repository = SettingsRepository(store)
       val (viewModel1, vmStore1) =
@@ -438,7 +411,7 @@ class SettingsViewModelTest {
 
   @Test
   fun timerMutatorsPersistAllEightSettings() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(InMemoryDataStore())
       val errors = mutableListOf<Pair<String, IOException>>()
       val viewModel = SettingsViewModel(repository, onError = { msg, e -> errors += msg to e })
@@ -473,7 +446,7 @@ class SettingsViewModelTest {
 
   @Test
   fun timerMutatorsClampHoldTimeAndDecimals() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(InMemoryDataStore())
       val errors = mutableListOf<Pair<String, IOException>>()
       val viewModel = SettingsViewModel(repository, onError = { msg, e -> errors += msg to e })
@@ -512,7 +485,7 @@ class SettingsViewModelTest {
 
   @Test
   fun resetToDefaultsAndUndoResetRestoreCustomizedTimerSettings() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(InMemoryDataStore())
       val scramble = listOf(Move.R, Move.U, Move.R_PRIME, Move.U_PRIME)
       repository.setLastScramble(scramble)
@@ -551,7 +524,7 @@ class SettingsViewModelTest {
 
   @Test
   fun timerMutatorsReportIoExceptionsViaOnError() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(InMemoryDataStore(failWrites = true))
       val errors = mutableListOf<Pair<String, IOException>>()
       val viewModel = SettingsViewModel(repository, onError = { msg, e -> errors += msg to e })

@@ -5,10 +5,10 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.preferencesOf
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import com.cubescrambler.app.data.ScramblerCubeViewMode
 import com.cubescrambler.app.data.SettingsRepository
+import com.cubescrambler.app.testing.ViewModelTestRule
 import com.cubescrambler.cube.CubeState
 import com.cubescrambler.cube.DEFAULT_SCRAMBLE_LENGTH
 import com.cubescrambler.cube.Move
@@ -22,7 +22,6 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,14 +30,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -46,27 +40,29 @@ import org.junit.rules.TemporaryFolder
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScramblerViewModelTest {
   @get:Rule val tempFolder = TemporaryFolder()
-
-  private val testDispatcher = StandardTestDispatcher()
-  private val viewModelStores = mutableListOf<ViewModelStore>()
-
-  @Before
-  fun setUp() {
-    Dispatchers.setMain(testDispatcher)
-  }
-
-  @After
-  fun tearDown() {
-    viewModelStores.forEach { it.clear() }
-    viewModelStores.clear()
-    Dispatchers.resetMain()
-  }
+  @get:Rule val viewModelRule = ViewModelTestRule()
 
   private fun TestScope.createDataStore(): DataStore<Preferences> =
     PreferenceDataStoreFactory.create(
       scope = backgroundScope,
       produceFile = { File(tempFolder.root, "scrambler_test.preferences_pb") },
     )
+
+  private fun createViewModelWithStore(
+    repository: SettingsRepository,
+    scrambleGenerator: () -> ScrambledCube,
+    persistScope: CoroutineScope? = null,
+    onError: (String, IOException) -> Unit = { msg, e ->
+      throw AssertionError("Unexpected error: $msg", e)
+    },
+  ): Pair<ScramblerViewModel, ViewModelStore> = viewModelRule.createWithStore {
+    ScramblerViewModel(
+      settingsRepository = repository,
+      scrambleGenerator = scrambleGenerator,
+      persistScope = persistScope,
+      onError = onError,
+    )
+  }
 
   private fun createViewModel(
     repository: SettingsRepository,
@@ -75,26 +71,12 @@ class ScramblerViewModelTest {
     onError: (String, IOException) -> Unit = { msg, e ->
       throw AssertionError("Unexpected error: $msg", e)
     },
-  ): ScramblerViewModel {
-    val store = ViewModelStore().also(viewModelStores::add)
-    val factory =
-      object : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T =
-          ScramblerViewModel(
-            settingsRepository = repository,
-            scrambleGenerator = scrambleGenerator,
-            persistScope = persistScope,
-            onError = onError,
-          )
-            as T
-      }
-    return ViewModelProvider(store, factory)[ScramblerViewModel::class.java]
-  }
+  ): ScramblerViewModel =
+    createViewModelWithStore(repository, scrambleGenerator, persistScope, onError).first
 
   @Test
   fun restoresExistingLastScrambleOnColdStartWithoutOverwriting() =
-    runTest(testDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val backingDataStore = createDataStore()
       val seedRepository = SettingsRepository(backingDataStore)
       val savedScramble = listOf(Move.R, Move.U_PRIME, Move.F2, Move.D, Move.L2)
@@ -137,13 +119,10 @@ class ScramblerViewModelTest {
 
   @Test
   fun generatesAndPersistsFreshScrambleWhenLastScrambleIsNull() =
-    runTest(testDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(createDataStore())
-      val store = ViewModelStore().also(viewModelStores::add)
       val viewModel =
-        ViewModelProvider(store, ScramblerViewModel.factory(repository))[
-          ScramblerViewModel::class.java,
-        ]
+        viewModelRule.create<ScramblerViewModel>(ScramblerViewModel.factory(repository))
 
       val loaded = viewModel.uiState.first { it.isLoaded }
       loaded.isLoaded.shouldBeTrue()
@@ -157,7 +136,7 @@ class ScramblerViewModelTest {
 
   @Test
   fun generateNewScrambleUpdatesStateAndPersistsToDataStore() =
-    runTest(testDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(createDataStore())
       val firstScramble = listOf(Move.R, Move.U, Move.R_PRIME, Move.U_PRIME)
       val secondScramble = listOf(Move.F2, Move.B_PRIME, Move.L, Move.D2, Move.U)
@@ -189,7 +168,7 @@ class ScramblerViewModelTest {
 
   @Test
   fun updatesScalesLiveWhenSettingsRepositoryChanges() =
-    runTest(testDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(createDataStore())
       val savedScramble = listOf(Move.U2, Move.R_PRIME, Move.F)
       repository.setLastScramble(savedScramble)
@@ -228,7 +207,7 @@ class ScramblerViewModelTest {
 
   @Test
   fun survivesDataStoreIoExceptionViaOnError() =
-    runTest(testDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val prefsFlow =
         MutableStateFlow<Preferences>(
           preferencesOf(
@@ -264,7 +243,7 @@ class ScramblerViewModelTest {
       val initial = viewModel.uiState.first { it.isLoaded }
       initial.moves shouldBe firstScramble
       initial.generationId shouldBe 1L
-      testDispatcher.scheduler.advanceUntilIdle()
+      advanceUntilIdle()
       errors shouldHaveSize 1
       errors[0].second.shouldBeInstanceOf<IOException>()
 
@@ -272,7 +251,7 @@ class ScramblerViewModelTest {
       val updated = viewModel.uiState.value
       updated.moves shouldBe secondScramble
       updated.generationId shouldBe 2L
-      testDispatcher.scheduler.advanceUntilIdle()
+      advanceUntilIdle()
       errors shouldHaveSize 2
 
       // Updating an unrelated preference must not clobber the active scramble when persist failed.
@@ -286,7 +265,7 @@ class ScramblerViewModelTest {
 
   @Test
   fun appliesExternalLastScrambleUpdateWhenIdle() =
-    runTest(testDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val prefsFlow = MutableStateFlow(emptyPreferences())
       val fakeDataStore =
         object : DataStore<Preferences> {
@@ -313,7 +292,7 @@ class ScramblerViewModelTest {
         )
 
       viewModel.uiState.first { it.isLoaded }
-      testDispatcher.scheduler.advanceUntilIdle()
+      advanceUntilIdle()
 
       prefsFlow.value =
         preferencesOf(
@@ -327,7 +306,7 @@ class ScramblerViewModelTest {
 
   @Test
   fun rapidConsecutiveGenerateCallsWithSuspendedWritesConvergeToLastScramble() =
-    runTest(testDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val initialScramble = listOf(Move.R, Move.U)
       val secondScramble = listOf(Move.F2, Move.D_PRIME)
       val thirdScramble = listOf(Move.L, Move.B2)
@@ -389,7 +368,7 @@ class ScramblerViewModelTest {
 
   @Test
   fun generateNewScrambleBeforeInitialLoadCompletesIsNotOverwritten() =
-    runTest(testDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val savedScramble = listOf(Move.U, Move.R, Move.F)
       val generatedScramble = listOf(Move.D2, Move.L_PRIME, Move.B)
       val initialGate = CompletableDeferred<Preferences>()
@@ -456,7 +435,7 @@ class ScramblerViewModelTest {
 
   @Test
   fun clearingViewModelStoreAfterGenerateStillPersistsViaPersistScope() =
-    runTest(testDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val initialScramble = listOf(Move.R, Move.U)
       val nextScramble = listOf(Move.L2, Move.D, Move.F_PRIME)
       val queue = ArrayDeque(listOf(initialScramble, nextScramble))
@@ -476,8 +455,8 @@ class ScramblerViewModelTest {
           }
         }
       val repository = SettingsRepository(gatedDataStore)
-      val viewModel =
-        createViewModel(
+      val (viewModel, vmStore) =
+        createViewModelWithStore(
           repository = repository,
           scrambleGenerator = {
             val moves = queue.removeFirst()
@@ -485,7 +464,6 @@ class ScramblerViewModelTest {
           },
           persistScope = backgroundScope,
         )
-      val vmStore = viewModelStores.last()
 
       viewModel.uiState.first { it.isLoaded }
       advanceUntilIdle()

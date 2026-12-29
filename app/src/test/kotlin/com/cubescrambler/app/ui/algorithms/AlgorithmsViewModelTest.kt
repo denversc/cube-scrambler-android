@@ -3,12 +3,11 @@ package com.cubescrambler.app.ui.algorithms
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.cubescrambler.app.data.AppSettings
 import com.cubescrambler.app.data.SettingsRepository
+import com.cubescrambler.app.testing.ViewModelTestRule
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -18,26 +17,20 @@ import io.kotest.matchers.shouldBe
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlgorithmsViewModelTest {
-  private val mainDispatcher = StandardTestDispatcher()
-  private val viewModelStores = mutableListOf<ViewModelStore>()
+  @get:Rule val viewModelRule = ViewModelTestRule()
 
   private class InMemoryDataStore(
     var failWrites: Boolean = false,
@@ -74,37 +67,17 @@ class AlgorithmsViewModelTest {
     repository: SettingsRepository,
     persistScope: CoroutineScope? = null,
     onError: (String, IOException) -> Unit = { _, e -> throw e },
-  ): Pair<AlgorithmsViewModel, ViewModelStore> {
-    val store = ViewModelStore().also(viewModelStores::add)
-    val factory =
-      object : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-          AlgorithmsViewModel(
-            settingsRepository = repository,
-            persistScope = persistScope,
-            onError = onError,
-          )
-            as T
-      }
-    return ViewModelProvider(store, factory)[AlgorithmsViewModel::class.java] to store
-  }
-
-  @Before
-  fun setUp() {
-    Dispatchers.setMain(mainDispatcher)
-  }
-
-  @After
-  fun tearDown() {
-    viewModelStores.forEach { it.clear() }
-    viewModelStores.clear()
-    Dispatchers.resetMain()
+  ): Pair<AlgorithmsViewModel, ViewModelStore> = viewModelRule.createWithStore {
+    AlgorithmsViewModel(
+      settingsRepository = repository,
+      persistScope = persistScope,
+      onError = onError,
+    )
   }
 
   @Test
   fun loadsInitialScalesAndCollapsedSectionsFromRepository() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(InMemoryDataStore())
       repository.setAlgorithmCubeScale(150)
       repository.setAlgorithmTextScale(125)
@@ -125,7 +98,7 @@ class AlgorithmsViewModelTest {
 
   @Test
   fun toggleSectionPersistsAllFourFlagsIndependently() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(InMemoryDataStore())
       val (viewModel, _) = createViewModelWithStore(repository)
       advanceUntilIdle()
@@ -154,7 +127,7 @@ class AlgorithmsViewModelTest {
 
   @Test
   fun rapidDoubleToggleWithSuspendedWritesConvergesWithoutFlicker() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val store = InMemoryDataStore()
       val repository = SettingsRepository(store)
       val (viewModel, _) = createViewModelWithStore(repository)
@@ -182,7 +155,7 @@ class AlgorithmsViewModelTest {
 
   @Test
   fun updatesLiveWhenExternalSettingsOrResetChange() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(InMemoryDataStore())
       val (viewModel, _) = createViewModelWithStore(repository)
       advanceUntilIdle()
@@ -206,7 +179,7 @@ class AlgorithmsViewModelTest {
 
   @Test
   fun clearingViewModelStoreStillPersistsViaPersistScope() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val store = InMemoryDataStore()
       val repository = SettingsRepository(store)
       val (viewModel, vmStore) =
@@ -224,7 +197,7 @@ class AlgorithmsViewModelTest {
 
   @Test
   fun ioExceptionsAreReportedViaOnErrorWithoutCrashing() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val store = InMemoryDataStore(failWrites = true)
       val repository = SettingsRepository(store)
       val errors = mutableListOf<Pair<String, IOException>>()
@@ -243,7 +216,7 @@ class AlgorithmsViewModelTest {
 
   @Test
   fun externalResetWhileLocalWriteIsPendingConvergesToExpanded() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val store = InMemoryDataStore()
       val repository = SettingsRepository(store)
       val (viewModel, _) = createViewModelWithStore(repository)
@@ -269,7 +242,7 @@ class AlgorithmsViewModelTest {
 
   @Test
   fun rapidDoubleToggleWhereSecondWriteFailsConvergesToPersistedValue() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val store = InMemoryDataStore()
       val repository = SettingsRepository(store)
       val errors = mutableListOf<Pair<String, IOException>>()
@@ -301,7 +274,7 @@ class AlgorithmsViewModelTest {
 
   @Test
   fun factoryCreatesViewModel() =
-    runTest(mainDispatcher) {
+    runTest(viewModelRule.dispatcher) {
       val repository = SettingsRepository(InMemoryDataStore())
       val factory = AlgorithmsViewModel.factory(repository, persistScope = backgroundScope)
       val viewModel = factory.create(AlgorithmsViewModel::class, CreationExtras.Empty)

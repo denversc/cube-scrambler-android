@@ -27,14 +27,11 @@ data class TimerUiState(
   val solveId: Long = 0L,
   val isLeftPadPressed: Boolean = false,
   val isRightPadPressed: Boolean = false,
-  val isDeckPressed: Boolean = false,
   val layout: TimerLayout = TimerLayout.PADS,
   val startMode: TimerStartMode = TimerStartMode.HOLD,
   val rotation: TimerRotation = TimerRotation.DEG_0,
-  val decimals: Int = AppSettings.DEFAULT_TIMER_DECIMALS,
   val showWhileRunning: Boolean = true,
   val keepScreenOn: Boolean = true,
-  val hapticsEnabled: Boolean = true,
 ) {
   /** `true` when the active running solve's digits should be masked. */
   val isTimeHidden: Boolean
@@ -211,14 +208,11 @@ class TimerViewModel(
       solveId = snapshot.solveId,
       isLeftPadPressed = snapshot.isLeftPadPressed,
       isRightPadPressed = snapshot.isRightPadPressed,
-      isDeckPressed = snapshot.isDeckPressed,
       layout = currentSettings.timerLayout,
       startMode = currentSettings.timerStartMode,
       rotation = currentSettings.timerRotation,
-      decimals = currentSettings.timerDecimals,
       showWhileRunning = currentSettings.timerShowWhileRunning,
       keepScreenOn = currentSettings.timerKeepScreenOn,
-      hapticsEnabled = currentSettings.timerHapticsEnabled,
     )
 
   companion object {

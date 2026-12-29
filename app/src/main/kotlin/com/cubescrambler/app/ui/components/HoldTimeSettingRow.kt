@@ -43,44 +43,29 @@ private const val DISABLED_CONTENT_ALPHA: Float = 0.38f
  * Returns the next lower [HOLD_TIME_STEP_MILLIS] boundary, clamped at
  * [AppSettings.MIN_TIMER_HOLD_TIME_MILLIS].
  */
-fun stepDownHoldTimeMillis(valueMillis: Int): Int {
-  val clamped =
-    valueMillis.coerceIn(
-      AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
-      AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
-    )
-  if (clamped <= AppSettings.MIN_TIMER_HOLD_TIME_MILLIS) {
-    return AppSettings.MIN_TIMER_HOLD_TIME_MILLIS
-  }
-  val stepIndex = (clamped - AppSettings.MIN_TIMER_HOLD_TIME_MILLIS - 1) / HOLD_TIME_STEP_MILLIS
-  return (AppSettings.MIN_TIMER_HOLD_TIME_MILLIS + stepIndex * HOLD_TIME_STEP_MILLIS).coerceAtLeast(
-    AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
+fun stepDownHoldTimeMillis(valueMillis: Int): Int =
+  stepDownBounded(
+    value = valueMillis,
+    min = AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
+    max = AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
+    step = HOLD_TIME_STEP_MILLIS,
   )
-}
 
 /**
  * Returns the next higher [HOLD_TIME_STEP_MILLIS] boundary, clamped at
  * [AppSettings.MAX_TIMER_HOLD_TIME_MILLIS].
  */
-fun stepUpHoldTimeMillis(valueMillis: Int): Int {
-  val clamped =
-    valueMillis.coerceIn(
-      AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
-      AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
-    )
-  if (clamped >= AppSettings.MAX_TIMER_HOLD_TIME_MILLIS) {
-    return AppSettings.MAX_TIMER_HOLD_TIME_MILLIS
-  }
-  val stepIndex = (clamped - AppSettings.MIN_TIMER_HOLD_TIME_MILLIS) / HOLD_TIME_STEP_MILLIS + 1
-  return (AppSettings.MIN_TIMER_HOLD_TIME_MILLIS + stepIndex * HOLD_TIME_STEP_MILLIS).coerceAtMost(
-    AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
+fun stepUpHoldTimeMillis(valueMillis: Int): Int =
+  stepUpBounded(
+    value = valueMillis,
+    min = AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
+    max = AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
+    step = HOLD_TIME_STEP_MILLIS,
   )
-}
 
 @Composable
 private fun formatHoldTimeSecondsText(millis: Int): String {
-  val clamped =
-    millis.coerceIn(AppSettings.MIN_TIMER_HOLD_TIME_MILLIS, AppSettings.MAX_TIMER_HOLD_TIME_MILLIS)
+  val clamped = AppSettings.clampTimerHoldTimeMillis(millis)
   val tenths = (clamped + HOLD_TIME_STEP_MILLIS / 2) / HOLD_TIME_STEP_MILLIS
   return stringResource(R.string.settings_timer_hold_time_seconds, tenths / 10, tenths % 10)
 }
@@ -100,16 +85,8 @@ fun HoldTimeSettingRow(
   defaultMillis: Int = AppSettings.DEFAULT_TIMER_HOLD_TIME_MILLIS,
   subtitle: String? = null,
 ) {
-  val clampedValue =
-    valueMillis.coerceIn(
-      AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
-      AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
-    )
-  val clampedDefault =
-    defaultMillis.coerceIn(
-      AppSettings.MIN_TIMER_HOLD_TIME_MILLIS,
-      AppSettings.MAX_TIMER_HOLD_TIME_MILLIS,
-    )
+  val clampedValue = AppSettings.clampTimerHoldTimeMillis(valueMillis)
+  val clampedDefault = AppSettings.clampTimerHoldTimeMillis(defaultMillis)
   var displayMillis by remember { mutableIntStateOf(clampedValue) }
   LaunchedEffect(clampedValue) { displayMillis = clampedValue }
 
@@ -117,8 +94,7 @@ fun HoldTimeSettingRow(
   val defaultFormatted = formatHoldTimeSecondsText(clampedDefault)
 
   val commitValue: (Int) -> Unit = { next ->
-    val clampedNext =
-      next.coerceIn(AppSettings.MIN_TIMER_HOLD_TIME_MILLIS, AppSettings.MAX_TIMER_HOLD_TIME_MILLIS)
+    val clampedNext = AppSettings.clampTimerHoldTimeMillis(next)
     if (clampedNext != displayMillis) {
       displayMillis = clampedNext
       onValueMillisChange(clampedNext)
@@ -134,23 +110,12 @@ fun HoldTimeSettingRow(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Column(
+      SettingLabelAndSubtitle(
+        label = label,
+        subtitle = subtitle,
         modifier = Modifier.weight(1f),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-      ) {
-        Text(
-          text = label,
-          style = MaterialTheme.typography.bodyLarge,
-          color = MaterialTheme.colorScheme.onSurface.copy(alpha = textAlpha),
-        )
-        if (subtitle != null) {
-          Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = textAlpha),
-          )
-        }
-      }
+        contentAlpha = textAlpha,
+      )
       IconButton(
         onClick = { commitValue(clampedDefault) },
         enabled = enabled && displayMillis != clampedDefault,

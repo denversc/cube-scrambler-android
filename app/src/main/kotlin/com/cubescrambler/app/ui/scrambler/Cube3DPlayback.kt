@@ -1,6 +1,13 @@
 package com.cubescrambler.app.ui.scrambler
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.cubescrambler.app.R
 import com.cubescrambler.cube.CubeState
 import com.cubescrambler.cube.Move
 import com.cubescrambler.cube.MoveFamily
@@ -14,7 +21,26 @@ internal enum class ScramblePlaybackStatus {
   IDLE,
   PLAYING,
   PAUSED,
-  ENDED,
+  ENDED;
+
+  val actionIcon: ImageVector
+    get() =
+      when (this) {
+        PLAYING -> Icons.Rounded.Pause
+        ENDED -> Icons.Rounded.Replay
+        IDLE,
+        PAUSED -> Icons.Rounded.PlayArrow
+      }
+
+  @get:StringRes
+  val actionContentDescriptionRes: Int
+    get() =
+      when (this) {
+        PLAYING -> R.string.scrambler_cube_pause_cd
+        ENDED -> R.string.scrambler_playback_replay_cd
+        IDLE,
+        PAUSED -> R.string.scrambler_cube_play_cd
+      }
 }
 
 /** Selectable playback speeds cycling `0.01×` -> `0.1×` -> `0.25×` -> `0.5×` -> `1×` -> `2×`. */
@@ -382,6 +408,83 @@ internal fun advanceStepAnimation(
       }
     }
   }
+}
+
+/** Resulting cursor and completion flag for a continuous-playback frame tick. */
+internal data class ContinuousPlaybackTickResult(
+  val cursor: ScramblePlaybackCursor,
+  val isEnded: Boolean = false,
+)
+
+/**
+ * Advances continuous scramble playback from [cursor] by [scaledDtMs] nominal (`1×`) milliseconds,
+ * expiring any initial solved hold, catching up across multiple moves (and instant non-outer moves)
+ * within a single frame delta, and signaling [ContinuousPlaybackTickResult.isEnded] once all moves
+ * finish.
+ */
+internal fun advanceContinuousPlayback(
+  cursor: ScramblePlaybackCursor,
+  moves: List<Move>,
+  scaledDtMs: Float,
+): ContinuousPlaybackTickResult {
+  if (moves.isEmpty()) {
+    return ContinuousPlaybackTickResult(
+      cursor = ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 0f, inSolvedHold = false),
+      isEnded = true,
+    )
+  }
+
+  var moveIndex = cursor.moveIndex.coerceAtLeast(0)
+  var elapsedMs = cursor.elapsedMs.coerceAtLeast(0f)
+  var remainingDt = scaledDtMs.coerceAtLeast(0f)
+
+  if (cursor.inSolvedHold) {
+    val holdElapsed = elapsedMs + remainingDt
+    if (holdElapsed < SCRAMBLE_PLAYBACK_SOLVED_HOLD_MS) {
+      return ContinuousPlaybackTickResult(
+        cursor =
+          ScramblePlaybackCursor(
+            moveIndex = moveIndex,
+            elapsedMs = holdElapsed,
+            inSolvedHold = true,
+          ),
+        isEnded = false,
+      )
+    }
+    remainingDt = holdElapsed - SCRAMBLE_PLAYBACK_SOLVED_HOLD_MS
+    elapsedMs = 0f
+  }
+
+  while (moveIndex < moves.size) {
+    val spec = sliceSpecForMove(moves[moveIndex])
+    if (spec == null) {
+      moveIndex++
+      elapsedMs = 0f
+      continue
+    }
+    elapsedMs += remainingDt
+    remainingDt = 0f
+    if (elapsedMs >= spec.durationMillis) {
+      remainingDt = elapsedMs - spec.durationMillis
+      elapsedMs = 0f
+      moveIndex++
+      continue
+    }
+    return ContinuousPlaybackTickResult(
+      cursor =
+        ScramblePlaybackCursor(
+          moveIndex = moveIndex,
+          elapsedMs = elapsedMs,
+          inSolvedHold = false,
+        ),
+      isEnded = false,
+    )
+  }
+
+  return ContinuousPlaybackTickResult(
+    cursor = ScramblePlaybackCursor(moveIndex = moves.size, elapsedMs = 0f, inSolvedHold = false),
+    isEnded = true,
+  )
 }
 
 /** Builds the render snapshot corresponding to [cursor] against [moves] and [precomputedStates]. */

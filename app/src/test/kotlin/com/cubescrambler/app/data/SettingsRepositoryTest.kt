@@ -6,6 +6,9 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import com.cubescrambler.app.testing.CountingPreferencesDataStore
+import com.cubescrambler.app.testing.FakePreferencesDataStore
+import com.cubescrambler.app.testing.createFilePreferencesDataStore
 import com.cubescrambler.app.ui.theme.ThemeMode
 import com.cubescrambler.cube.Move
 import io.kotest.assertions.throwables.shouldThrow
@@ -15,9 +18,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import java.io.File
 import java.io.IOException
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -28,10 +29,7 @@ class SettingsRepositoryTest {
   @get:Rule val tempFolder = TemporaryFolder()
 
   private fun TestScope.createDataStore(): DataStore<Preferences> =
-    PreferenceDataStoreFactory.create(
-      scope = backgroundScope,
-      produceFile = { File(tempFolder.root, "test_settings.preferences_pb") },
-    )
+    createFilePreferencesDataStore(tempFolder)
 
   @Test
   fun emptyDataStoreEmitsExpectedDefaults() = runTest {
@@ -243,17 +241,7 @@ class SettingsRepositoryTest {
 
   @Test
   fun resetToDefaultsResetsAllSettingsAtomicallyAndReturnsPreResetSnapshot() = runTest {
-    val backingStore = createDataStore()
-    var updateDataCalls = 0
-    val countingStore =
-      object : DataStore<Preferences> by backingStore {
-        override suspend fun updateData(
-          transform: suspend (t: Preferences) -> Preferences,
-        ): Preferences {
-          updateDataCalls++
-          return backingStore.updateData(transform)
-        }
-      }
+    val countingStore = CountingPreferencesDataStore(createDataStore())
     val repository = SettingsRepository(countingStore)
     val scramble = listOf(Move.F, Move.B_PRIME, Move.D2)
     val expectedBeforeReset =
@@ -297,27 +285,17 @@ class SettingsRepositoryTest {
     repository.setTimerKeepScreenOn(false)
     repository.setTimerHapticsEnabled(false)
 
-    updateDataCalls = 0
+    countingStore.resetUpdateCount()
     val previous = repository.resetToDefaults()
 
-    updateDataCalls shouldBe 1
+    countingStore.updateCount shouldBe 1
     previous shouldBe expectedBeforeReset
     repository.settings.first() shouldBe AppSettings(lastScramble = scramble)
   }
 
   @Test
   fun restoreSettingsRestoresAllNonScrambleFieldsAtomicallyAndPreservesLastScramble() = runTest {
-    val backingStore = createDataStore()
-    var updateDataCalls = 0
-    val countingStore =
-      object : DataStore<Preferences> by backingStore {
-        override suspend fun updateData(
-          transform: suspend (t: Preferences) -> Preferences,
-        ): Preferences {
-          updateDataCalls++
-          return backingStore.updateData(transform)
-        }
-      }
+    val countingStore = CountingPreferencesDataStore(createDataStore())
     val repository = SettingsRepository(countingStore)
     val currentScramble = listOf(Move.U, Move.R_PRIME, Move.F2)
     val snapshotScramble = listOf(Move.L, Move.D)
@@ -345,10 +323,10 @@ class SettingsRepositoryTest {
         timerHapticsEnabled = false,
       )
 
-    updateDataCalls = 0
+    countingStore.resetUpdateCount()
     repository.restoreSettings(snapshot)
 
-    updateDataCalls shouldBe 1
+    countingStore.updateCount shouldBe 1
     repository.settings.first() shouldBe snapshot.copy(lastScramble = currentScramble)
   }
 
@@ -407,33 +385,17 @@ class SettingsRepositoryTest {
 
   @Test
   fun ioExceptionDuringReadEmitsDefaultSettings() = runTest {
-    val failingDataStore =
-      object : DataStore<Preferences> {
-        override val data: Flow<Preferences> = flow { throw IOException("disk read failure") }
-
-        override suspend fun updateData(
-          transform: suspend (t: Preferences) -> Preferences,
-        ): Preferences = transform(emptyPreferences())
-      }
-
-    val repository = SettingsRepository(failingDataStore)
+    val repository =
+      SettingsRepository(FakePreferencesDataStore(readException = IOException("disk read failure")))
     repository.settings.first() shouldBe AppSettings()
   }
 
   @Test
   fun nonIoExceptionDuringReadIsRethrown() = runTest {
-    val failingDataStore =
-      object : DataStore<Preferences> {
-        override val data: Flow<Preferences> = flow {
-          throw IllegalStateException("unexpected read failure")
-        }
-
-        override suspend fun updateData(
-          transform: suspend (t: Preferences) -> Preferences,
-        ): Preferences = transform(emptyPreferences())
-      }
-
-    val repository = SettingsRepository(failingDataStore)
+    val repository =
+      SettingsRepository(
+        FakePreferencesDataStore(readException = IllegalStateException("unexpected read failure")),
+      )
     shouldThrow<IllegalStateException> { repository.settings.first() }
   }
 
@@ -459,5 +421,24 @@ class SettingsRepositoryTest {
     TimerRotation.fromDegreesOrDefault(180) shouldBe TimerRotation.DEG_180
     TimerRotation.fromDegreesOrDefault(270) shouldBe TimerRotation.DEG_270
     TimerRotation.fromDegreesOrDefault(360) shouldBe TimerRotation.DEG_0
+  }
+
+  @Test
+  fun userSettingKeysPlusLastScrambleCoversEveryDeclaredPreferenceKey() {
+    val declaredKeys =
+      SettingsRepository.Keys::class
+        .java
+        .declaredMethods
+        .filter { method ->
+          method.parameterCount == 0 &&
+            Preferences.Key::class.java.isAssignableFrom(method.returnType)
+        }
+        .map { method -> method.invoke(SettingsRepository.Keys) as Preferences.Key<*> }
+        .toSet()
+
+    val userKeys = SettingsRepository.Keys.USER_SETTING_KEYS
+    userKeys.toSet().size shouldBe userKeys.size
+    (SettingsRepository.Keys.LAST_SCRAMBLE in userKeys).shouldBeFalse()
+    (userKeys.toSet() + SettingsRepository.Keys.LAST_SCRAMBLE) shouldBe declaredKeys
   }
 }

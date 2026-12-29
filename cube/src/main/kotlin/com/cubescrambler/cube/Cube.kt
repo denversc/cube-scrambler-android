@@ -104,6 +104,13 @@ enum class Move(val notation: String, val family: MoveFamily) {
   Z_PRIME("z'", MoveFamily.Z),
   Z2("z2", MoveFamily.Z);
 
+  internal val clockwiseTurns: Int =
+    when {
+      notation.endsWith('2') -> 2
+      notation.endsWith('\'') -> 3
+      else -> 1
+    }
+
   /** Returns the move that undoes this move. */
   fun inverse(): Move =
     when (this) {
@@ -267,16 +274,7 @@ class CubeState private constructor(private val stickers: Array<CubeColor>) {
 
     private val SOLVED: CubeState =
       CubeState(
-        Array(STICKER_COUNT) { index ->
-          when (index / FACE_STICKER_COUNT) {
-            0 -> Face.FRONT.solvedColor
-            1 -> Face.BACK.solvedColor
-            2 -> Face.RIGHT.solvedColor
-            3 -> Face.LEFT.solvedColor
-            4 -> Face.UP.solvedColor
-            else -> Face.DOWN.solvedColor
-          }
-        },
+        Array(STICKER_COUNT) { index -> Face.entries[index / FACE_STICKER_COUNT].solvedColor },
       )
 
     /** Returns the canonically solved cube state (green front, white up). */

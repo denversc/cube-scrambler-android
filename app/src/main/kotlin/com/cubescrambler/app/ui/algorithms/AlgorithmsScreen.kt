@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cubescrambler.app.R
 import com.cubescrambler.app.data.AppSettings
+import com.cubescrambler.app.ui.theme.zebraStripeContainerColor
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
@@ -289,12 +290,7 @@ private fun AlgorithmSectionCard(
       targetValue = if (isCollapsed) collapsedRotation else 0f,
       label = "algorithm_section_chevron",
     )
-  val headerBackground =
-    if (isDarkTheme) {
-      MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-      MaterialTheme.colorScheme.surfaceContainer
-    }
+  val headerBackground = zebraStripeContainerColor(isDarkTheme)
   val stateText =
     stringResource(
       if (isCollapsed) R.string.algorithms_state_collapsed else R.string.algorithms_state_expanded,
@@ -342,7 +338,6 @@ private fun AlgorithmSectionCard(
               algorithmCase = algorithmCase,
               cubeScale = cubeScale,
               textScale = textScale,
-              isDarkTheme = isDarkTheme,
               backgroundColor = stripeBackground,
               rowInnerWidthPx = rowInnerWidthPx,
               textMeasurer = textMeasurer,
@@ -359,12 +354,11 @@ private fun AlgorithmCaseRow(
   algorithmCase: AlgorithmCase,
   cubeScale: Int,
   textScale: Int,
-  isDarkTheme: Boolean,
   backgroundColor: Color,
   rowInnerWidthPx: Int,
   textMeasurer: TextMeasurer,
 ) {
-  val textScaleFactor = textScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
+  val textScaleFactor = AppSettings.scaleFactor(textScale)
   val fontSize = (BASE_NOTATION_FONT_SIZE_SP * textScaleFactor).sp
   val chunkTextStyle =
     TextStyle(
@@ -449,7 +443,7 @@ private fun AlgorithmCaseRow(
 internal val BASE_DIAGRAM_SIZE: Dp = 60.dp
 
 internal fun algorithmDiagramSize(cubeScale: Int): Dp =
-  BASE_DIAGRAM_SIZE * (cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f)
+  BASE_DIAGRAM_SIZE * AppSettings.scaleFactor(cubeScale)
 
 @Composable
 private fun TriggerChunksFlow(

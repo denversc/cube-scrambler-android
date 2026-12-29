@@ -31,12 +31,7 @@ class Cube3DPlaybackTest {
         val stickers = scrambled.face(basis.face)
         for (row in 0 until 3) {
           for (col in 0 until 3) {
-            val grid =
-              Vec3(
-                basis.normal.x + basis.u.x * (col - 1) + basis.v.x * (row - 1),
-                basis.normal.y + basis.u.y * (col - 1) + basis.v.y * (row - 1),
-                basis.normal.z + basis.u.z * (col - 1) + basis.v.z * (row - 1),
-              )
+            val grid = basis.normal + basis.u * (col - 1).toFloat() + basis.v * (row - 1).toFloat()
             val inSlice = grid.dot(spec.maskAxis) > 0.5f
             val newGrid = if (inSlice) rotateVec(grid, spec.axis, spec.targetAngleDegrees) else grid
             val newNormal =
@@ -52,12 +47,7 @@ class Cube3DPlaybackTest {
         val expectedFace = expectedState.face(basis.face)
         for (row in 0 until 3) {
           for (col in 0 until 3) {
-            val grid =
-              Vec3(
-                basis.normal.x + basis.u.x * (col - 1) + basis.v.x * (row - 1),
-                basis.normal.y + basis.u.y * (col - 1) + basis.v.y * (row - 1),
-                basis.normal.z + basis.u.z * (col - 1) + basis.v.z * (row - 1),
-              )
+            val grid = basis.normal + basis.u * (col - 1).toFloat() + basis.v * (row - 1).toFloat()
             val actualColor = rotatedStickers[toIntTriple(grid) to toIntTriple(basis.normal)]
             actualColor shouldBe expectedFace[row * 3 + col]
           }
@@ -210,6 +200,59 @@ class Cube3DPlaybackTest {
     val steppingLast =
       startStepForward(ScramblePlaybackCursor(moveIndex = 2, elapsedMs = 0f), moves, null)
     canStepPlaybackForward(steppingLast.cursor, moves, steppingLast.stepDirection) shouldBe false
+  }
+
+  @Test
+  fun continuousPlaybackExpiresSolvedHoldAndCarriesOverflowIntoMoves() {
+    val moves = requireNotNull(Move.parseMovesOrNull("R U F2"))
+    val start = ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 0f, inSolvedHold = true)
+
+    // Partial hold advance stays in solved hold.
+    val midHold = advanceContinuousPlayback(start, moves, scaledDtMs = 180f)
+    midHold shouldBe
+      ContinuousPlaybackTickResult(
+        cursor = ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 180f, inSolvedHold = true),
+        isEnded = false,
+      )
+
+    // Crossing the 300ms hold boundary carries the 50ms overflow into move 0.
+    val afterHold = advanceContinuousPlayback(midHold.cursor, moves, scaledDtMs = 170f)
+    afterHold shouldBe
+      ContinuousPlaybackTickResult(
+        cursor = ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 50f, inSolvedHold = false),
+        isEnded = false,
+      )
+
+    // A large frame tick from hold start spans both the 300ms hold and 400ms move 0 into move 1.
+    val spanHoldAndFirstMove = advanceContinuousPlayback(start, moves, scaledDtMs = 825f)
+    spanHoldAndFirstMove shouldBe
+      ContinuousPlaybackTickResult(
+        cursor = ScramblePlaybackCursor(moveIndex = 1, elapsedMs = 125f, inSolvedHold = false),
+        isEnded = false,
+      )
+  }
+
+  @Test
+  fun continuousPlaybackCatchesUpAcrossMultipleMovesSkipsRotationsAndEnds() {
+    val moves = listOf(Move.R, Move.Y, Move.U, Move.F2)
+    val midFirst = ScramblePlaybackCursor(moveIndex = 0, elapsedMs = 300f, inSolvedHold = false)
+
+    // 550ms finishes R (100ms remaining), skips Y (0ms), finishes U (400ms), and lands 50ms into
+    // F2.
+    val caughtUp = advanceContinuousPlayback(midFirst, moves, scaledDtMs = 550f)
+    caughtUp shouldBe
+      ContinuousPlaybackTickResult(
+        cursor = ScramblePlaybackCursor(moveIndex = 3, elapsedMs = 50f, inSolvedHold = false),
+        isEnded = false,
+      )
+
+    // Finishing the remaining 550ms of F2 settles cleanly at moves.size with isEnded = true.
+    val finished = advanceContinuousPlayback(caughtUp.cursor, moves, scaledDtMs = 600f)
+    finished shouldBe
+      ContinuousPlaybackTickResult(
+        cursor = ScramblePlaybackCursor(moveIndex = 4, elapsedMs = 0f, inSolvedHold = false),
+        isEnded = true,
+      )
   }
 
   private fun rotateVec(v: Vec3, axis: Vec3, angleDegrees: Float): Vec3 {

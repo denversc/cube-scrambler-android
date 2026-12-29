@@ -34,27 +34,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.SemanticsPropertyKey
-import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cubescrambler.app.R
 import com.cubescrambler.app.ui.theme.CubeFrameColors
-import com.cubescrambler.app.ui.theme.CubeStickerColors
-import com.cubescrambler.cube.CubeColor
 import com.cubescrambler.cube.CubeState
 import com.cubescrambler.cube.Face
 import kotlin.math.abs
@@ -62,28 +55,12 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** Semantics key exposing [CubeState.toStickerCodes] on [CubeNetCanvas] for UI tests. */
-val CubeStickerCodesKey: SemanticsPropertyKey<String> = SemanticsPropertyKey("CubeStickerCodes")
-
-/** Canonical 54-character sticker encoding of the rendered cube net. */
-var SemanticsPropertyReceiver.cubeStickerCodes: String by CubeStickerCodesKey
-
-internal const val CUBE_NET_DEFAULT_ZOOM = 1.0f
-internal const val CUBE_NET_MIN_ZOOM = 0.15f
-internal const val CUBE_NET_MAX_ZOOM = 10.0f
-internal const val CUBE_NET_ZOOM_EPSILON = 0.01f
 internal const val CUBE_NET_PAN_EPSILON_PX = 0.5f
 
 private const val NET_COLUMNS = 4
 private const val NET_ROWS = 3
-private const val FACE_GRID_SIZE = 3
 
 private val COMPACT_AVAILABLE_WIDTH = 300.dp
-
-/** Clamps [zoom] to the supported 2D net zoom range, falling back to default for non-finite. */
-internal fun clampCubeNetZoom(zoom: Float): Float =
-  if (zoom.isFinite()) zoom.coerceIn(CUBE_NET_MIN_ZOOM, CUBE_NET_MAX_ZOOM)
-  else CUBE_NET_DEFAULT_ZOOM
 
 /** Returns `true` when the net view is zoomed or panned away from its default resting state. */
 internal fun isCubeNetTransformed(
@@ -91,7 +68,7 @@ internal fun isCubeNetTransformed(
   panX: Float,
   panY: Float,
 ): Boolean =
-  abs(zoom - CUBE_NET_DEFAULT_ZOOM) > CUBE_NET_ZOOM_EPSILON ||
+  abs(zoom - CUBE_VIEW_DEFAULT_ZOOM) > CUBE_VIEW_ZOOM_EPSILON ||
     abs(panX) > CUBE_NET_PAN_EPSILON_PX ||
     abs(panY) > CUBE_NET_PAN_EPSILON_PX
 
@@ -134,8 +111,8 @@ internal fun computeFocalPointZoomPan(
   netHeightPx: Float,
 ): Offset {
   val safeCurrentZoom =
-    if (currentZoom.isFinite() && currentZoom > 0f) currentZoom else CUBE_NET_DEFAULT_ZOOM
-  val safeNewZoom = clampCubeNetZoom(newZoom)
+    if (currentZoom.isFinite() && currentZoom > 0f) currentZoom else CUBE_VIEW_DEFAULT_ZOOM
+  val safeNewZoom = clampCubeViewZoom(newZoom)
   if (!centroid.x.isFinite() || !centroid.y.isFinite()) {
     return clampCubeNetPan(
       pan = currentPan + panDelta,
@@ -167,11 +144,11 @@ internal fun computeFocalPointZoomPan(
  */
 @Stable
 internal class CubeNetZoomState(
-  initialZoom: Float = CUBE_NET_DEFAULT_ZOOM,
+  initialZoom: Float = CUBE_VIEW_DEFAULT_ZOOM,
   initialPanX: Float = 0f,
   initialPanY: Float = 0f,
 ) {
-  var zoom: Float = clampCubeNetZoom(initialZoom)
+  var zoom: Float = clampCubeViewZoom(initialZoom)
     private set
 
   var panX: Float = if (initialPanX.isFinite()) initialPanX else 0f
@@ -185,13 +162,13 @@ internal class CubeNetZoomState(
     panX: Float,
     panY: Float,
   ) {
-    this.zoom = clampCubeNetZoom(zoom)
+    this.zoom = clampCubeViewZoom(zoom)
     this.panX = if (panX.isFinite()) panX else 0f
     this.panY = if (panY.isFinite()) panY else 0f
   }
 
   fun reset() {
-    zoom = CUBE_NET_DEFAULT_ZOOM
+    zoom = CUBE_VIEW_DEFAULT_ZOOM
     panX = 0f
     panY = 0f
   }
@@ -202,7 +179,7 @@ internal class CubeNetZoomState(
         save = { state -> listOf(state.zoom, state.panX, state.panY) },
         restore = { saved ->
           CubeNetZoomState(
-            initialZoom = saved.getOrNull(0) ?: CUBE_NET_DEFAULT_ZOOM,
+            initialZoom = saved.getOrNull(0) ?: CUBE_VIEW_DEFAULT_ZOOM,
             initialPanX = saved.getOrNull(1) ?: 0f,
             initialPanY = saved.getOrNull(2) ?: 0f,
           )
@@ -236,7 +213,7 @@ private data class CubeNetGeometry(
   val stickerCornerRadius: Dp,
 ) {
   val faceSize: Dp =
-    stickerSize * FACE_GRID_SIZE + stickerGap * (FACE_GRID_SIZE - 1) + facePadding * 2
+    stickerSize * CUBE_FACE_GRID_SIZE + stickerGap * (CUBE_FACE_GRID_SIZE - 1) + facePadding * 2
   val totalWidth: Dp = faceSize * NET_COLUMNS + netGap * (NET_COLUMNS - 1)
   val totalHeight: Dp = faceSize * NET_ROWS + netGap * (NET_ROWS - 1)
 }
@@ -277,61 +254,102 @@ private fun calculateGeometry(
   )
 }
 
-internal fun CubeColor.toStickerColor(): Color =
-  when (this) {
-    CubeColor.WHITE -> CubeStickerColors.White
-    CubeColor.YELLOW -> CubeStickerColors.Yellow
-    CubeColor.GREEN -> CubeStickerColors.Green
-    CubeColor.BLUE -> CubeStickerColors.Blue
-    CubeColor.RED -> CubeStickerColors.Red
-    CubeColor.ORANGE -> CubeStickerColors.Orange
-  }
+private fun Modifier.cubeNetZoomPanGesture(
+  baseTotalWidthPx: Float,
+  baseTotalHeightPx: Float,
+  zoomState: CubeNetZoomState,
+  zoomAnim: Animatable<Float, *>,
+  panXAnim: Animatable<Float, *>,
+  panYAnim: Animatable<Float, *>,
+  onCancelMotion: () -> Unit,
+  onApplyGestureTransform: (zoom: Float, pan: Offset) -> Unit,
+  onDoubleTapReset: () -> Unit,
+): Modifier =
+  pointerInput(zoomState) { detectTapGestures(onDoubleTap = { onDoubleTapReset() }) }
+    .pointerInput(baseTotalWidthPx, baseTotalHeightPx, zoomState) {
+      val touchSlop = viewConfiguration.touchSlop
 
-internal fun DrawScope.drawCubeFace(
-  stickers: List<CubeColor>,
-  topLeft: Offset,
-  faceSizePx: Float,
-  facePaddingPx: Float,
-  stickerSizePx: Float,
-  stickerGapPx: Float,
-  faceCornerPx: Float,
-  stickerCornerPx: Float,
-  faceFrameColor: Color,
-  borderStroke: Stroke?,
-) {
-  drawRoundRect(
-    color = faceFrameColor,
-    topLeft = topLeft,
-    size = Size(faceSizePx, faceSizePx),
-    cornerRadius = CornerRadius(faceCornerPx, faceCornerPx),
-  )
-  if (borderStroke != null) {
-    val halfStroke = borderStroke.width / 2f
-    val insetSize = (faceSizePx - borderStroke.width).coerceAtLeast(0f)
-    drawRoundRect(
-      color = CubeFrameColors.DarkBorder,
-      topLeft = Offset(topLeft.x + halfStroke, topLeft.y + halfStroke),
-      size = Size(insetSize, insetSize),
-      cornerRadius = CornerRadius((faceCornerPx - halfStroke).coerceAtLeast(0f)),
-      style = borderStroke,
-    )
-  }
+      awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        onCancelMotion()
 
-  val stickerSize = Size(stickerSizePx, stickerSizePx)
-  val stickerCorner = CornerRadius(stickerCornerPx, stickerCornerPx)
-  for (index in stickers.indices) {
-    val stickerRow = index / FACE_GRID_SIZE
-    val stickerCol = index % FACE_GRID_SIZE
-    val stickerLeft = topLeft.x + facePaddingPx + stickerCol * (stickerSizePx + stickerGapPx)
-    val stickerTop = topLeft.y + facePaddingPx + stickerRow * (stickerSizePx + stickerGapPx)
-    drawRoundRect(
-      color = stickers[index].toStickerColor(),
-      topLeft = Offset(stickerLeft, stickerTop),
-      size = stickerSize,
-      cornerRadius = stickerCorner,
-    )
-  }
-}
+        var currentZoom = zoomAnim.value
+        var currentPan = Offset(panXAnim.value, panYAnim.value)
+        var totalPan = Offset.Zero
+        var gestureActive = false
+
+        do {
+          val event = awaitPointerEvent()
+          val pressedChanges = event.changes.filter { it.pressed }
+          val pressedCount = pressedChanges.size
+          if (pressedCount == 0) break
+
+          if (event.changes.any { it.isConsumed }) {
+            break
+          }
+
+          val zoomChange = event.calculateZoom()
+          val panChange = event.calculatePan()
+          val centroid = event.calculateCentroid(useCurrent = true)
+          val viewportW = size.width.toFloat()
+          val viewportH = size.height.toFloat()
+          val canPan =
+            currentZoom > CUBE_VIEW_DEFAULT_ZOOM + CUBE_VIEW_ZOOM_EPSILON ||
+              abs(currentPan.x) > CUBE_NET_PAN_EPSILON_PX ||
+              abs(currentPan.y) > CUBE_NET_PAN_EPSILON_PX
+
+          if (pressedCount >= 2) {
+            gestureActive = true
+          } else if (!gestureActive && canPan) {
+            totalPan += panChange
+            if (totalPan.getDistance() > touchSlop) {
+              gestureActive = true
+            }
+          }
+
+          if (gestureActive) {
+            val targetZoom =
+              if (pressedCount >= 2 && zoomChange.isFinite() && zoomChange > 0f) {
+                clampCubeViewZoom(currentZoom * zoomChange)
+              } else {
+                currentZoom
+              }
+            val nextPan =
+              if (pressedCount >= 2) {
+                computeFocalPointZoomPan(
+                  currentPan = currentPan,
+                  currentZoom = currentZoom,
+                  newZoom = targetZoom,
+                  centroid = centroid,
+                  panDelta = panChange,
+                  viewportWidthPx = viewportW,
+                  viewportHeightPx = viewportH,
+                  netWidthPx = baseTotalWidthPx,
+                  netHeightPx = baseTotalHeightPx,
+                )
+              } else {
+                clampCubeNetPan(
+                  pan = currentPan + panChange,
+                  netWidthPx = baseTotalWidthPx,
+                  netHeightPx = baseTotalHeightPx,
+                  viewportWidthPx = viewportW,
+                  viewportHeightPx = viewportH,
+                  zoom = targetZoom,
+                )
+              }
+
+            currentZoom = targetZoom
+            currentPan = nextPan
+            onApplyGestureTransform(currentZoom, currentPan)
+            event.changes.forEach { change ->
+              if (change.positionChanged() || pressedCount >= 2) {
+                change.consume()
+              }
+            }
+          }
+        } while (true)
+      }
+    }
 
 /**
  * Renders an unlabeled 2D unfolded 4x3 Rubik's cube net in standard WCA orientation (`UP` on top;
@@ -385,7 +403,7 @@ internal fun CubeNetCanvas(
         stiffness = Spring.StiffnessMediumLow,
       )
     motionJob = coroutineScope.launch {
-      launch { zoomAnim.animateTo(CUBE_NET_DEFAULT_ZOOM, resetSpec) }
+      launch { zoomAnim.animateTo(CUBE_VIEW_DEFAULT_ZOOM, resetSpec) }
       launch { panXAnim.animateTo(0f, resetSpec) }
       launch { panYAnim.animateTo(0f, resetSpec) }
     }
@@ -416,98 +434,26 @@ internal fun CubeNetCanvas(
       modifier =
         Modifier.fillMaxSize()
           .clipToBounds()
-          .pointerInput(zoomState) { detectTapGestures(onDoubleTap = { resetZoomAndPan() }) }
-          .pointerInput(baseTotalWidthPx, baseTotalHeightPx, zoomState) {
-            val touchSlop = viewConfiguration.touchSlop
-
-            awaitEachGesture {
-              awaitFirstDown(requireUnconsumed = false)
-              cancelMotion()
-
-              var currentZoom = zoomAnim.value
-              var currentPan = Offset(panXAnim.value, panYAnim.value)
-              var totalPan = Offset.Zero
-              var gestureActive = false
-
-              do {
-                val event = awaitPointerEvent()
-                val pressedChanges = event.changes.filter { it.pressed }
-                val pressedCount = pressedChanges.size
-                if (pressedCount == 0) break
-
-                if (event.changes.any { it.isConsumed }) {
-                  break
-                }
-
-                val zoomChange = event.calculateZoom()
-                val panChange = event.calculatePan()
-                val centroid = event.calculateCentroid(useCurrent = true)
-                val viewportW = size.width.toFloat()
-                val viewportH = size.height.toFloat()
-                val canPan =
-                  currentZoom > CUBE_NET_DEFAULT_ZOOM + CUBE_NET_ZOOM_EPSILON ||
-                    abs(currentPan.x) > CUBE_NET_PAN_EPSILON_PX ||
-                    abs(currentPan.y) > CUBE_NET_PAN_EPSILON_PX
-
-                if (pressedCount >= 2) {
-                  gestureActive = true
-                } else if (!gestureActive && canPan) {
-                  totalPan += panChange
-                  if (totalPan.getDistance() > touchSlop) {
-                    gestureActive = true
-                  }
-                }
-
-                if (gestureActive) {
-                  val targetZoom =
-                    if (pressedCount >= 2 && zoomChange.isFinite() && zoomChange > 0f) {
-                      clampCubeNetZoom(currentZoom * zoomChange)
-                    } else {
-                      currentZoom
-                    }
-                  val nextPan =
-                    if (pressedCount >= 2) {
-                      computeFocalPointZoomPan(
-                        currentPan = currentPan,
-                        currentZoom = currentZoom,
-                        newZoom = targetZoom,
-                        centroid = centroid,
-                        panDelta = panChange,
-                        viewportWidthPx = viewportW,
-                        viewportHeightPx = viewportH,
-                        netWidthPx = baseTotalWidthPx,
-                        netHeightPx = baseTotalHeightPx,
-                      )
-                    } else {
-                      clampCubeNetPan(
-                        pan = currentPan + panChange,
-                        netWidthPx = baseTotalWidthPx,
-                        netHeightPx = baseTotalHeightPx,
-                        viewportWidthPx = viewportW,
-                        viewportHeightPx = viewportH,
-                        zoom = targetZoom,
-                      )
-                    }
-
-                  currentZoom = targetZoom
-                  currentPan = nextPan
-                  zoomState.update(currentZoom, currentPan.x, currentPan.y)
-                  motionJob?.cancel()
-                  motionJob = null
-                  coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    zoomAnim.snapTo(currentZoom)
-                    panXAnim.snapTo(currentPan.x)
-                    panYAnim.snapTo(currentPan.y)
-                  }
-                  event.changes.forEach { change ->
-                    if (change.positionChanged() || pressedCount >= 2) {
-                      change.consume()
-                    }
-                  }
-                }
-              } while (true)
-            }
-          }
+          .cubeNetZoomPanGesture(
+            baseTotalWidthPx = baseTotalWidthPx,
+            baseTotalHeightPx = baseTotalHeightPx,
+            zoomState = zoomState,
+            zoomAnim = zoomAnim,
+            panXAnim = panXAnim,
+            panYAnim = panYAnim,
+            onCancelMotion = ::cancelMotion,
+            onApplyGestureTransform = { zoom, pan ->
+              zoomState.update(zoom, pan.x, pan.y)
+              motionJob?.cancel()
+              motionJob = null
+              coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                zoomAnim.snapTo(zoom)
+                panXAnim.snapTo(pan.x)
+                panYAnim.snapTo(pan.y)
+              }
+            },
+            onDoubleTapReset = ::resetZoomAndPan,
+          )
           .testTag(ScramblerTestTags.CUBE_NET)
           .semantics {
             contentDescription = description

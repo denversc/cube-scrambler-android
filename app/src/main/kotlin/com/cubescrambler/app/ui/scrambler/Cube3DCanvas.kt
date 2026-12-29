@@ -12,10 +12,6 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +41,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -56,7 +51,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cubescrambler.app.R
-import com.cubescrambler.app.data.AppSettings
 import com.cubescrambler.app.data.ScramblerCubeStyle
 import com.cubescrambler.app.ui.theme.CubeFrameColors
 import com.cubescrambler.cube.CubeState
@@ -66,6 +60,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private val BASE_CANVAS_SIZE: Dp = 260.dp
+private val MAX_CANVAS_SIZE: Dp = 520.dp
 private val MIN_CANVAS_SIZE: Dp = 80.dp
 private val STROKE_MARGIN: Dp = 1.5.dp
 
@@ -89,8 +84,8 @@ internal class Cube3DAngleState(
   initialPitchDegrees: Float = 0f,
   private val defaultYawDegrees: Float = 0f,
   private val defaultPitchDegrees: Float = 0f,
-  initialZoom: Float = CUBE_3D_DEFAULT_ZOOM,
-  private val defaultZoom: Float = CUBE_3D_DEFAULT_ZOOM,
+  initialZoom: Float = CUBE_VIEW_DEFAULT_ZOOM,
+  private val defaultZoom: Float = CUBE_VIEW_DEFAULT_ZOOM,
 ) {
   var yawDegrees: Float = normalizeYawDegrees(initialYawDegrees)
     private set
@@ -98,7 +93,7 @@ internal class Cube3DAngleState(
   var pitchDegrees: Float = clampPitchDegrees(initialPitchDegrees)
     private set
 
-  var zoom: Float = clampCube3DZoom(initialZoom)
+  var zoom: Float = clampCubeViewZoom(initialZoom)
     private set
 
   fun update(
@@ -108,20 +103,20 @@ internal class Cube3DAngleState(
   ) {
     this.yawDegrees = normalizeYawDegrees(yawDegrees)
     this.pitchDegrees = clampPitchDegrees(pitchDegrees)
-    this.zoom = clampCube3DZoom(zoom)
+    this.zoom = clampCubeViewZoom(zoom)
   }
 
   fun reset() {
     yawDegrees = normalizeYawDegrees(defaultYawDegrees)
     pitchDegrees = clampPitchDegrees(defaultPitchDegrees)
-    zoom = clampCube3DZoom(defaultZoom)
+    zoom = clampCubeViewZoom(defaultZoom)
   }
 
   companion object {
     fun saver(
       defaultYawDegrees: Float = 0f,
       defaultPitchDegrees: Float = 0f,
-      defaultZoom: Float = CUBE_3D_DEFAULT_ZOOM,
+      defaultZoom: Float = CUBE_VIEW_DEFAULT_ZOOM,
     ): Saver<Cube3DAngleState, Any> =
       listSaver(
         save = { state -> listOf(state.yawDegrees, state.pitchDegrees, state.zoom) },
@@ -136,8 +131,6 @@ internal class Cube3DAngleState(
           )
         },
       )
-
-    val Saver: Saver<Cube3DAngleState, Any> = saver()
   }
 }
 
@@ -148,7 +141,7 @@ internal fun rememberCube3DAngleState(): Cube3DAngleState =
       Cube3DAngleState.saver(
         defaultYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
         defaultPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
-        defaultZoom = CUBE_3D_DEFAULT_ZOOM,
+        defaultZoom = CUBE_VIEW_DEFAULT_ZOOM,
       ),
   ) {
     Cube3DAngleState(
@@ -156,22 +149,20 @@ internal fun rememberCube3DAngleState(): Cube3DAngleState =
       initialPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
       defaultYawDegrees = CUBE_3D_DEFAULT_YAW_DEGREES,
       defaultPitchDegrees = CUBE_3D_DEFAULT_PITCH_DEGREES,
-      initialZoom = CUBE_3D_DEFAULT_ZOOM,
-      defaultZoom = CUBE_3D_DEFAULT_ZOOM,
+      initialZoom = CUBE_VIEW_DEFAULT_ZOOM,
+      defaultZoom = CUBE_VIEW_DEFAULT_ZOOM,
     )
   }
 
 /**
- * Computes the square canvas size for the 3D cube at [cubeScale], matched to a `260.dp` base at
- * 100% and clamped to the enclosing card bounds so the viewport never triggers scrolling.
+ * Computes the square canvas size for the 3D cube, clamped to [MAX_CANVAS_SIZE] and the enclosing
+ * card bounds (minus [reservedHeaderHeight]) so the viewport never triggers scrolling.
  */
 internal fun calculateCube3DCanvasSize(
   availableWidth: Dp,
   availableHeight: Dp,
-  cubeScale: Int,
-  reservedHeaderHeight: Dp = CUBE_HEADER_DEFAULT_STACKED_HEIGHT,
+  reservedHeaderHeight: Dp,
 ): Dp {
-  val userScale = cubeScale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE) / 100f
   val widthBound = if (availableWidth > 0.dp) availableWidth else BASE_CANVAS_SIZE
   val heightBound =
     if (availableHeight != Dp.Unspecified && availableHeight > 0.dp) {
@@ -181,7 +172,7 @@ internal fun calculateCube3DCanvasSize(
     }
   val maxCanvas = minOf(widthBound, heightBound).coerceAtLeast(0.dp)
   val minCanvas = MIN_CANVAS_SIZE.coerceAtMost(maxCanvas)
-  return (BASE_CANVAS_SIZE * userScale).coerceIn(minCanvas, maxCanvas)
+  return MAX_CANVAS_SIZE.coerceIn(minCanvas, maxCanvas)
 }
 
 /**
@@ -213,7 +204,7 @@ internal fun Cube3DCanvas(
   }
   val zoomAnim = remember {
     Animatable(angleState.zoom).apply {
-      updateBounds(lowerBound = CUBE_3D_MIN_ZOOM, upperBound = CUBE_3D_MAX_ZOOM)
+      updateBounds(lowerBound = CUBE_VIEW_MIN_ZOOM, upperBound = CUBE_VIEW_MAX_ZOOM)
     }
   }
   val coroutineScope = rememberCoroutineScope()
@@ -267,7 +258,7 @@ internal fun Cube3DCanvas(
       yawAnim.snapTo(shortestYaw)
       launch { yawAnim.animateTo(CUBE_3D_DEFAULT_YAW_DEGREES, settleSpring) }
       launch { pitchAnim.animateTo(CUBE_3D_DEFAULT_PITCH_DEGREES, settleSpring) }
-      launch { zoomAnim.animateTo(CUBE_3D_DEFAULT_ZOOM, settleSpring) }
+      launch { zoomAnim.animateTo(CUBE_VIEW_DEFAULT_ZOOM, settleSpring) }
     }
   }
 
@@ -295,7 +286,6 @@ internal fun Cube3DCanvas(
         calculateCube3DCanvasSize(
           availableWidth = availableWidth,
           availableHeight = availableHeight,
-          cubeScale = AppSettings.MAX_SCALE,
           reservedHeaderHeight = 0.dp,
         )
       if (
@@ -313,7 +303,6 @@ internal fun Cube3DCanvas(
         calculateCube3DCanvasSize(
           availableWidth = availableWidth,
           availableHeight = availableHeight,
-          cubeScale = AppSettings.MAX_SCALE,
           reservedHeaderHeight = stackedHeaderHeight,
         ) to false
       }
@@ -411,28 +400,26 @@ internal fun Cube3DCanvas(
   }
 
   val description = stringResource(R.string.scrambler_cube_3d_cd)
-  val rotateLeftLabel = stringResource(R.string.scrambler_cube_rotate_left_action)
-  val rotateRightLabel = stringResource(R.string.scrambler_cube_rotate_right_action)
-  val rotateUpLabel = stringResource(R.string.scrambler_cube_rotate_up_action)
-  val rotateDownLabel = stringResource(R.string.scrambler_cube_rotate_down_action)
   val resetLabel = stringResource(R.string.scrambler_cube_reset_orientation_cd)
-  val playLabel = stringResource(R.string.scrambler_cube_play_cd)
-  val pauseLabel = stringResource(R.string.scrambler_cube_pause_cd)
-  val replayLabel = stringResource(R.string.scrambler_playback_replay_cd)
-  val headerActionIcon =
-    when (playbackStatus) {
-      ScramblePlaybackStatus.PLAYING -> Icons.Rounded.Pause
-      ScramblePlaybackStatus.ENDED -> Icons.Rounded.Replay
-      ScramblePlaybackStatus.IDLE,
-      ScramblePlaybackStatus.PAUSED -> Icons.Rounded.PlayArrow
-    }
-  val headerActionLabel =
-    when (playbackStatus) {
-      ScramblePlaybackStatus.PLAYING -> pauseLabel
-      ScramblePlaybackStatus.ENDED -> replayLabel
-      ScramblePlaybackStatus.IDLE,
-      ScramblePlaybackStatus.PAUSED -> playLabel
-    }
+  val headerActionIcon = playbackStatus.actionIcon
+  val headerActionLabel = stringResource(playbackStatus.actionContentDescriptionRes)
+  val accessibilityActions =
+    rememberCubeRotationAccessibilityActions(
+      isResetEnabled = isResetEnabled,
+      onRotate = { direction ->
+        when (direction) {
+          CubeSwipeDirection.LEFT ->
+            stepRotate(deltaYaw = -ACCESSIBILITY_STEP_DEGREES, deltaPitch = 0f)
+          CubeSwipeDirection.RIGHT ->
+            stepRotate(deltaYaw = ACCESSIBILITY_STEP_DEGREES, deltaPitch = 0f)
+          CubeSwipeDirection.UP ->
+            stepRotate(deltaYaw = 0f, deltaPitch = -ACCESSIBILITY_STEP_DEGREES)
+          CubeSwipeDirection.DOWN ->
+            stepRotate(deltaYaw = 0f, deltaPitch = ACCESSIBILITY_STEP_DEGREES)
+        }
+      },
+      onReset = ::resetOrientationAndZoom,
+    )
 
   CubeInteractiveHeaderLayout(
     hintText = hintText,
@@ -464,161 +451,41 @@ internal fun Cube3DCanvas(
     Box(
       modifier =
         Modifier.size(canvasSize)
-          .pointerInput(Unit) {
-            awaitEachGesture {
-              awaitFirstDown(requireUnconsumed = false)
-              cancelMotion()
-            }
-          }
-          .pointerInput(canvasSizePx, angleState) {
-            if (canvasSizePx <= 0f) return@pointerInput
-            val degreesPerPx = DRAG_DEGREES_PER_CANVAS_WIDTH / canvasSizePx
-            val touchSlop = viewConfiguration.touchSlop
-            val velocityTracker = VelocityTracker()
-
-            awaitEachGesture {
-              awaitFirstDown(requireUnconsumed = false)
-              cancelMotion()
-              velocityTracker.resetTracking()
-
-              var dragYaw = yawAnim.value
-              var dragPitch = pitchAnim.value
-              var dragZoom = zoomAnim.value
-              var totalPan = Offset.Zero
-              var gestureActive = false
-              var sawMultiTouch = false
-              var isFirstDragSample = true
-              var gestureCanceled = false
-
-              do {
-                val event = awaitPointerEvent()
-                val pressedChanges = event.changes.filter { it.pressed }
-                val pressedCount = pressedChanges.size
-                if (pressedCount == 0) break
-
-                if (event.changes.any { it.isConsumed }) {
-                  gestureCanceled = true
-                  break
+          .cube3DOrbitZoomGesture(
+            canvasSizePx = canvasSizePx,
+            angleState = angleState,
+            yawAnim = yawAnim,
+            pitchAnim = pitchAnim,
+            zoomAnim = zoomAnim,
+            onCancelMotion = ::cancelMotion,
+            onApplyGestureTransform = { dragYaw, dragPitch, dragZoom ->
+              angleState.update(dragYaw, dragPitch, dragZoom)
+              motionJob?.cancel()
+              motionJob = null
+              coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                yawAnim.snapTo(dragYaw)
+                pitchAnim.snapTo(dragPitch)
+                zoomAnim.snapTo(dragZoom)
+              }
+            },
+            onStartInertia = { yawVelocity, pitchVelocity ->
+              motionJob?.cancel()
+              motionJob = coroutineScope.launch {
+                if (yawVelocity != 0f) {
+                  launch { yawAnim.animateDecay(yawVelocity, decaySpec) }
                 }
-
-                val zoomChange = event.calculateZoom()
-                val panChange = event.calculatePan()
-
-                if (pressedCount >= 2) {
-                  sawMultiTouch = true
-                  isFirstDragSample = true
-                  velocityTracker.resetTracking()
-                  if (!gestureActive) {
-                    gestureActive = true
-                  }
-                } else if (!gestureActive) {
-                  totalPan += panChange
-                  if (totalPan.getDistance() > touchSlop || abs(zoomChange - 1f) > 0.01f) {
-                    gestureActive = true
-                  }
-                }
-
-                if (gestureActive) {
-                  if (pressedCount >= 2 && zoomChange.isFinite() && zoomChange > 0f) {
-                    dragZoom = clampCube3DZoom(dragZoom * zoomChange)
-                  }
-                  if (panChange != Offset.Zero) {
-                    if (pressedCount == 1 && !sawMultiTouch) {
-                      val active = pressedChanges.first()
-                      if (isFirstDragSample) {
-                        velocityTracker.addPosition(
-                          active.previousUptimeMillis,
-                          active.previousPosition,
-                        )
-                        isFirstDragSample = false
-                      }
-                      velocityTracker.addPosition(active.uptimeMillis, active.position)
-                    }
-                    dragYaw += panChange.x * degreesPerPx
-                    dragPitch = clampPitchDegrees(dragPitch + panChange.y * degreesPerPx)
-                  }
-                  angleState.update(dragYaw, dragPitch, dragZoom)
-                  motionJob?.cancel()
-                  motionJob = null
-                  coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    yawAnim.snapTo(dragYaw)
-                    pitchAnim.snapTo(dragPitch)
-                    zoomAnim.snapTo(dragZoom)
-                  }
-                  event.changes.forEach { change ->
-                    if (change.positionChanged() || pressedCount >= 2) {
-                      change.consume()
-                    }
-                  }
-                }
-              } while (true)
-
-              if (gestureActive && !gestureCanceled && !sawMultiTouch) {
-                val velocity = velocityTracker.calculateVelocity()
-                val yawVelocity =
-                  (velocity.x * degreesPerPx)
-                    .takeIf(Float::isFinite)
-                    ?.coerceIn(-MAX_INERTIA_DEGREES_PER_SECOND, MAX_INERTIA_DEGREES_PER_SECOND)
-                    ?: 0f
-                val pitchVelocity =
-                  (velocity.y * degreesPerPx)
-                    .takeIf(Float::isFinite)
-                    ?.coerceIn(-MAX_INERTIA_DEGREES_PER_SECOND, MAX_INERTIA_DEGREES_PER_SECOND)
-                    ?: 0f
-
-                if (yawVelocity != 0f || pitchVelocity != 0f) {
-                  motionJob?.cancel()
-                  motionJob = coroutineScope.launch {
-                    if (yawVelocity != 0f) {
-                      launch { yawAnim.animateDecay(yawVelocity, decaySpec) }
-                    }
-                    if (pitchVelocity != 0f) {
-                      launch { pitchAnim.animateDecay(pitchVelocity, decaySpec) }
-                    }
-                  }
+                if (pitchVelocity != 0f) {
+                  launch { pitchAnim.animateDecay(pitchVelocity, decaySpec) }
                 }
               }
-            }
-          }
-          .pointerInput(Unit) { detectTapGestures(onDoubleTap = { resetOrientationAndZoom() }) }
+            },
+            onDoubleTapReset = ::resetOrientationAndZoom,
+          )
           .testTag(ScramblerTestTags.CUBE_3D)
           .semantics {
             contentDescription = description
             cubeStickerCodes = canonicalStickerCodes
-            customActions = buildList {
-              add(
-                CustomAccessibilityAction(rotateLeftLabel) {
-                  stepRotate(deltaYaw = -ACCESSIBILITY_STEP_DEGREES, deltaPitch = 0f)
-                  true
-                },
-              )
-              add(
-                CustomAccessibilityAction(rotateRightLabel) {
-                  stepRotate(deltaYaw = ACCESSIBILITY_STEP_DEGREES, deltaPitch = 0f)
-                  true
-                },
-              )
-              add(
-                CustomAccessibilityAction(rotateUpLabel) {
-                  stepRotate(deltaYaw = 0f, deltaPitch = -ACCESSIBILITY_STEP_DEGREES)
-                  true
-                },
-              )
-              add(
-                CustomAccessibilityAction(rotateDownLabel) {
-                  stepRotate(deltaYaw = 0f, deltaPitch = ACCESSIBILITY_STEP_DEGREES)
-                  true
-                },
-              )
-              if (isResetEnabled) {
-                add(
-                  CustomAccessibilityAction(resetLabel) {
-                    resetOrientationAndZoom()
-                    true
-                  },
-                )
-              }
-            }
+            customActions = accessibilityActions
           },
       contentAlignment = Alignment.Center,
     ) {
@@ -629,3 +496,115 @@ internal fun Cube3DCanvas(
     }
   }
 }
+
+private fun Modifier.cube3DOrbitZoomGesture(
+  canvasSizePx: Float,
+  angleState: Cube3DAngleState,
+  yawAnim: Animatable<Float, *>,
+  pitchAnim: Animatable<Float, *>,
+  zoomAnim: Animatable<Float, *>,
+  onCancelMotion: () -> Unit,
+  onApplyGestureTransform: (yaw: Float, pitch: Float, zoom: Float) -> Unit,
+  onStartInertia: (yawVelocity: Float, pitchVelocity: Float) -> Unit,
+  onDoubleTapReset: () -> Unit,
+): Modifier =
+  pointerInput(Unit) {
+      awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        onCancelMotion()
+      }
+    }
+    .pointerInput(canvasSizePx, angleState) {
+      if (canvasSizePx <= 0f) return@pointerInput
+      val degreesPerPx = DRAG_DEGREES_PER_CANVAS_WIDTH / canvasSizePx
+      val touchSlop = viewConfiguration.touchSlop
+      val velocityTracker = VelocityTracker()
+
+      awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        onCancelMotion()
+        velocityTracker.resetTracking()
+
+        var dragYaw = yawAnim.value
+        var dragPitch = pitchAnim.value
+        var dragZoom = zoomAnim.value
+        var totalPan = Offset.Zero
+        var gestureActive = false
+        var sawMultiTouch = false
+        var isFirstDragSample = true
+        var gestureCanceled = false
+
+        do {
+          val event = awaitPointerEvent()
+          val pressedChanges = event.changes.filter { it.pressed }
+          val pressedCount = pressedChanges.size
+          if (pressedCount == 0) break
+
+          if (event.changes.any { it.isConsumed }) {
+            gestureCanceled = true
+            break
+          }
+
+          val zoomChange = event.calculateZoom()
+          val panChange = event.calculatePan()
+
+          if (pressedCount >= 2) {
+            sawMultiTouch = true
+            isFirstDragSample = true
+            velocityTracker.resetTracking()
+            if (!gestureActive) {
+              gestureActive = true
+            }
+          } else if (!gestureActive) {
+            totalPan += panChange
+            if (totalPan.getDistance() > touchSlop || abs(zoomChange - 1f) > 0.01f) {
+              gestureActive = true
+            }
+          }
+
+          if (gestureActive) {
+            if (pressedCount >= 2 && zoomChange.isFinite() && zoomChange > 0f) {
+              dragZoom = clampCubeViewZoom(dragZoom * zoomChange)
+            }
+            if (panChange != Offset.Zero) {
+              if (pressedCount == 1 && !sawMultiTouch) {
+                val active = pressedChanges.first()
+                if (isFirstDragSample) {
+                  velocityTracker.addPosition(
+                    active.previousUptimeMillis,
+                    active.previousPosition,
+                  )
+                  isFirstDragSample = false
+                }
+                velocityTracker.addPosition(active.uptimeMillis, active.position)
+              }
+              dragYaw += panChange.x * degreesPerPx
+              dragPitch = clampPitchDegrees(dragPitch + panChange.y * degreesPerPx)
+            }
+            onApplyGestureTransform(dragYaw, dragPitch, dragZoom)
+            event.changes.forEach { change ->
+              if (change.positionChanged() || pressedCount >= 2) {
+                change.consume()
+              }
+            }
+          }
+        } while (true)
+
+        if (gestureActive && !gestureCanceled && !sawMultiTouch) {
+          val velocity = velocityTracker.calculateVelocity()
+          val yawVelocity =
+            (velocity.x * degreesPerPx)
+              .takeIf(Float::isFinite)
+              ?.coerceIn(-MAX_INERTIA_DEGREES_PER_SECOND, MAX_INERTIA_DEGREES_PER_SECOND) ?: 0f
+          val pitchVelocity =
+            (velocity.y * degreesPerPx)
+              .takeIf(Float::isFinite)
+              ?.coerceIn(-MAX_INERTIA_DEGREES_PER_SECOND, MAX_INERTIA_DEGREES_PER_SECOND) ?: 0f
+
+          if (yawVelocity != 0f || pitchVelocity != 0f) {
+            onStartInertia(yawVelocity, pitchVelocity)
+          }
+        }
+      }
+    }
+    .pointerInput(Unit) { detectTapGestures(onDoubleTap = { onDoubleTapReset() }) }

@@ -11,6 +11,7 @@ import io.kotest.matchers.floats.shouldBeLessThanOrEqual
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import org.junit.Test
 
@@ -19,19 +20,65 @@ class Cube3DGeometryTest {
   private val stickerlessMesh = buildCube3DMesh(ScramblerCubeStyle.STICKERLESS)
   private val ghostMesh = buildCube3DMesh(ScramblerCubeStyle.GHOST)
 
+  private data class MeshStructureSummary(
+    val nonCoreCubieCount: Int,
+    val distinctStickerSlots: Set<Int>,
+    val hasInnerCore: Boolean,
+  )
+
+  private fun summarizeMeshStructure(mesh: Cube3DMesh): MeshStructureSummary {
+    val nonCoreCubies = mutableSetOf<Triple<Int, Int, Int>>()
+    val stickerSlots = mutableSetOf<Int>()
+    var hasInnerCore = false
+    for (v in 0 until mesh.vertexCount) {
+      val base = v * CUBE_3D_FLOATS_PER_VERTEX
+      val materialId = mesh.vertices[base + 6].roundToInt()
+      if (materialId == 2) {
+        hasInnerCore = true
+      } else {
+        nonCoreCubies.add(
+          Triple(
+            mesh.vertices[base + 10].roundToInt(),
+            mesh.vertices[base + 11].roundToInt(),
+            mesh.vertices[base + 12].roundToInt(),
+          ),
+        )
+      }
+      for (slotOffset in 7..9) {
+        val raw = mesh.vertices[base + slotOffset]
+        if (raw >= 0f) {
+          stickerSlots.add(raw.roundToInt())
+        }
+      }
+    }
+    return MeshStructureSummary(
+      nonCoreCubieCount = nonCoreCubies.size,
+      distinctStickerSlots = stickerSlots,
+      hasInnerCore = hasInnerCore,
+    )
+  }
+
   @Test
   fun meshContainsExpectedStructureForEachStyle() {
-    stickeredMesh.cubieCount shouldBe 27
-    stickeredMesh.stickerCount shouldBe 54
-    stickeredMesh.hasInnerCore.shouldBeTrue()
+    val expectedSlots = (0 until CUBE_3D_STICKER_COUNT).toSet()
 
-    stickerlessMesh.cubieCount shouldBe 27
-    stickerlessMesh.stickerCount shouldBe 54
-    stickerlessMesh.hasInnerCore.shouldBeTrue()
+    val stickered = summarizeMeshStructure(stickeredMesh)
+    stickered.nonCoreCubieCount shouldBe 27
+    stickered.distinctStickerSlots shouldBe expectedSlots
+    stickered.distinctStickerSlots.size shouldBe 54
+    stickered.hasInnerCore.shouldBeTrue()
 
-    ghostMesh.cubieCount shouldBe 27
-    ghostMesh.stickerCount shouldBe 54
-    ghostMesh.hasInnerCore.shouldBeFalse()
+    val stickerless = summarizeMeshStructure(stickerlessMesh)
+    stickerless.nonCoreCubieCount shouldBe 27
+    stickerless.distinctStickerSlots shouldBe expectedSlots
+    stickerless.distinctStickerSlots.size shouldBe 54
+    stickerless.hasInnerCore.shouldBeTrue()
+
+    val ghost = summarizeMeshStructure(ghostMesh)
+    ghost.nonCoreCubieCount shouldBe 26
+    ghost.distinctStickerSlots shouldBe expectedSlots
+    ghost.distinctStickerSlots.size shouldBe 54
+    ghost.hasInnerCore.shouldBeFalse()
     // Ghost omits internal cubie walls and inner core, so it has far fewer triangles.
     ghostMesh.triangleCount shouldBeLessThan stickeredMesh.triangleCount
 

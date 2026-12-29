@@ -50,7 +50,7 @@ class SettingsRepository(
   }
 
   suspend fun setScramblerTextScale(scale: Int) {
-    dataStore.edit { prefs -> prefs[Keys.SCRAMBLER_TEXT_SCALE] = clampScale(scale) }
+    dataStore.edit { prefs -> prefs[Keys.SCRAMBLER_TEXT_SCALE] = AppSettings.clampScale(scale) }
   }
 
   suspend fun setScramblerCubeViewMode(mode: ScramblerCubeViewMode) {
@@ -62,11 +62,11 @@ class SettingsRepository(
   }
 
   suspend fun setAlgorithmCubeScale(scale: Int) {
-    dataStore.edit { prefs -> prefs[Keys.ALGORITHM_CUBE_SCALE] = clampScale(scale) }
+    dataStore.edit { prefs -> prefs[Keys.ALGORITHM_CUBE_SCALE] = AppSettings.clampScale(scale) }
   }
 
   suspend fun setAlgorithmTextScale(scale: Int) {
-    dataStore.edit { prefs -> prefs[Keys.ALGORITHM_TEXT_SCALE] = clampScale(scale) }
+    dataStore.edit { prefs -> prefs[Keys.ALGORITHM_TEXT_SCALE] = AppSettings.clampScale(scale) }
   }
 
   suspend fun setAlgOllEdgesCollapsed(collapsed: Boolean) {
@@ -91,7 +91,7 @@ class SettingsRepository(
 
   suspend fun setTimerHoldTimeMillis(millis: Int) {
     dataStore.edit { prefs ->
-      prefs[Keys.TIMER_HOLD_TIME_MILLIS] = clampTimerHoldTimeMillis(millis)
+      prefs[Keys.TIMER_HOLD_TIME_MILLIS] = AppSettings.clampTimerHoldTimeMillis(millis)
     }
   }
 
@@ -104,7 +104,9 @@ class SettingsRepository(
   }
 
   suspend fun setTimerDecimals(decimals: Int) {
-    dataStore.edit { prefs -> prefs[Keys.TIMER_DECIMALS] = clampTimerDecimals(decimals) }
+    dataStore.edit { prefs ->
+      prefs[Keys.TIMER_DECIMALS] = AppSettings.clampTimerDecimals(decimals)
+    }
   }
 
   suspend fun setTimerShowWhileRunning(show: Boolean) {
@@ -127,24 +129,7 @@ class SettingsRepository(
     var previous = AppSettings()
     dataStore.edit { prefs ->
       previous = mapPreferences(prefs)
-      prefs.remove(Keys.THEME_MODE)
-      prefs.remove(Keys.SCRAMBLER_TEXT_SCALE)
-      prefs.remove(Keys.SCRAMBLER_CUBE_VIEW_MODE)
-      prefs.remove(Keys.SCRAMBLER_CUBE_STYLE)
-      prefs.remove(Keys.ALGORITHM_CUBE_SCALE)
-      prefs.remove(Keys.ALGORITHM_TEXT_SCALE)
-      prefs.remove(Keys.ALG_OLL_EDGES_COLLAPSED)
-      prefs.remove(Keys.ALG_OLL_CORNERS_COLLAPSED)
-      prefs.remove(Keys.ALG_PLL_CORNERS_COLLAPSED)
-      prefs.remove(Keys.ALG_PLL_EDGES_COLLAPSED)
-      prefs.remove(Keys.TIMER_START_MODE)
-      prefs.remove(Keys.TIMER_HOLD_TIME_MILLIS)
-      prefs.remove(Keys.TIMER_LAYOUT)
-      prefs.remove(Keys.TIMER_ROTATION)
-      prefs.remove(Keys.TIMER_DECIMALS)
-      prefs.remove(Keys.TIMER_SHOW_WHILE_RUNNING)
-      prefs.remove(Keys.TIMER_KEEP_SCREEN_ON)
-      prefs.remove(Keys.TIMER_HAPTICS_ENABLED)
+      Keys.USER_SETTING_KEYS.forEach { prefs.remove(it) }
     }
     return previous
   }
@@ -156,20 +141,21 @@ class SettingsRepository(
   suspend fun restoreSettings(snapshot: AppSettings) {
     dataStore.edit { prefs ->
       prefs[Keys.THEME_MODE] = snapshot.themeMode.name
-      prefs[Keys.SCRAMBLER_TEXT_SCALE] = clampScale(snapshot.scramblerTextScale)
+      prefs[Keys.SCRAMBLER_TEXT_SCALE] = AppSettings.clampScale(snapshot.scramblerTextScale)
       prefs[Keys.SCRAMBLER_CUBE_VIEW_MODE] = snapshot.scramblerCubeViewMode.name
       prefs[Keys.SCRAMBLER_CUBE_STYLE] = snapshot.scramblerCubeStyle.name
-      prefs[Keys.ALGORITHM_CUBE_SCALE] = clampScale(snapshot.algorithmCubeScale)
-      prefs[Keys.ALGORITHM_TEXT_SCALE] = clampScale(snapshot.algorithmTextScale)
+      prefs[Keys.ALGORITHM_CUBE_SCALE] = AppSettings.clampScale(snapshot.algorithmCubeScale)
+      prefs[Keys.ALGORITHM_TEXT_SCALE] = AppSettings.clampScale(snapshot.algorithmTextScale)
       prefs[Keys.ALG_OLL_EDGES_COLLAPSED] = snapshot.algOllEdgesCollapsed
       prefs[Keys.ALG_OLL_CORNERS_COLLAPSED] = snapshot.algOllCornersCollapsed
       prefs[Keys.ALG_PLL_CORNERS_COLLAPSED] = snapshot.algPllCornersCollapsed
       prefs[Keys.ALG_PLL_EDGES_COLLAPSED] = snapshot.algPllEdgesCollapsed
       prefs[Keys.TIMER_START_MODE] = snapshot.timerStartMode.name
-      prefs[Keys.TIMER_HOLD_TIME_MILLIS] = clampTimerHoldTimeMillis(snapshot.timerHoldTimeMillis)
+      prefs[Keys.TIMER_HOLD_TIME_MILLIS] =
+        AppSettings.clampTimerHoldTimeMillis(snapshot.timerHoldTimeMillis)
       prefs[Keys.TIMER_LAYOUT] = snapshot.timerLayout.name
       prefs[Keys.TIMER_ROTATION] = snapshot.timerRotation.degrees
-      prefs[Keys.TIMER_DECIMALS] = clampTimerDecimals(snapshot.timerDecimals)
+      prefs[Keys.TIMER_DECIMALS] = AppSettings.clampTimerDecimals(snapshot.timerDecimals)
       prefs[Keys.TIMER_SHOW_WHILE_RUNNING] = snapshot.timerShowWhileRunning
       prefs[Keys.TIMER_KEEP_SCREEN_ON] = snapshot.timerKeepScreenOn
       prefs[Keys.TIMER_HAPTICS_ENABLED] = snapshot.timerHapticsEnabled
@@ -181,7 +167,7 @@ class SettingsRepository(
       themeMode = parseEnumOrDefault(prefs[Keys.THEME_MODE], ThemeMode.entries, ThemeMode.SYSTEM),
       lastScramble = prefs[Keys.LAST_SCRAMBLE]?.let(Move::parseMovesOrNull),
       scramblerTextScale =
-        clampScale(prefs[Keys.SCRAMBLER_TEXT_SCALE] ?: AppSettings.DEFAULT_SCALE),
+        AppSettings.clampScale(prefs[Keys.SCRAMBLER_TEXT_SCALE] ?: AppSettings.DEFAULT_SCALE),
       scramblerCubeViewMode =
         parseEnumOrDefault(
           prefs[Keys.SCRAMBLER_CUBE_VIEW_MODE],
@@ -195,9 +181,9 @@ class SettingsRepository(
           ScramblerCubeStyle.STICKERED,
         ),
       algorithmCubeScale =
-        clampScale(prefs[Keys.ALGORITHM_CUBE_SCALE] ?: AppSettings.DEFAULT_SCALE),
+        AppSettings.clampScale(prefs[Keys.ALGORITHM_CUBE_SCALE] ?: AppSettings.DEFAULT_SCALE),
       algorithmTextScale =
-        clampScale(prefs[Keys.ALGORITHM_TEXT_SCALE] ?: AppSettings.DEFAULT_SCALE),
+        AppSettings.clampScale(prefs[Keys.ALGORITHM_TEXT_SCALE] ?: AppSettings.DEFAULT_SCALE),
       algOllEdgesCollapsed = prefs[Keys.ALG_OLL_EDGES_COLLAPSED] ?: false,
       algOllCornersCollapsed = prefs[Keys.ALG_OLL_CORNERS_COLLAPSED] ?: false,
       algPllCornersCollapsed = prefs[Keys.ALG_PLL_CORNERS_COLLAPSED] ?: false,
@@ -209,7 +195,7 @@ class SettingsRepository(
           TimerStartMode.HOLD,
         ),
       timerHoldTimeMillis =
-        clampTimerHoldTimeMillis(
+        AppSettings.clampTimerHoldTimeMillis(
           prefs[Keys.TIMER_HOLD_TIME_MILLIS] ?: AppSettings.DEFAULT_TIMER_HOLD_TIME_MILLIS,
         ),
       timerLayout =
@@ -219,20 +205,13 @@ class SettingsRepository(
           prefs[Keys.TIMER_ROTATION] ?: TimerRotation.DEG_0.degrees,
         ),
       timerDecimals =
-        clampTimerDecimals(prefs[Keys.TIMER_DECIMALS] ?: AppSettings.DEFAULT_TIMER_DECIMALS),
+        AppSettings.clampTimerDecimals(
+          prefs[Keys.TIMER_DECIMALS] ?: AppSettings.DEFAULT_TIMER_DECIMALS,
+        ),
       timerShowWhileRunning = prefs[Keys.TIMER_SHOW_WHILE_RUNNING] ?: true,
       timerKeepScreenOn = prefs[Keys.TIMER_KEEP_SCREEN_ON] ?: true,
       timerHapticsEnabled = prefs[Keys.TIMER_HAPTICS_ENABLED] ?: true,
     )
-
-  private fun clampScale(scale: Int): Int =
-    scale.coerceIn(AppSettings.MIN_SCALE, AppSettings.MAX_SCALE)
-
-  private fun clampTimerHoldTimeMillis(millis: Int): Int =
-    millis.coerceIn(AppSettings.MIN_TIMER_HOLD_TIME_MILLIS, AppSettings.MAX_TIMER_HOLD_TIME_MILLIS)
-
-  private fun clampTimerDecimals(decimals: Int): Int =
-    decimals.coerceIn(AppSettings.MIN_TIMER_DECIMALS, AppSettings.MAX_TIMER_DECIMALS)
 
   private fun <T : Enum<T>> parseEnumOrDefault(raw: String?, entries: List<T>, default: T): T =
     if (raw == null) default else entries.firstOrNull { it.name == raw } ?: default
@@ -265,5 +244,27 @@ class SettingsRepository(
       booleanPreferencesKey("timer_keep_screen_on")
     val TIMER_HAPTICS_ENABLED: Preferences.Key<Boolean> =
       booleanPreferencesKey("timer_haptics_enabled")
+
+    val USER_SETTING_KEYS: List<Preferences.Key<*>> =
+      listOf(
+        THEME_MODE,
+        SCRAMBLER_TEXT_SCALE,
+        SCRAMBLER_CUBE_VIEW_MODE,
+        SCRAMBLER_CUBE_STYLE,
+        ALGORITHM_CUBE_SCALE,
+        ALGORITHM_TEXT_SCALE,
+        ALG_OLL_EDGES_COLLAPSED,
+        ALG_OLL_CORNERS_COLLAPSED,
+        ALG_PLL_CORNERS_COLLAPSED,
+        ALG_PLL_EDGES_COLLAPSED,
+        TIMER_START_MODE,
+        TIMER_HOLD_TIME_MILLIS,
+        TIMER_LAYOUT,
+        TIMER_ROTATION,
+        TIMER_DECIMALS,
+        TIMER_SHOW_WHILE_RUNNING,
+        TIMER_KEEP_SCREEN_ON,
+        TIMER_HAPTICS_ENABLED,
+      )
   }
 }

@@ -140,6 +140,7 @@ internal object SettingsTestTags {
   const val THEME_LIGHT: String = "settings_theme_light"
   const val THEME_DARK: String = "settings_theme_dark"
   const val THEME_AUTO: String = "settings_theme_auto"
+  const val FULL_SCREEN_ENABLED: String = "settings_full_screen_enabled"
   const val SCRAMBLER_MOVES_SCALE_PREFIX: String = "settings_scrambler_moves_scale"
   const val SCRAMBLER_CUBE_VIEW_NET: String = "settings_scrambler_cube_view_net"
   const val SCRAMBLER_CUBE_VIEW_SINGLE_FACE: String = "settings_scrambler_cube_view_single_face"
@@ -257,6 +258,7 @@ fun SettingsScreen(
   SettingsScreenContent(
     settings = settings,
     onThemeModeSelected = viewModel::setThemeMode,
+    onFullScreenEnabledChanged = viewModel::setFullScreenEnabled,
     onScramblerTextScaleChanged = viewModel::setScramblerTextScale,
     onScramblerCubeViewModeSelected = viewModel::setScramblerCubeViewMode,
     onScramblerCubeStyleSelected = viewModel::setScramblerCubeStyle,
@@ -282,6 +284,7 @@ fun SettingsScreen(
 fun SettingsScreenContent(
   settings: AppSettings,
   onThemeModeSelected: (ThemeMode) -> Unit,
+  onFullScreenEnabledChanged: (Boolean) -> Unit,
   onScramblerTextScaleChanged: (Int) -> Unit,
   onScramblerCubeViewModeSelected: (ScramblerCubeViewMode) -> Unit,
   onScramblerCubeStyleSelected: (ScramblerCubeStyle) -> Unit,
@@ -396,6 +399,7 @@ fun SettingsScreenContent(
           settings = settings,
           innerPadding = innerPadding,
           onThemeModeSelected = onThemeModeSelected,
+          onFullScreenEnabledChanged = onFullScreenEnabledChanged,
         )
       }
       composable(route = SettingsSubpage.SCRAMBLER.route) {

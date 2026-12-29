@@ -59,6 +59,12 @@ class SettingsViewModel(
     enqueueWrite("Failed to persist theme mode") { settingsRepository.setThemeMode(mode) }
   }
 
+  fun setFullScreenEnabled(enabled: Boolean) {
+    enqueueWrite("Failed to persist full-screen setting") {
+      settingsRepository.setFullScreenEnabled(enabled)
+    }
+  }
+
   fun setScramblerTextScale(scale: Int) {
     enqueueWrite("Failed to persist scrambler text scale") {
       settingsRepository.setScramblerTextScale(scale)

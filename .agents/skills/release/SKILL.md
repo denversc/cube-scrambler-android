@@ -2,8 +2,8 @@
 name: release
 description: >-
   Executes the end-to-end GitHub release process for cube-scrambler-android directly via file edits,
-  git, PRs, workflow dispatch, and human-in-the-loop publishing. Use when the user asks to perform
-  a release or invokes /release.
+  git, PRs, workflow dispatch, and human-in-the-loop publishing. Use when the user asks to perform a
+  release or invokes /release.
 ---
 
 # Cube Scrambler Android GitHub Release
@@ -21,18 +21,17 @@ sync via PRs, dispatching `release.yml`, and coordinating draft release publicat
   `:app:exportReleaseMetadata` enforces this formula and fails if they diverge.
 - **Merge Policy**: This repository uses squash-merge only and auto-deletes head branches.
 - **Polling Cadence**: Poll both PR checks and workflow runs every **2 minutes** until completion.
-- **Version-Bump PR Lifecycle**: Always create a dedicated git worktree branched from
-  `origin/main` using `git worktree add --no-track` for PR creation. In that worktree, update
-  `versionName` and `versionCode` in `app/build.gradle.kts`, verify locally with
-  `:app:exportReleaseMetadata`, commit, push explicitly via `${branch}:${branch}` (so
-  `push.default=upstream` cannot target `main`), and open a PR against `main`, poll checks every 2
-  minutes until all pass (applying `StopAndReport` if any check fails or is cancelled),
-  squash-merge, delete the worktree and the local branch after the PR is successfully merged, and
-  record the outcome in the checklist artifact.
-- **Failure Policy (`StopAndReport`)**: If `release.yml` fails (`conclusion != "success"`) or any
-  PR check in Step 2 or Step 5 fails or is cancelled, update the checklist artifact with the failure
-  status and run/PR URL, stop immediately, report the failed job/check/logs and URL to the user,
-  and wait for instructions.
+- **Version-Bump PR Lifecycle**: Always create a dedicated git worktree branched from `origin/main`
+  using `git worktree add --no-track` for PR creation. In that worktree, update `versionName` and
+  `versionCode` in `app/build.gradle.kts`, verify locally with `:app:exportReleaseMetadata`, commit,
+  push explicitly via `${branch}:${branch}` (so `push.default=upstream` cannot target `main`), and
+  open a PR against `main`, poll checks every 2 minutes until all pass (applying `StopAndReport` if
+  any check fails or is cancelled), squash-merge, delete the worktree and the local branch after the
+  PR is successfully merged, and record the outcome in the checklist artifact.
+- **Failure Policy (`StopAndReport`)**: If `release.yml` fails (`conclusion != "success"`) or any PR
+  check in Step 2 or Step 5 fails or is cancelled, update the checklist artifact with the failure
+  status and run/PR URL, stop immediately, report the failed job/check/logs and URL to the user, and
+  wait for instructions.
 
 ---
 
@@ -45,14 +44,13 @@ Before creating any branch, editing any file, opening any PR, or dispatching any
 1.  Fetch `origin/main` (read-only) and read `android.defaultConfig.versionName` and
     `android.defaultConfig.versionCode` from `origin/main:app/build.gradle.kts`.
 2.  Resolve the target release version `X.Y.Z` (explicit user override if provided, otherwise strip
-    `-dev` from the current `versionName`), its `versionCode`, whether Step 2 will run or be
-    skipped (skip if `origin/main` already matches the exact strict `X.Y.Z` and `versionCode`), and
-    the post-release `X.Y.(Z+1)-dev` version and `versionCode`.
+    `-dev` from the current `versionName`), its `versionCode`, whether Step 2 will run or be skipped
+    (skip if `origin/main` already matches the exact strict `X.Y.Z` and `versionCode`), and the
+    post-release `X.Y.(Z+1)-dev` version and `versionCode`.
 3.  Present a Markdown checklist in chat covering all tasks with those concrete values: current and
     target `versionName`/`versionCode`, whether Step 2's PR will run or be skipped, dispatching and
     polling `release.yml`, asking the user to publish draft release `v<X.Y.Z>` at
-    `https://github.com/denversc/cube-scrambler-android/releases`, and bumping to
-    `X.Y.(Z+1)-dev`.
+    `https://github.com/denversc/cube-scrambler-android/releases`, and bumping to `X.Y.(Z+1)-dev`.
 4.  Wait for the user's explicit confirmation before starting Step 2.
 5.  Once confirmed, create a Markdown checklist artifact whose filename includes the release version
     (e.g., `release-v<X.Y.Z>-checklist.md`) and keep it updated as each step starts and completes,
@@ -73,17 +71,17 @@ Follow the **Version-Bump PR Lifecycle** to set `versionName` to `"<X.Y.Z>"` and
 After squash-merging (and deleting the worktree and local branch), capture the full 40-character
 merge commit SHA on `origin/main`.
 
-*(If `origin/main` already has the exact target strict `X.Y.Z` with a matching `versionCode`, skip
+_(If `origin/main` already has the exact target strict `X.Y.Z` with a matching `versionCode`, skip
 the PR, capture the current 40-character `origin/main` commit SHA, and mark Step 2 skipped in the
-checklist artifact.)*
+checklist artifact.)_
 
 ### 3. Run and Poll `release.yml`
 
 1.  Dispatch `.github/workflows/release.yml` from `main` with the 40-character merge commit SHA as
     the `commit` input.
 2.  In parallel while polling `release.yml`, delegate drafting the user-facing `"Changes"` bullet
-    list for `v<X.Y.Z>` to a **background subagent** (all of this release-notes work must run in
-    the subagent):
+    list for `v<X.Y.Z>` to a **background subagent** (all of this release-notes work must run in the
+    subagent):
     - Inspect previous published GitHub releases for `denversc/cube-scrambler-android`
       (`gh release list` / `gh release view`) to match their exact style, tone, formatting, and
       level of detail.

@@ -221,12 +221,16 @@ jobs:
       - name: attest release apk provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # ratchet:actions/attest@v4.2.2
         with:
-          subject-path: dist/${{ env.XNWBYZ_ASSET_PREFIX }}-v${{ needs.android-build.outputs.version }}-release.apk
+          subject-path:
+            dist/${{ env.XNWBYZ_ASSET_PREFIX }}-v${{ needs.android-build.outputs.version
+            }}-release.apk
 
       - name: attest debug apk provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # ratchet:actions/attest@v4.2.2
         with:
-          subject-path: dist/${{ env.XNWBYZ_ASSET_PREFIX }}-v${{ needs.android-build.outputs.version }}-debug.apk
+          subject-path:
+            dist/${{ env.XNWBYZ_ASSET_PREFIX }}-v${{ needs.android-build.outputs.version
+            }}-debug.apk
 
       - name: create draft release
         env:

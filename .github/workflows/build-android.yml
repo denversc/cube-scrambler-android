@@ -43,6 +43,14 @@ jobs:
     name: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      GRADLE_CACHE_PATH: |
+        ~/.gradle/caches
+        !~/.gradle/**/*.lock
+        !~/.gradle/**/gc.properties
+        ~/.gradle/wrapper
+        ~/.m2/repository
+      GRADLE_CACHE_KEY: ${{ github.workflow }}-gradle-${{ github.ref_name }}-${{ github.run_id }}
     outputs:
       version: ${{ steps.build.outputs.version }}
       version-code: ${{ steps.build.outputs.version-code }}
@@ -77,13 +85,8 @@ jobs:
         if: inputs.cache-mode == 'restore'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # ratchet:actions/cache/restore@v6.1.0
         with:
-          path: |
-            ~/.gradle/caches
-            !~/.gradle/**/*.lock
-            !~/.gradle/**/gc.properties
-            ~/.gradle/wrapper
-            ~/.m2/repository
-          key: ${{ github.workflow }}-gradle-${{ github.ref_name }}-${{ github.run_id }}
+          path: ${{ env.GRADLE_CACHE_PATH }}
+          key: ${{ env.GRADLE_CACHE_KEY }}
           restore-keys: ${{ github.workflow }}-gradle-
 
       - name: fetch workflow run build timestamp
@@ -140,18 +143,14 @@ jobs:
             exit 1
           fi
           "$zipalign_bin" -c -P 16 4 "$RELEASE_APK_PATH"
+          "$zipalign_bin" -c -P 16 4 "$DEBUG_APK_PATH"
 
       - name: save gradle cache
         if: inputs.cache-mode == 'save'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # ratchet:actions/cache/save@v6.1.0
         with:
-          path: |
-            ~/.gradle/caches
-            !~/.gradle/**/*.lock
-            !~/.gradle/**/gc.properties
-            ~/.gradle/wrapper
-            ~/.m2/repository
-          key: ${{ github.workflow }}-gradle-${{ github.ref_name }}-${{ github.run_id }}
+          path: ${{ env.GRADLE_CACHE_PATH }}
+          key: ${{ env.GRADLE_CACHE_KEY }}
 
       - name: stage built apks
         run: |

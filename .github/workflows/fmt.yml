@@ -9,6 +9,7 @@ on:
         type: string
   pull_request:
     paths:
+      - ".editorconfig"
       - ".github/workflows/fmt.yml"
       - "bunfig.toml"
       - "**/*.css"
@@ -44,7 +45,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group:
+    ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'nightly' ||
+    github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 defaults:
